@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'login_screen.dart';
+import 'onboarding_screen.dart';
 
 /// Splash screen animasi untuk aplikasi B-Care.
 ///
@@ -9,7 +9,7 @@ import 'login_screen.dart';
 ///    sambil logo B-Care ke-reveal dari dalam lingkaran menggunakan [ClipOval].
 /// 3. Setelah logo full ter-reveal, logo bergeser ke kiri.
 /// 4. Teks "B-Care", tagline, dan garis ornamen hati muncul di sebelah kanan logo.
-/// 5. Jeda 500ms setelah animasi selesai, lalu otomatis pindah ke [LoginScreen].
+/// 5. Jeda 500ms setelah animasi selesai, lalu otomatis pindah ke [OnboardingScreen].
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -72,14 +72,14 @@ class _SplashScreenState extends State<SplashScreen>
 
     _setupAnimations();
 
-    // Listener setelah animasi selesai: jeda 500ms lalu pindah ke LoginScreen
+    // Listener setelah animasi selesai: jeda 500ms lalu pindah ke OnboardingScreen
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         Future.delayed(const Duration(milliseconds: 500), () {
           if (!mounted) return;
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (context) => const LoginScreen(),
+              builder: (context) => const OnboardingScreen(),
             ),
           );
         });

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:b_care/main.dart';
 import 'package:b_care/screens/splash_screen.dart';
-import 'package:b_care/screens/login_screen.dart';
+import 'package:b_care/screens/onboarding_screen.dart';
 
 void main() {
   testWidgets('SplashScreen animation and navigation smoke test',
@@ -16,6 +16,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
 
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
   });
 }

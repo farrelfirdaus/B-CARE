@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../widgets/top_wave_header.dart';
 import '../widgets/google_icon.dart';
 
+import 'beranda_screen.dart';
+
 /// Halaman Masuk Akun / Login Form B-Care
 class MasukScreen extends StatefulWidget {
   const MasukScreen({super.key});
@@ -44,11 +46,9 @@ class _MasukScreenState extends State<MasukScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Login berhasil (contoh)'),
-        backgroundColor: Color(0xFF2E7D32),
-        behavior: SnackBarBehavior.floating,
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (context) => const BerandaScreen(),
       ),
     );
   }

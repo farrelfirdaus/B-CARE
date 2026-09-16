@@ -89,7 +89,26 @@ class _DaftarScreenState extends State<DaftarScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
+        fit: StackFit.expand,
         children: [
+          // Background dekoratif motif daun (Full Screen)
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/bg_leaf_pattern.png',
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Image.asset(
+                'assets/images/bg_leaf_pattern.jpeg',
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            ),
+          ),
+
           // Konten formulir daftar akun
           SafeArea(
             child: SingleChildScrollView(
@@ -214,20 +233,17 @@ class _DaftarScreenState extends State<DaftarScreen> {
                                 TextSpan(
                                   text: 'Syarat & Ketentuan',
                                   style: TextStyle(
-                                    color: _primaryPink,
+                                    color: Color(0xFF2D2D2D),
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 TextSpan(
-                                  text: ' dan ',
-                                  style: TextStyle(
-                                    color: Color(0xFF666666),
-                                  ),
+                                  text: '  ',
                                 ),
                                 TextSpan(
                                   text: 'Kebijakan Privasi',
                                   style: TextStyle(
-                                    color: _primaryPink,
+                                    color: Color(0xFF2D2D2D),
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -244,16 +260,15 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   // Tombol Submit "Masuk"
                   SizedBox(
                     width: double.infinity,
-                    height: 50,
+                    height: 52,
                     child: ElevatedButton(
                       onPressed: _handleDaftar,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                            _agreeToTerms ? _primaryPink : _charcoalGrey,
+                        backgroundColor: _charcoalGrey,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                       child: const Text(
@@ -339,15 +354,15 @@ class _DaftarScreenState extends State<DaftarScreen> {
               vertical: 14,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: _inputBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: _inputBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: _primaryPink, width: 1.5),
             ),
           ),

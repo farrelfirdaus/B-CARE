@@ -22,7 +22,7 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
   // Palet warna tema B-Care
   static const Color _primaryPink = Color(0xFFBD4560);
   static const Color _inputBorderColor = Color(0xFF757575);
-  static const Color _otpBoxBg = Color(0xFFF6F6F8);
+  static const Color _otpBoxBg = Colors.white;
   static const Color _otpBoxBorder = Color(0xFFDCDCE0);
 
   // 6 TextEditingController & FocusNode untuk masing-masing kotak OTP
@@ -243,7 +243,26 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
+        fit: StackFit.expand,
         children: [
+          // Background dekoratif motif daun (Full Screen)
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/bg_leaf_pattern.png',
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Image.asset(
+                'assets/images/bg_leaf_pattern.jpeg',
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            ),
+          ),
+
           // ── Konten Formulir Verifikasi ────────────────────────────────────
           SafeArea(
             top: false,
@@ -259,122 +278,123 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
                     onBackPressed: () => Navigator.of(context).pop(),
                   ),
 
-                  // 2. Area Form Verifikasi dengan padding horizontal 24
+                  // 2. Area Form Verifikasi
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 20),
-
-                        // Judul "Verifikasi Email"
-                        const Text(
-                          'Verifikasi Email',
-                          style: TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: _primaryPink,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // Deskripsi Email
-                        RichText(
-                          text: TextSpan(
-                            text:
-                                'Masukkan kode OTP yang telah dikirim ke email\n',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              color: Color(0xFF757575),
-                              height: 1.5,
-                            ),
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              TextSpan(
-                                text: widget.email,
-                                style: const TextStyle(
+                              const SizedBox(height: 20),
+
+                              // Judul "Verifikasi Email"
+                              const Text(
+                                'Verifikasi Email',
+                                style: TextStyle(
+                                  fontSize: 26,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF2D2D2D),
+                                  color: _primaryPink,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
+
+                              const SizedBox(height: 12),
+
+                              // Deskripsi Email
+                              RichText(
+                                text: TextSpan(
+                                  text:
+                                      'Masukkan kode OTP yang telah dikirim ke email\n',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    color: Color(0xFF757575),
+                                    height: 1.5,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: widget.email,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF2D2D2D),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 36),
+
+                              // 3. Input OTP 6 Digit
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: List.generate(6, (index) {
+                                  return _buildOtpBox(index);
+                                }),
+                              ),
+
+                              const SizedBox(height: 36),
+
+                              // 4. Tombol "Konfirmasi"
+                              SizedBox(
+                                width: double.infinity,
+                                height: 52,
+                                child: OutlinedButton(
+                                  onPressed: _handleKonfirmasi,
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: const Color(0xFF2D2D2D),
+                                    side: const BorderSide(
+                                      color: _inputBorderColor,
+                                      width: 1.2,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Konfirmasi',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF2D2D2D),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 24),
+
+                              // 5. Teks "Tidak ada kode masuk? Kirim lagi"
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Tidak ada kode masuk? ',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF757575),
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: _handleKirimLagi,
+                                    child: const Text(
+                                      'Kirim lagi',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: _primaryPink,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 32),
                             ],
                           ),
                         ),
-
-                        const SizedBox(height: 36),
-
-                        // 3. Input OTP 6 Digit
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: List.generate(6, (index) {
-                            return _buildOtpBox(index);
-                          }),
-                        ),
-
-                        const SizedBox(height: 36),
-
-                        // 4. Tombol "Konfirmasi"
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: OutlinedButton(
-                            onPressed: _handleKonfirmasi,
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF2D2D2D),
-                              side: const BorderSide(
-                                color: _inputBorderColor,
-                                width: 1.2,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            child: const Text(
-                              'Konfirmasi',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF2D2D2D),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // 5. Teks "Tidak ada kode masuk? Kirim lagi"
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text(
-                              'Tidak ada kode masuk? ',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF757575),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: _handleKirimLagi,
-                              child: const Text(
-                                'Kirim lagi',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: _primaryPink,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 32),
                       ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
 

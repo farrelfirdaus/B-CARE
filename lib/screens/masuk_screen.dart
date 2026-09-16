@@ -17,11 +17,11 @@ class _MasukScreenState extends State<MasukScreen> {
   late final TextEditingController _passwordController;
 
   static const Color _primaryPink = Color(0xFFBD4560);
-  static const Color _disabledGrey = Color(0xFF6E6E6E);
+  static const Color _charcoalGrey = Color(0xFF656462);
   static const Color _labelColor = Color(0xFF2D2D2D);
   static const Color _hintColor = Color(0xFFAAAAAA);
   static const Color _inputFillColor = Color(0xFFF9F9FA);
-  static const Color _inputBorderColor = Color(0xFF757575);
+  static const Color _inputBorderColor = Color(0xFFE5E5E8);
 
   bool get _isFormValid =>
       _emailController.text.trim().isNotEmpty &&
@@ -240,7 +240,26 @@ class _MasukScreenState extends State<MasukScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
+        fit: StackFit.expand,
         children: [
+          // Background dekoratif motif daun (Full Screen)
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/bg_leaf_pattern.png',
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Image.asset(
+                'assets/images/bg_leaf_pattern.jpeg',
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            ),
+          ),
+
           // Konten formulir masuk akun
           SafeArea(
             child: SingleChildScrollView(
@@ -417,9 +436,9 @@ class _MasukScreenState extends State<MasukScreen> {
                     child: ElevatedButton(
                       onPressed: _isFormValid ? _handleMasuk : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _primaryPink,
+                        backgroundColor: _charcoalGrey,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: _disabledGrey,
+                        disabledBackgroundColor: _charcoalGrey,
                         disabledForegroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(

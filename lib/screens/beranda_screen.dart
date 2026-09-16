@@ -96,16 +96,19 @@ class _BerandaScreenState extends State<BerandaScreen> {
         id: '1',
         date: '03 Agustus 2025',
         title: '5 Tahap Stadium Kanker Payudara dan Pengobatannya',
+        imageUrl: 'assets/images/artikel_stadium_kanker.png',
       ),
       ArticleItem(
         id: '2',
         date: '02 Agustus 2025',
         title: 'Terlalu Lama Duduk Bisa Picu Kanker? Kok Bisa',
+        imageUrl: 'assets/images/artikel_duduk_lama.png',
       ),
       ArticleItem(
         id: '3',
         date: '02 Agustus 2025',
         title: 'Terkena Kanker Payudara, Tingkat Stress Tinggi Bisa Jadi Pemicu',
+        imageUrl: 'assets/images/artikel_stress_tinggi.png',
       ),
     ];
 
@@ -152,61 +155,85 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       bottomNavigationBar: _buildBottomNavigationBar(),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1 & 2. Header Gradasi Pink dengan Card Putih Overlap
-            _buildHeaderWithOverlapCard(),
-
-            const SizedBox(height: 24),
-
-            // 3. Grid Menu 6 Item
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildGridMenu(),
-            ),
-
-            const SizedBox(height: 24),
-
-            // 4. Section Riwayat Skrining (Empty State)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildRiwayatSkriningSection(),
-            ),
-
-            const SizedBox(height: 12),
-
-            // 5. Garis Pembatas Horizontal Tipis
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0),
-              child: Divider(
-                color: Color(0xFFEEEEEE),
-                thickness: 1,
-                height: 28,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Background dekoratif motif daun di area body/scroll
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/bg_leaf_pattern.png',
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Image.asset(
+                'assets/images/bg_leaf_pattern.jpeg',
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
               ),
             ),
+          ),
 
-            const SizedBox(height: 6),
+          // Konten halaman yang dapat discroll
+          SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1 & 2. Header Gradasi Pink dengan Card Putih Overlap
+                _buildHeaderWithOverlapCard(),
 
-            // 6. Section Artikel
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildArtikelSection(),
+                const SizedBox(height: 24),
+
+                // 3. Grid Menu 6 Item
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: _buildGridMenu(),
+                ),
+
+                const SizedBox(height: 24),
+
+                // 4. Section Riwayat Skrining (Empty State)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: _buildRiwayatSkriningSection(),
+                ),
+
+                const SizedBox(height: 12),
+
+                // 5. Garis Pembatas Horizontal Tipis
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Divider(
+                    color: Color(0xFFEEEEEE),
+                    thickness: 1,
+                    height: 28,
+                  ),
+                ),
+
+                const SizedBox(height: 6),
+
+                // 6. Section Artikel
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: _buildArtikelSection(),
+                ),
+
+                const SizedBox(height: 24),
+
+                // 7. Section Forum B-Care
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: _buildForumSection(),
+                ),
+
+                const SizedBox(height: 32),
+              ],
             ),
-
-            const SizedBox(height: 24),
-
-            // 7. Section Forum B-Care
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildForumSection(),
-            ),
-
-            const SizedBox(height: 32),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -652,16 +679,28 @@ class _BerandaScreenState extends State<BerandaScreen> {
             // Thumbnail Gambar di Kiri
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Container(
+              child: SizedBox(
                 width: 92,
                 height: 70,
-                color: _palePinkBg,
                 child: article.imageUrl != null
-                    ? Image.network(
+                    ? Image.asset(
                         article.imageUrl!,
+                        width: 92,
+                        height: 70,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _buildArticleThumbnailFallback(),
+                        errorBuilder: (context, error, stackTrace) {
+                          final alt = article.imageUrl!.endsWith('.png')
+                              ? article.imageUrl!.replaceAll('.png', '.jpeg')
+                              : article.imageUrl!.replaceAll('.jpeg', '.png');
+                          return Image.asset(
+                            alt,
+                            width: 92,
+                            height: 70,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                _buildArticleThumbnailFallback(),
+                          );
+                        },
                       )
                     : _buildArticleThumbnailFallback(),
               ),

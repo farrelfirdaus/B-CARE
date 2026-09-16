@@ -96,16 +96,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Validasi saat email kosong
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
-    await tester.pump();
-    expect(find.text('Silakan isi email terlebih dahulu'), findsOneWidget);
+    // 1. Validasi saat field kosong: tombol Masuk disabled
+    expect(
+      tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
+      isNull,
+    );
 
-    // 2. Isi email dan masuk
-    await tester.enterText(find.byType(TextField), 'carmenita@bcare.id');
+    // 2. Isi email dan password
+    await tester.enterText(find.byType(TextField).at(0), 'carmenita@bcare.id');
+    await tester.enterText(find.byType(TextField).at(1), 'password123');
     await tester.pump();
 
     // 3. Tekan tombol Masuk -> diarahkan ke BerandaScreen
+    expect(
+      tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
+      isNotNull,
+    );
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 

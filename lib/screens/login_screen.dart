@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../widgets/top_wave_header.dart';
+import '../widgets/wave_header.dart';
 import 'masuk_screen.dart';
 import 'daftar_screen.dart';
 
@@ -60,8 +60,8 @@ class _LoginScreenState extends State<LoginScreen> {
             top: 0,
             left: 0,
             right: 0,
-            child: TopWaveHeader(
-              height: 190,
+            child: WaveHeader(
+              height: 280,
               showBackButton: false,
             ),
           ),
@@ -75,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 120),
+                    const SizedBox(height: 140),
 
                     // Logo B-Care besar
                     Image.asset(

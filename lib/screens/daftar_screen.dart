@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../widgets/top_wave_header.dart';
+import '../widgets/wave_header.dart';
+import 'verifikasi_screen.dart';
 
 /// Halaman Daftar Akun / Register Form B-Care
 class DaftarScreen extends StatefulWidget {
@@ -66,11 +67,9 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Pendaftaran akun berhasil (contoh)'),
-        backgroundColor: Color(0xFF2E7D32),
-        behavior: SnackBarBehavior.floating,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => VerifikasiScreen(email: email),
       ),
     );
   }
@@ -91,18 +90,6 @@ class _DaftarScreenState extends State<DaftarScreen> {
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          // Gelombang gradasi pink di bagian atas dengan tombol kembali
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: TopWaveHeader(
-              height: 155,
-              showBackButton: true,
-              onBackPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
-
           // Konten formulir daftar akun
           SafeArea(
             child: SingleChildScrollView(
@@ -111,7 +98,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 120),
+                  const SizedBox(height: 110),
 
                   // Logo kecil B-Care
                   Image.asset(
@@ -283,6 +270,18 @@ class _DaftarScreenState extends State<DaftarScreen> {
                   const SizedBox(height: 28),
                 ],
               ),
+            ),
+          ),
+
+          // Gelombang gradasi pink di bagian atas dengan tombol kembali
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: WaveHeader(
+              height: 180,
+              showBackButton: true,
+              onBackPressed: () => Navigator.of(context).pop(),
             ),
           ),
         ],

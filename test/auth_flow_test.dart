@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:b_care/screens/login_screen.dart';
 import 'package:b_care/screens/masuk_screen.dart';
 import 'package:b_care/screens/daftar_screen.dart';
+import 'package:b_care/screens/beranda_screen.dart';
 
 void main() {
   Widget createTestWidget(Widget child) {
@@ -55,30 +56,60 @@ void main() {
 
     expect(find.text('Masuk Akun'), findsOneWidget);
     expect(find.text('Isi Email'), findsOneWidget);
+    expect(find.text('Isi Kata Sandi'), findsOneWidget);
     expect(find.text('Google'), findsOneWidget);
 
-    // Tap Masuk with empty email -> shows warning SnackBar
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
-    await tester.pump();
-    expect(find.text('Silakan isi email terlebih dahulu'), findsOneWidget);
+    // 1. Uji tombol Masuk disabled saat field masih kosong
+    final initialButton = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Masuk'),
+    );
+    expect(initialButton.onPressed, isNull);
 
-    // Fill email
-    await tester.enterText(find.byType(TextField), 'test@bcare.id');
-    await tester.pump();
-
-    // Tap Masuk with valid email -> shows success SnackBar
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
-    await tester.pump();
-    expect(find.text('Login berhasil (contoh)'), findsOneWidget);
-
-    // Tap Google button
+    // 2. Uji dialog Pilih Akun Google
     await tester.tap(find.widgetWithText(OutlinedButton, 'Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pilih akun'), findsOneWidget);
+    expect(find.text('Carmenita Lestari'), findsOneWidget);
+    expect(find.text('Tambahkan akun lain'), findsOneWidget);
+
+    // Tekan akun Carmenita -> dialog tutup dan SnackBar muncul
+    await tester.tap(find.text('Carmenita Lestari'));
     await tester.pump();
-    expect(find.text('Masuk dengan Google (placeholder)'), findsOneWidget);
+    expect(find.text('Login dengan Google berhasil (contoh)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+
+    // 3. Isi email saja -> tombol masih disabled
+    await tester.enterText(find.byType(TextField).at(0), 'test@bcare.id');
+    await tester.pump();
+    expect(
+      tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
+      isNull,
+    );
+
+    // 4. Isi password -> tombol aktif
+    await tester.enterText(find.byType(TextField).at(1), 'rahasia123');
+    await tester.pump();
+    expect(
+      tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
+      isNotNull,
+    );
+
+    // 5. Tekan tombol Masuk -> navigasi ke Beranda
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BerandaScreen), findsOneWidget);
   });
 
   testWidgets('DaftarScreen validation tests',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     await tester.pumpWidget(createTestWidget(const DaftarScreen()));
 
     expect(find.text('Daftar Akun'), findsOneWidget);
@@ -90,6 +121,7 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pump();
     expect(find.text('Silakan isi Nama Depan'), findsOneWidget);
+    await tester.pumpAndSettle();
 
     // Fill Nama Depan
     await tester.enterText(find.byType(TextField).at(0), 'Siti');
@@ -99,6 +131,7 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pump();
     expect(find.text('Silakan isi Nama Belakang'), findsOneWidget);
+    await tester.pumpAndSettle();
 
     // Fill Nama Belakang
     await tester.enterText(find.byType(TextField).at(1), 'Nurhaliza');
@@ -108,6 +141,7 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pump();
     expect(find.text('Silakan isi Email'), findsOneWidget);
+    await tester.pumpAndSettle();
 
     // Fill Email
     await tester.enterText(find.byType(TextField).at(2), 'siti@example.com');
@@ -120,6 +154,7 @@ void main() {
       find.text('Harap setujui Syarat & Ketentuan dan Kebijakan Privasi'),
       findsOneWidget,
     );
+    await tester.pumpAndSettle();
 
     // Tap Checkbox
     await tester.tap(find.byType(Checkbox));

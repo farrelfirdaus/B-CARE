@@ -72,12 +72,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   // State List Menu 6 Item
   final List<MainMenuItem> _menuItems = const [
-    MainMenuItem(title: 'Skrining', iconAsset: 'assets/images/icon_menu.png'),
-    MainMenuItem(title: 'Faskes', iconAsset: 'assets/images/icon_menu.png'),
-    MainMenuItem(title: 'SADARI', iconAsset: 'assets/images/icon_menu.png'),
-    MainMenuItem(title: 'Edukasi', iconAsset: 'assets/images/icon_menu.png'),
-    MainMenuItem(title: 'Komunitas', iconAsset: 'assets/images/icon_menu.png'),
-    MainMenuItem(title: 'Jadwal Kemo', iconAsset: 'assets/images/icon_menu.png'),
+    MainMenuItem(title: 'Skrining', iconAsset: 'assets/images/ilustrasi_skrining.jpeg'),
+    MainMenuItem(title: 'Faskes', iconAsset: 'assets/images/ilustrasi_faskes.jpeg'),
+    MainMenuItem(title: 'SADARI', iconAsset: 'assets/images/ilustrasi_sadari.jpeg'),
+    MainMenuItem(title: 'Edukasi', iconAsset: 'assets/images/ilustrasi_edukasi.jpeg'),
+    MainMenuItem(title: 'Komunitas', iconAsset: 'assets/images/ilustrasi_komunitas.jpeg'),
+    MainMenuItem(title: 'Jadwal Kemo', iconAsset: 'assets/images/ilustrasi_jadwal_kemo.jpeg'),
   ];
 
   // State List Artikel Contoh
@@ -216,22 +216,54 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Latar Belakang Gradasi Pink
-        Container(
-          height: 195,
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                _primaryPink,
-                _darkerPink,
+        // Latar Belakang Header: Gradasi Pink + Gambar Background Dekoratif
+        ClipRRect(
+          borderRadius: const BorderRadius.only(
+            bottomLeft: Radius.circular(26),
+            bottomRight: Radius.circular(26),
+          ),
+          child: SizedBox(
+            height: 195,
+            width: double.infinity,
+            child: Stack(
+              children: [
+                // Warna dasar gradasi pink
+                Container(
+                  height: 195,
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        _primaryPink,
+                        _darkerPink,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.only(
+                      bottomLeft: Radius.circular(26),
+                      bottomRight: Radius.circular(26),
+                    ),
+                  ),
+                ),
+                // Gambar background dekoratif di atas warna pink dengan opacity 70%
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: 0.7,
+                    child: Image.asset(
+                      'assets/images/bg_header_beranda.jpeg',
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Image.asset(
+                            'assets/images/bg_header_beranda.png',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const SizedBox.shrink(),
+                          ),
+                    ),
+                  ),
+                ),
               ],
-            ),
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(26),
-              bottomRight: Radius.circular(26),
             ),
           ),
         ),
@@ -373,39 +405,16 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// Placeholder Ilustrasi Banner (Wanita dengan simbol cinta/payudara)
+  /// Ilustrasi Banner di sisi kanan card (onboarding_4)
   Widget _buildBannerIllustration() {
-    return Container(
-      width: 86,
-      height: 86,
-      decoration: BoxDecoration(
-        color: _palePinkBg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Image.asset(
-          'assets/images/banner_illustration.png',
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            // Fallback visual jika file aset gambar belum tersedia
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  Icons.favorite,
-                  size: 60,
-                  color: const Color(0xFFF7BCC7).withValues(alpha: 0.7),
-                ),
-                const Icon(
-                  Icons.volunteer_activism_rounded,
-                  size: 36,
-                  color: _primaryPink,
-                ),
-              ],
-            );
-          },
-        ),
+    return Image.asset(
+      'assets/images/onboarding_4.png',
+      width: 110,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) => Image.asset(
+        'assets/images/onboarding_4',
+        width: 110,
+        fit: BoxFit.contain,
       ),
     );
   }
@@ -449,7 +458,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Kotak rounded dengan gradasi pink pucat
+          // Kotak rounded container yang diisi penuh oleh gambar ilustrasi
           Container(
             height: 82,
             width: double.infinity,
@@ -475,17 +484,29 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 ),
               ],
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
               child: Image.asset(
                 item.iconAsset,
-                fit: BoxFit.contain,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
                 errorBuilder: (context, error, stackTrace) {
-                  // Fallback visual ikon jika file belum dimasukkan ke assets
-                  return const Icon(
-                    Icons.volunteer_activism_rounded,
-                    color: _primaryPink,
-                    size: 40,
+                  final fallbackWithoutExt =
+                      item.iconAsset.replaceAll('.jpeg', '');
+                  return Image.asset(
+                    fallbackWithoutExt,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Image.asset(
+                        '$fallbackWithoutExt.png',
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                      );
+                    },
                   );
                 },
               ),

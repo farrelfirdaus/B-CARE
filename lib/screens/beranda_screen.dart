@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'edukasi_screen.dart';
+import 'artikel_screen.dart';
+import 'faskes_screen.dart';
 
 /// Data Model untuk Artikel
 class ArticleItem {
@@ -140,6 +143,20 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// Handler saat item menu 6 grid ditekan
   void _onMenuItemTapped(String title) {
     debugPrint('Menu ditekan: $title');
+    if (title == 'Faskes') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const FaskesScreen()),
+      );
+      return;
+    }
+    if (title == 'Edukasi') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const EdukasiScreen()),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Menu "$title" ditekan'),
@@ -155,85 +172,61 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       bottomNavigationBar: _buildBottomNavigationBar(),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Background dekoratif motif daun di area body/scroll
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/bg_leaf_pattern.png',
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Image.asset(
-                'assets/images/bg_leaf_pattern.jpeg',
-                width: double.infinity,
-                height: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                    const SizedBox.shrink(),
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1 & 2. Header Gradasi Pink dengan Card Putih Overlap
+            _buildHeaderWithOverlapCard(),
+
+            const SizedBox(height: 24),
+
+            // 3. Grid Menu 6 Item
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: _buildGridMenu(),
+            ),
+
+            const SizedBox(height: 24),
+
+            // 4. Section Riwayat Skrining (Empty State)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: _buildRiwayatSkriningSection(),
+            ),
+
+            const SizedBox(height: 12),
+
+            // 5. Garis Pembatas Horizontal Tipis
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.0),
+              child: Divider(
+                color: Color(0xFFEEEEEE),
+                thickness: 1,
+                height: 28,
               ),
             ),
-          ),
 
-          // Konten halaman yang dapat discroll
-          SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1 & 2. Header Gradasi Pink dengan Card Putih Overlap
-                _buildHeaderWithOverlapCard(),
+            const SizedBox(height: 6),
 
-                const SizedBox(height: 24),
-
-                // 3. Grid Menu 6 Item
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _buildGridMenu(),
-                ),
-
-                const SizedBox(height: 24),
-
-                // 4. Section Riwayat Skrining (Empty State)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _buildRiwayatSkriningSection(),
-                ),
-
-                const SizedBox(height: 12),
-
-                // 5. Garis Pembatas Horizontal Tipis
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Divider(
-                    color: Color(0xFFEEEEEE),
-                    thickness: 1,
-                    height: 28,
-                  ),
-                ),
-
-                const SizedBox(height: 6),
-
-                // 6. Section Artikel
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _buildArtikelSection(),
-                ),
-
-                const SizedBox(height: 24),
-
-                // 7. Section Forum B-Care
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _buildForumSection(),
-                ),
-
-                const SizedBox(height: 32),
-              ],
+            // 6. Section Artikel
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: _buildArtikelSection(),
             ),
-          ),
-        ],
+
+            const SizedBox(height: 24),
+
+            // 7. Section Forum B-Care
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: _buildForumSection(),
+            ),
+
+            const SizedBox(height: 32),
+          ],
+        ),
       ),
     );
   }
@@ -485,57 +478,59 @@ class _BerandaScreenState extends State<BerandaScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Kotak rounded container yang diisi penuh oleh gambar ilustrasi
-          Container(
-            height: 82,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  _menuBoxGradientStart,
-                  _menuBoxGradientEnd,
+          // Kotak rounded container persegi (rasio 1:1) yang diisi penuh oleh gambar ilustrasi
+          AspectRatio(
+            aspectRatio: 1,
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    _menuBoxGradientStart,
+                    _menuBoxGradientEnd,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFF3CBD4),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: _primaryPink.withValues(alpha: 0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
                 ],
               ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFFF3CBD4),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: _primaryPink.withValues(alpha: 0.08),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Image.asset(
+                  item.iconAsset,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (context, error, stackTrace) {
+                    final fallbackWithoutExt =
+                        item.iconAsset.replaceAll('.jpeg', '');
+                    return Image.asset(
+                      fallbackWithoutExt,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Image.asset(
+                          '$fallbackWithoutExt.png',
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                        );
+                      },
+                    );
+                  },
                 ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: Image.asset(
-                item.iconAsset,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                errorBuilder: (context, error, stackTrace) {
-                  final fallbackWithoutExt =
-                      item.iconAsset.replaceAll('.jpeg', '');
-                  return Image.asset(
-                    fallbackWithoutExt,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Image.asset(
-                        '$fallbackWithoutExt.png',
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                      );
-                    },
-                  );
-                },
               ),
             ),
           ),
@@ -618,7 +613,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
             InkWell(
               onTap: () {
-                debugPrint('Baca selengkapnya artikel ditekan');
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ArtikelScreen()),
+                );
               },
               child: const Text(
                 'Baca selengkapnya',
@@ -653,7 +651,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Widget _buildArticleCard(ArticleItem article) {
     return InkWell(
       onTap: () {
-        debugPrint('Artikel ditekan: ${article.title}');
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ArtikelScreen()),
+        );
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(

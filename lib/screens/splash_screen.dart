@@ -1,317 +1,179 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'onboarding_screen.dart';
 
-/// Splash screen animasi B-Care.
-///
-/// Urutan animasi (total ~3.5 detik):
-/// FASE 1 (0% - 35%)  : Oval pink pipih horizontal muncul di tengah layar.
-/// FASE 2 (35% - 55%) : Oval fade-out; logo B-Care fade-in & scale-up di tengah.
-/// FASE 3 (55% - 78%) : Logo bergeser ke kiri.
-/// FASE 4 (70% - 96%) : Teks "B-Care" & tagline fade-in di sebelah kanan logo.
-/// FASE 5             : Delay 500ms → navigasi ke [OnboardingScreen].
-class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
-
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
+void main() {
+  runApp(const MyApp());
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  // ── Konfigurasi Aset ──────────────────────────────────────────────────────
-  /// Logo lengkap B-Care (satu-satunya gambar yang tersedia di assets/images/)
-  static const String _logoAssetPath = 'assets/images/logo_bcare.png';
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-  // ── Konfigurasi Warna ─────────────────────────────────────────────────────
-  static const Color _ovalColor   = Color(0xFFE8A0A8); // pink oval
-  static const Color _titleColor  = Color(0xFFD9536B); // merah pink teks
-  static const Color _taglineColor = Color(0xFF8E8E93); // abu tagline
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'B-Care',
+      theme: ThemeData(
+        scaffoldBackgroundColor: const Color(0xFFFFFFFF),
+        useMaterial3: true,
+      ),
+      home: const PreciseSplashScreen(),
+    );
+  }
+}
 
-  // ── Konfigurasi Ukuran ────────────────────────────────────────────────────
-  static const double _logoSize       = 88.0;  // ukuran logo penuh
-  static const double _logoShiftLeft  = -68.0; // delta X pergeseran ke kiri
-  static const double _textOffsetX    =  52.0; // posisi teks dari pusat
+class PreciseSplashScreen extends StatefulWidget {
+  const PreciseSplashScreen({super.key});
 
-  // ── AnimationController ───────────────────────────────────────────────────
-  late final AnimationController _ctrl;
+  @override
+  State<PreciseSplashScreen> createState() => _PreciseSplashScreenState();
+}
 
-  // FASE 1 — Oval
-  late final Animation<double> _ovalOpacity;
-  late final Animation<double> _ovalScaleX; // scale horizontal (lebar oval)
-  late final Animation<double> _ovalScaleY; // scale vertikal  (tinggi oval)
+class _PreciseSplashScreenState extends State<PreciseSplashScreen> {
+  // Pengatur ukuran oval (Layar 1)
+  double _ovalWidth = 160.0;
+  double _ovalHeight = 70.0;
+  double _ovalOpacity = 1.0;
 
-  // FASE 2 — Logo muncul di tengah
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _logoScale;
+  // Pengatur status posisi dan kemunculan Logo B Tunggal (Layar 2, 3, 4, 5)
+  double _logoOpacity = 0.0;
+  double _logoScale = 0.0;
+  Alignment _logoAlignment = Alignment.center; 
+  double _logoTopPadding = 0.0;
+  double _logoLeftPadding = 0.0;
 
-  // FASE 3 — Logo geser kiri
-  late final Animation<double> _logoTranslateX;
-
-  // FASE 4 — Teks & tagline
-  late final Animation<double> _textOpacity;
-  late final Animation<double> _textSlideX;
+  // Pengatur Gambar Lengkap + Teks (Layar 5)
+  double _fullLogoOpacity = 0.0;
+  final double _fullLogoWidth = 238.0; 
 
   @override
   void initState() {
     super.initState();
+    _playPreciseAnimation();
+  }
 
-    // Total durasi animasi: 3500 ms
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3500),
-    );
+  void _playPreciseAnimation() async {
+    // === LAYAR 1 ===
+    // Menampilkan oval pink di tengah awal
+    await Future.delayed(const Duration(milliseconds: 1200));
 
-    _setupAnimations();
-
-    // Setelah animasi selesai: delay 500ms → navigasi
-    _ctrl.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        Future.delayed(const Duration(milliseconds: 500), () {
-          if (!mounted) return;
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) => const OnboardingScreen(),
-            ),
-          );
-        });
-      }
+    // === LAYAR 2 ===
+    // Oval mengecil dan menghilang, Logo B muncul di TENGAH AGAK ATAS
+    setState(() {
+      _ovalWidth = 40.0;
+      _ovalHeight = 20.0;
+      _ovalOpacity = 0.0;
+      
+      _logoOpacity = 1.0;
+      _logoScale = 1.0;
+      _logoAlignment = Alignment.topCenter;
+      _logoTopPadding = 180.0; 
     });
 
-    _ctrl.forward();
-  }
+    // === LAYAR 3 ===
+    // Logo B meluncur turun TEPAT DI TENGAH PAS
+    await Future.delayed(const Duration(milliseconds: 1000));
+    setState(() {
+      _logoAlignment = Alignment.center;
+      _logoTopPadding = 0.0;
+      _logoLeftPadding = 0.0;
+    });
 
-  void _setupAnimations() {
-    // ── FASE 1 (0% - 35%): Oval pipih muncul & diam ──────────────────────
-    // Oval fade-in cepat (0% - 10%) lalu tetap tampil sampai 35%
-    _ovalOpacity = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 10,
-      ),
-      TweenSequenceItem(tween: ConstantTween(1.0), weight: 25),
-      // Fade-out overlap dengan fase 2 (35%-55%)
-      TweenSequenceItem(
-        tween: Tween(begin: 1.0, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
-        weight: 20,
-      ),
-      TweenSequenceItem(tween: ConstantTween(0.0), weight: 45),
-    ]).animate(_ctrl);
+    // === LAYAR 4 ===
+    // Logo B bergeser ke arah PINGGIR KIRI 
+    await Future.delayed(const Duration(milliseconds: 1000));
+    setState(() {
+      _logoAlignment = Alignment.centerLeft;
+      _logoLeftPadding = 40.0; 
+    });
 
-    // Oval: mulai kecil, scale ke bentuk pipih horizontal
-    _ovalScaleX = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 15,
-      ),
-      TweenSequenceItem(tween: ConstantTween(1.0), weight: 85),
-    ]).animate(_ctrl);
+    // === LAYAR 5 (SOLUSI ANTI-KEDIP) ===
+    // 1. Munculkan gambar lengkap terlebih dahulu di atas logo tunggal yang MASIH NYALA
+    await Future.delayed(const Duration(milliseconds: 800));
+    setState(() {
+      _fullLogoOpacity = 1.0; // Gambar lengkap memudar muncul dengan halus
+    });
 
-    _ovalScaleY = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 15,
-      ),
-      TweenSequenceItem(tween: ConstantTween(1.0), weight: 85),
-    ]).animate(_ctrl);
+    // 2. Tunggu transisi pudar selesai (400 milidetik), baru matikan logo tunggal di bawahnya secara rahasia
+    await Future.delayed(const Duration(milliseconds: 400));
+    setState(() {
+      _logoOpacity = 0.0; // Dimatikan setelah gambar lengkap menutupinya dengan sempurna
+    });
 
-    // ── FASE 2 (35% - 55%): Logo muncul di tengah ─────────────────────────
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _ctrl,
-        curve: const Interval(0.35, 0.55, curve: Curves.easeIn),
-      ),
-    );
-
-    _logoScale = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _ctrl,
-        curve: const Interval(0.35, 0.55, curve: Curves.easeOutBack),
-      ),
-    );
-
-    // ── FASE 3 (55% - 78%): Logo geser kiri ───────────────────────────────
-    _logoTranslateX = Tween<double>(begin: 0.0, end: _logoShiftLeft).animate(
-      CurvedAnimation(
-        parent: _ctrl,
-        curve: const Interval(0.55, 0.78, curve: Curves.easeInOutCubic),
-      ),
-    );
-
-    // ── FASE 4 (70% - 96%): Teks & tagline muncul ─────────────────────────
-    _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _ctrl,
-        curve: const Interval(0.70, 0.96, curve: Curves.easeOut),
-      ),
-    );
-
-    // Efek slide halus teks dari kanan
-    _textSlideX = Tween<double>(begin: 16.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _ctrl,
-        curve: const Interval(0.70, 0.96, curve: Curves.easeOutCubic),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
+    // SELESAI: Masuk ke Halaman Dashboard Utama setelah total durasi selesai
+    await Future.delayed(const Duration(milliseconds: 2500));
+    if (mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const OnboardingScreen()),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: AnimatedBuilder(
-          animation: _ctrl,
-          builder: (context, _) {
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                // ── Oval pink pipih horizontal (Fase 1) ────────────────────
-                _buildOval(),
-
-                // ── Logo B-Care full + geser kiri (Fase 2 & 3) ────────────
-                _buildLogo(),
-
-                // ── Teks B-Care & tagline (Fase 4) ────────────────────────
-                _buildBrandText(),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  // ── Builder: Oval ─────────────────────────────────────────────────────────
-  Widget _buildOval() {
-    final opacity = _ovalOpacity.value;
-    if (opacity <= 0.0) return const SizedBox.shrink();
-
-    return Opacity(
-      opacity: opacity.clamp(0.0, 1.0),
-      child: Transform.scale(
-        scaleX: _ovalScaleX.value,
-        scaleY: _ovalScaleY.value,
-        child: Container(
-          // Oval pipih horizontal: lebar ~120px, tinggi ~46px
-          width: 120,
-          height: 46,
-          decoration: BoxDecoration(
-            color: _ovalColor,
-            borderRadius: BorderRadius.circular(100),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Builder: Logo ─────────────────────────────────────────────────────────
-  Widget _buildLogo() {
-    final opacity = _logoOpacity.value;
-    if (opacity <= 0.0) return const SizedBox.shrink();
-
-    return Transform.translate(
-      offset: Offset(_logoTranslateX.value, 0),
-      child: Opacity(
-        opacity: opacity.clamp(0.0, 1.0),
-        child: Transform.scale(
-          scale: _logoScale.value,
-          child: SizedBox(
-            width: _logoSize,
-            height: _logoSize,
-            child: Image.asset(
-              _logoAssetPath,
-              width: _logoSize,
-              height: _logoSize,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              isAntiAlias: true,
-              // Fallback elegan jika asset belum tersedia
-              errorBuilder: (ctx, e, st) => Container(
-                width: _logoSize,
-                height: _logoSize,
-                decoration: BoxDecoration(
-                  color: _ovalColor.withAlpha(40),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.favorite_rounded,
-                  size: 48,
-                  color: _titleColor,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Builder: Teks B-Care & tagline ───────────────────────────────────────
-  Widget _buildBrandText() {
-    final opacity = _textOpacity.value;
-    if (opacity <= 0.0) return const SizedBox.shrink();
-
-    return Transform.translate(
-      offset: Offset(_textOffsetX + _textSlideX.value, 0),
-      child: Opacity(
-        opacity: opacity.clamp(0.0, 1.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: Stack(
           children: [
-            // Judul "B-Care"
-            const Text(
-              'B-Care',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: _titleColor,
-                letterSpacing: -0.5,
-                height: 1.1,
+            // 1. ANIMASI OVAL (Layar 1)
+            Center(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 500),
+                opacity: _ovalOpacity,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 500),
+                  width: _ovalWidth,
+                  height: _ovalHeight,
+                  child: Image.asset('assets/oval.png', fit: BoxFit.contain),
+                ),
               ),
             ),
-            const SizedBox(height: 4),
 
-            // Tagline
-            const Text(
-              'Care Today, Protect Tomorrow',
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w500,
-                color: _taglineColor,
-                letterSpacing: 0.2,
+            // 2. ANIMASI LOGO B TUNGGAL (Layar 2, 3, 4, dan awal 5)
+            // Dijaga tetap hidup saat langkah 5 dimulai agar tidak memicu kedipan kosong
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeInOutCubic, 
+              alignment: _logoAlignment,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 800),
+                curve: Curves.easeInOutCubic,
+                padding: EdgeInsets.only(top: _logoTopPadding, left: _logoLeftPadding),
+                child: AnimatedScale(
+                  duration: const Duration(milliseconds: 500),
+                  scale: _logoScale,
+                  curve: Curves.easeOutBack, 
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 300), 
+                    opacity: _logoOpacity,
+                    child: Image.asset('assets/logo_b.png', width: 95, height: 95),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 5),
 
-            // Ornamen garis + hati
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 32,
-                  height: 0.8,
-                  color: _ovalColor.withAlpha(160),
+            // 3. ANIMASI LOGO + TEKS LENGKAP (Layar 5)
+            // Menumpuk persis di koordinat yang sama untuk memunculkan teks B-Care secara gaib
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 800),
+              curve: Curves.easeInOutCubic,
+              alignment: Alignment.centerLeft,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 800),
+                curve: Curves.easeInOutCubic,
+                padding: const EdgeInsets.only(left: 40.0), 
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 400), // Efek pudar yang sangat lembut
+                  opacity: _fullLogoOpacity,
+                  child: Image.asset(
+                    'assets/logo_bcare_lengkap.png',
+                    width: _fullLogoWidth, 
+                    fit: BoxFit.contain,
+                  ),
                 ),
-                const SizedBox(width: 4),
-                const Icon(Icons.favorite, size: 8, color: _titleColor),
-                const SizedBox(width: 4),
-                Container(
-                  width: 32,
-                  height: 0.8,
-                  color: _ovalColor.withAlpha(160),
-                ),
-              ],
+              ),
             ),
           ],
         ),
@@ -319,3 +181,25 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 }
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Dashboard B-Care'),
+        backgroundColor: const Color(0xFFF48FB1),
+      ),
+      body: const Center(
+        child: Text(
+          'Selamat Datang di Aplikasi B-Care Utama!',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+}
+
+typedef SplashScreen = PreciseSplashScreen;

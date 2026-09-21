@@ -1,0 +1,198 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:b_care/models/jadwal_kemo_model.dart';
+import 'package:b_care/services/jadwal_kemo_service.dart';
+import 'package:b_care/services/notifikasi_kemo_service.dart';
+
+// Mock NotifikasiKemoService untuk testing unit
+class MockNotifikasiKemoService extends NotifikasiKemoService {
+  MockNotifikasiKemoService() : super.custom();
+
+  final List<int> scheduledJadwalIds = [];
+  final List<int> cancelledJadwalIds = [];
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<bool> checkNotificationPermission() async => true;
+
+  @override
+  Future<bool> canScheduleExactAlarms() async => true;
+
+  @override
+  Future<JadwalNotifikasiResult> jadwalkanNotifikasi(JadwalKemo jadwal) async {
+    final now = DateTime.now();
+    if (jadwal.waktu.isBefore(now)) {
+      return const JadwalNotifikasiResult(
+        sukses: false,
+        exactAlarmDigunakan: false,
+        pesan: 'Waktu sudah lewat',
+      );
+    }
+    scheduledJadwalIds.add(jadwal.id);
+    return const JadwalNotifikasiResult(
+      sukses: true,
+      exactAlarmDigunakan: true,
+      pesan: 'Notifikasi dan alarm berhasil dijadwalkan',
+    );
+  }
+
+  @override
+  Future<void> batalkanNotifikasi(int idJadwal) async {
+    cancelledJadwalIds.add(idJadwal);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('JadwalKemo Model Tests', () {
+    test('toJson and fromJson roundtrip preserves values', () {
+      final now = DateTime(2026, 9, 12, 7, 0);
+      final jadwal = JadwalKemo(id: 101, waktu: now, catatan: 'Siklus 1');
+
+      final json = jadwal.toJson();
+      expect(json['id'], 101);
+      expect(json['waktu'], now.toIso8601String());
+      expect(json['catatan'], 'Siklus 1');
+
+      final restored = JadwalKemo.fromJson(json);
+      expect(restored.id, 101);
+      expect(restored.waktu, now);
+      expect(restored.catatan, 'Siklus 1');
+      expect(restored, equals(jadwal));
+    });
+  });
+
+  group('JadwalKemoService Logic Tests', () {
+    late MockNotifikasiKemoService mockNotif;
+    late JadwalKemoService service;
+
+    setUp(() async {
+      mockNotif = MockNotifikasiKemoService();
+      service = JadwalKemoService(notifikasiService: mockNotif);
+      await service.inisialisasiFuture;
+    });
+
+    test('Menambahkan jadwal masa depan berhasil dan terjadwal', () async {
+      final futureTime = DateTime.now().add(const Duration(days: 3, hours: 2));
+      final res = await service.tambahJadwal(futureTime);
+
+      expect(res.sukses, isTrue);
+      expect(service.daftarJadwal.length, 1);
+      expect(mockNotif.scheduledJadwalIds.length, 1);
+      expect(service.daftarJadwal.first.waktu, futureTime);
+    });
+
+    test('Menolak jadwal di masa lalu dengan pesan "Waktu sudah lewat"', () async {
+      final pastTime = DateTime.now().subtract(const Duration(minutes: 5));
+      final res = await service.tambahJadwal(pastTime);
+
+      expect(res.sukses, isFalse);
+      expect(res.pesan, 'Waktu sudah lewat');
+      expect(service.daftarJadwal, isEmpty);
+      expect(mockNotif.scheduledJadwalIds, isEmpty);
+    });
+
+    test('Mencegah jadwal ganda pada tanggal dan jam yang persis sama', () async {
+      final time1 = DateTime.now().add(const Duration(days: 5));
+      final res1 = await service.tambahJadwal(time1);
+      expect(res1.sukses, isTrue);
+
+      final res2 = await service.tambahJadwal(time1);
+      expect(res2.sukses, isFalse);
+      expect(res2.pesan, contains('sudah pernah dibuat'));
+      expect(service.daftarJadwal.length, 1);
+    });
+
+    test('Mengubah jadwal berhasil memperbarui waktu dan reschedule', () async {
+      final t1 = DateTime.now().add(const Duration(days: 4));
+      final addRes = await service.tambahJadwal(t1);
+      expect(addRes.sukses, isTrue);
+
+      final id = addRes.jadwal!.id;
+      final t2 = DateTime.now().add(const Duration(days: 6));
+      final editRes = await service.ubahJadwal(id, t2);
+
+      expect(editRes.sukses, isTrue);
+      expect(mockNotif.cancelledJadwalIds, contains(id));
+      expect(service.daftarJadwal.first.waktu, t2);
+    });
+
+    test('Menghapus jadwal membatalkan notifikasi dan menghapus dari list', () async {
+      final t1 = DateTime.now().add(const Duration(days: 2));
+      final addRes = await service.tambahJadwal(t1);
+      final id = addRes.jadwal!.id;
+
+      final deleted = await service.hapusJadwal(id);
+      expect(deleted, isTrue);
+      expect(mockNotif.cancelledJadwalIds, contains(id));
+      expect(service.daftarJadwal, isEmpty);
+    });
+
+    test('jadwalPadaTanggal menyaring jadwal berdasarkan hari kalender', () async {
+      final baseDate = DateTime(2026, 9, 12);
+      final j1 = DateTime(2026, 9, 12, 7, 0);
+      final j2 = DateTime(2026, 9, 12, 14, 30);
+      final jLain = DateTime(2026, 9, 13, 8, 0);
+
+      // Pakai waktu yang dijamin masa depan relatif terhadap unit test
+      final now = DateTime.now();
+      final targetDate = DateTime(now.year + 1, 5, 20);
+      final d1 = DateTime(targetDate.year, targetDate.month, targetDate.day, 7, 0);
+      final d2 = DateTime(targetDate.year, targetDate.month, targetDate.day, 13, 0);
+      final dOther = DateTime(targetDate.year, targetDate.month, targetDate.day + 1, 9, 0);
+
+      await service.tambahJadwal(d1);
+      await service.tambahJadwal(d2);
+      await service.tambahJadwal(dOther);
+
+      final filtered = service.jadwalPadaTanggal(targetDate);
+      expect(filtered.length, 2);
+      expect(service.adaJadwalPadaTanggal(targetDate), isTrue);
+      expect(service.adaJadwalPadaTanggal(DateTime(targetDate.year, targetDate.month, targetDate.day + 5)), isFalse);
+    });
+  });
+
+  group('Calendar Math and Offset Tests', () {
+    test('1 September 2026 = Selasa (weekday 2, offset 1), 12 September 2026 = Sabtu', () {
+      final d1 = DateTime(2026, 9, 1);
+      expect(d1.weekday, DateTime.tuesday); // Selasa = 2
+      final offset = d1.weekday - 1; // Senin = 0, Selasa = 1
+      expect(offset, 1);
+
+      final d12 = DateTime(2026, 9, 12);
+      expect(d12.weekday, DateTime.saturday); // Sabtu = 6
+    });
+
+    test('Grid 7 kolom x 6 baris memiliki 42 total sel', () {
+      const totalCells = 7 * 6;
+      expect(totalCells, 42);
+
+      // September has 30 days, offset is 1. Days occupy index 1 to 30.
+      // Valid days count is 30, empty cells is 42 - 30 = 12.
+      const daysInSeptember = 30;
+      const offset = 1;
+      int validDays = 0;
+      int emptyCells = 0;
+
+      for (int i = 0; i < totalCells; i++) {
+        final day = i - offset + 1;
+        if (day >= 1 && day <= daysInSeptember) {
+          validDays++;
+        } else {
+          emptyCells++;
+        }
+      }
+
+      expect(validDays, 30);
+      expect(emptyCells, 12);
+      expect(validDays + emptyCells, 42);
+    });
+  });
+}

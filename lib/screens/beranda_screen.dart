@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'edukasi_screen.dart';
 import 'artikel_screen.dart';
 import 'faskes_screen.dart';
+import 'profil_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Data Model untuk Artikel
 class ArticleItem {
@@ -172,60 +174,145 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       bottomNavigationBar: _buildBottomNavigationBar(),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1 & 2. Header Gradasi Pink dengan Card Putih Overlap
-            _buildHeaderWithOverlapCard(),
+      body: IndexedStack(
+        index: _selectedNavIndex,
+        children: [
+          _buildBerandaContent(),
+          _buildSkriningTab(),
+          ProfilScreen(
+            onTabSelected: (index) {
+              setState(() {
+                _selectedNavIndex = index;
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
-            const SizedBox(height: 24),
+  /// Konten Utama Beranda
+  Widget _buildBerandaContent() {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1 & 2. Header Gradasi Pink dengan Card Putih Overlap
+          _buildHeaderWithOverlapCard(),
 
-            // 3. Grid Menu 6 Item
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildGridMenu(),
+          const SizedBox(height: 24),
+
+          // 3. Grid Menu 6 Item
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: _buildGridMenu(),
+          ),
+
+          const SizedBox(height: 24),
+
+          // 4. Section Riwayat Skrining (Empty State)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: _buildRiwayatSkriningSection(),
+          ),
+
+          const SizedBox(height: 12),
+
+          // 5. Garis Pembatas Horizontal Tipis
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.0),
+            child: Divider(
+              color: Color(0xFFEEEEEE),
+              thickness: 1,
+              height: 28,
             ),
+          ),
 
-            const SizedBox(height: 24),
+          const SizedBox(height: 6),
 
-            // 4. Section Riwayat Skrining (Empty State)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildRiwayatSkriningSection(),
-            ),
+          // 6. Section Artikel
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: _buildArtikelSection(),
+          ),
 
-            const SizedBox(height: 12),
+          const SizedBox(height: 24),
 
-            // 5. Garis Pembatas Horizontal Tipis
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0),
-              child: Divider(
-                color: Color(0xFFEEEEEE),
-                thickness: 1,
-                height: 28,
+          // 7. Section Forum B-Care
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: _buildForumSection(),
+          ),
+
+          const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+
+  /// Placeholder Tab Skrining yang Terhubung
+  Widget _buildSkriningTab() {
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 88,
+                height: 88,
+                decoration: const BoxDecoration(
+                  color: AppColors.lightPinkCard,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.edit_note_rounded,
+                  size: 48,
+                  color: AppColors.textMaroon,
+                ),
               ),
-            ),
-
-            const SizedBox(height: 6),
-
-            // 6. Section Artikel
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildArtikelSection(),
-            ),
-
-            const SizedBox(height: 24),
-
-            // 7. Section Forum B-Care
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildForumSection(),
-            ),
-
-            const SizedBox(height: 32),
-          ],
+              const SizedBox(height: 20),
+              const Text(
+                'Skrining Mandiri B-Care',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primaryMaroonDark,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Lakukan pemeriksaan SADARI dan pantau indeks massa tubuh secara rutin.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: Colors.black54),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    _selectedNavIndex = 2; // Buka tab Profil
+                  });
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.accentPink,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                ),
+                child: const Text(
+                  'Buka Menu Profil',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -983,7 +1070,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             Icon(
               icon,
               size: 24,
-              color: isActive ? const Color(0xFF2E2E2E) : const Color(0xFF8E8E93),
+              color: isActive ? AppColors.textMaroon : const Color(0xFF8E8E93),
             ),
             const SizedBox(height: 2),
             Text(
@@ -991,7 +1078,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                color: isActive ? const Color(0xFF2E2E2E) : const Color(0xFF8E8E93),
+                color: isActive ? AppColors.textMaroon : const Color(0xFF8E8E93),
               ),
             ),
           ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'edukasi_screen.dart';
 import 'artikel_screen.dart';
 import 'faskes_screen.dart';
+import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
 import 'profil_screen.dart';
 import 'skrining_screen.dart';
@@ -171,6 +172,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const JadwalKemoScreen()),
+      );
+      return;
+    }
+    if (title == 'Komunitas') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
       );
       return;
     }
@@ -825,7 +833,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
             InkWell(
               onTap: () {
-                debugPrint('Baca selengkapnya forum ditekan');
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
+                );
               },
               child: const Text(
                 'Baca selengkapnya',
@@ -858,7 +869,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Widget _buildForumCard(ForumPostItem post) {
     return InkWell(
       onTap: () {
-        debugPrint('Forum post ditekan dari: ${post.authorName}');
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
+        );
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'providers/post_provider.dart';
 import 'screens/jadwal_kemo_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/jadwal_kemo_service.dart';
@@ -26,6 +27,7 @@ void main() async {
         ChangeNotifierProvider(
           create: (_) => JadwalKemoService(notifikasiService: notifikasiService),
         ),
+        ChangeNotifierProvider(create: (_) => PostProvider()),
       ],
       child: MyApp(notifikasiService: notifikasiService),
     ),

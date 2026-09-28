@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/skrining_model.dart';
 import '../services/skrining_service.dart';
-import '../theme/app_colors.dart';
 import '../utils/imt_helper.dart';
+import '../widgets/skrining_scaffold.dart';
 import 'skrining_hasil_screen.dart';
 
 /// Halaman Kuesioner Skrining Kanker Payudara (12 Pertanyaan)
+/// Menggunakan SkriningScaffold sebagai layout template bersama untuk semua 12 halaman
 class SkriningPertanyaanScreen extends StatefulWidget {
   final double beratBadan;
   final double tinggiBadan;
@@ -28,20 +31,30 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
   int _currentQuestionIndex = 1; // 1 s/d 12
   final SkriningJawaban _jawaban = SkriningJawaban();
   final TextEditingController _usiaController = TextEditingController();
+  final FocusNode _usiaFocusNode = FocusNode();
 
-  // Warna tema
-  static const Color _primaryPink = Color(0xFFBD4560);
-  static const Color _maroonDark = Color(0xFF6E2A3A);
-  static const Color _activeBlue = Color(0xFF1976D2);
-  static const Color _borderGrey = Color(0xFFD0D0D5);
+  // Warna-warna tema Figma
+  static const Color _optionBorderRose = Color(0xFFF3CBD4);
+  static const Color _optionSelectedRose = Color(0xFFD98B8F);
+  static const Color _optionTextGrey = Color(0xFF757575);
+  static const Color _inputBorderGrey = Color(0xFFDCDCE0);
+  static const Color _focusRose = Color(0xFFE48F94);
 
   @override
   void initState() {
     super.initState();
+    _usiaFocusNode.addListener(() {
+      setState(() {});
+    });
     _usiaController.addListener(() {
       if (_currentQuestionIndex == 1) {
         setState(() {
-          _jawaban.setJawaban(1, _usiaController.text.trim());
+          final age = int.tryParse(_usiaController.text.trim());
+          if (age != null && age >= 1 && age <= 120) {
+            _jawaban.setJawaban(1, _usiaController.text.trim());
+          } else {
+            _jawaban.setJawaban(1, null);
+          }
         });
       }
     });
@@ -49,24 +62,38 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
 
   @override
   void dispose() {
+    _usiaFocusNode.dispose();
     _usiaController.dispose();
     super.dispose();
   }
 
-  /// Apakah pertanyaan 11 relevan untuk ditampilkan
+  /// Apakah pertanyaan 11 relevan untuk ditampilkan berdasarkan jawaban sebelumnya
   bool get _shouldShowQ11 {
     final listQ = [5, 6, 7, 8, 9, 10];
     return listQ.any((q) => _jawaban.getJawaban(q) == 'Ya');
   }
 
-  /// Apakah pertanyaan 12 relevan untuk ditampilkan
+  /// Apakah pertanyaan 12 relevan untuk ditampilkan berdasarkan jawaban sebelumnya
   bool get _shouldShowQ12 {
     return _jawaban.getJawaban(5) == 'Ya';
   }
 
-  /// Mengecek apakah pertanyaan saat ini sudah dijawab
+  /// Mengecek apakah pertanyaan saat ini sudah dijawab secara valid
   bool get _isCurrentQuestionAnswered {
-    return _jawaban.hasJawaban(_currentQuestionIndex);
+    if (_currentQuestionIndex == 1) {
+      final age = int.tryParse(_usiaController.text.trim());
+      return age != null && age >= 1 && age <= 120;
+    } else if (_currentQuestionIndex >= 2 && _currentQuestionIndex <= 10) {
+      final ans = _jawaban.getJawaban(_currentQuestionIndex);
+      return ans == 'Ya' || ans == 'Tidak';
+    } else if (_currentQuestionIndex == 11) {
+      final ans = _jawaban.getJawaban(11);
+      return ans == 'Unilateral' || ans == 'Bilateral';
+    } else if (_currentQuestionIndex == 12) {
+      final ans = _jawaban.getJawaban(12);
+      return ans == '<=2' || ans == '2-5' || ans == '>5';
+    }
+    return false;
   }
 
   /// Mencari nomor pertanyaan berikutnya dengan mempertimbangkan kondisi skip
@@ -93,7 +120,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
     return prev;
   }
 
-  /// Menangani aksi saat tombol Lanjut ditekan
+  /// Menangani aksi saat tombol Lanjut / Simpan ditekan
   void _handleLanjut() {
     if (!_isCurrentQuestionAnswered) return;
 
@@ -155,143 +182,15 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isAnswered = _isCurrentQuestionAnswered;
-    final progress = _currentQuestionIndex / 12.0;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: _buildAppBar(),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Progress Bar Tipis & Indikator X/12
-            _buildProgressBarSection(progress),
-
-            // 2. Konten Pertanyaan (Scrollable jika ada card IMT)
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Card Informasi IMT khusus pertanyaan nomor 1
-                    if (_currentQuestionIndex == 1) ...[
-                      _buildImtSummaryCard(),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // Judul "Skrining Kanker Payudara"
-                    const Text(
-                      'Skrining Kanker Payudara',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: _maroonDark,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Card Pertanyaan
-                    _buildQuestionCard(),
-                  ],
-                ),
-              ),
-            ),
-
-            // 3. Tombol Lanjut di Bagian Bawah
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: _buildLanjutButton(isAnswered),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// AppBar rounded pink dengan tombol kembali
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: const Color(0xFFE5A4A6),
-      elevation: 0,
-      centerTitle: true,
-      automaticallyImplyLeading: false,
-      leadingWidth: 64,
-      leading: Center(
-        child: Padding(
-          padding: const EdgeInsets.only(left: 14.0),
-          child: InkWell(
-            onTap: _handleBack,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.chevron_left_rounded,
-                color: Color(0xFFBD4560),
-                size: 26,
-              ),
-            ),
-          ),
-        ),
-      ),
-      title: const Text(
-        'Skrining',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.2,
-        ),
-      ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-      ),
-    );
-  }
-
-  /// Section Progress Bar Tipis dengan teks X/12
-  Widget _buildProgressBarSection(double progress) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$_currentQuestionIndex/12',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF555555),
-            ),
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progress.clamp(0.0, 1.0),
-              minHeight: 5,
-              backgroundColor: const Color(0xFFE5E5EA),
-              valueColor: const AlwaysStoppedAnimation<Color>(_maroonDark),
-            ),
-          ),
-        ],
-      ),
+    return SkriningScaffold(
+      currentQuestionIndex: _currentQuestionIndex,
+      totalQuestions: 12,
+      onBack: _handleBack,
+      onLanjut: _isCurrentQuestionAnswered ? _handleLanjut : null,
+      isAnswered: _isCurrentQuestionAnswered,
+      questionText: _getQuestionText(_currentQuestionIndex),
+      questionBody: _buildAnswerOptions(),
+      imtCard: _currentQuestionIndex == 1 ? _buildImtSummaryCard() : null,
     );
   }
 
@@ -307,35 +206,37 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
     final imtStr = widget.nilaiIMT.toStringAsFixed(1).replaceAll('.', ',');
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.lightPinkCard.withValues(alpha: 0.5),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFFF3CBD4),
+          color: _optionBorderRose,
           width: 1,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0AE48F94),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Informasi IMT',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: _maroonDark,
-            ),
-          ),
-          const SizedBox(height: 8),
           _buildImtSummaryRow('Tinggi Badan', '$tinggiStr cm'),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           _buildImtSummaryRow('Berat Badan', '$beratStr kg'),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           _buildImtSummaryRow('Indeks Masa Tubuh', imtStr),
-          const SizedBox(height: 4),
-          _buildImtSummaryRow('Keterangan', imtInfo.label,
-              valueColor: imtInfo.color, isBold: true),
+          const SizedBox(height: 6),
+          _buildImtSummaryRow(
+            'Keterangan',
+            imtInfo.label,
+            valueColor: imtInfo.color,
+            isBold: true,
+          ),
         ],
       ),
     );
@@ -344,32 +245,37 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
   Widget _buildImtSummaryRow(
     String label,
     String value, {
-    Color valueColor = const Color(0xFF333333),
+    Color? valueColor,
     bool isBold = false,
   }) {
     return Row(
       children: [
         SizedBox(
-          width: 145,
+          width: 140,
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: Color(0xFF666666),
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: const Color(0xFF555555),
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
-        const Text(
+        Text(
           ': ',
-          style: TextStyle(fontSize: 12.5, color: Color(0xFF666666)),
+          style: GoogleFonts.poppins(
+            fontSize: 13,
+            color: const Color(0xFF555555),
+            fontWeight: FontWeight.w500,
+          ),
         ),
         Expanded(
           child: Text(
             value,
-            style: TextStyle(
-              fontSize: 12.5,
+            style: GoogleFonts.poppins(
+              fontSize: 13,
               fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-              color: valueColor,
+              color: valueColor ?? const Color(0xFF222222),
             ),
           ),
         ),
@@ -377,170 +283,135 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
     );
   }
 
-  /// Card Putih Rounded Konten Pertanyaan
-  Widget _buildQuestionCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFF3CBD4),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _primaryPink.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Teks Pertanyaan
-          Text(
-            _getQuestionText(_currentQuestionIndex),
-            style: const TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF222222),
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          // Opsi Jawaban Sesuai Jenis Pertanyaan
-          _buildAnswerOptions(),
-        ],
-      ),
-    );
-  }
-
   /// Opsi Jawaban Berdasarkan Nomor Pertanyaan
   Widget _buildAnswerOptions() {
     if (_currentQuestionIndex == 1) {
-      // Pertanyaan 1: Input angka Usia
+      // Pertanyaan 1: Kolom angka Usia (gaya imt_screen.dart, suffix Tahun)
+      final bool showSuffix =
+          _usiaFocusNode.hasFocus || _usiaController.text.isNotEmpty;
+
       return TextField(
         controller: _usiaController,
+        focusNode: _usiaFocusNode,
         keyboardType: TextInputType.number,
-        style: const TextStyle(
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: GoogleFonts.poppins(
           fontSize: 15,
           fontWeight: FontWeight.bold,
-          color: Color(0xFF222222),
+          color: const Color(0xFF222222),
         ),
         decoration: InputDecoration(
-          hintText: 'Masukkan usia Anda....Tahun',
-          hintStyle: const TextStyle(
+          hintText: showSuffix
+              ? 'Masukkan usia Anda...'
+              : 'Masukkan usia Anda....Tahun',
+          hintStyle: GoogleFonts.poppins(
             fontSize: 13.5,
-            color: Color(0xFFAAAAAA),
+            color: const Color(0xFFAAAAAA),
             fontWeight: FontWeight.normal,
           ),
+          suffixText: showSuffix ? 'Tahun' : null,
+          suffixStyle: GoogleFonts.poppins(
+            color: const Color(0xFF757575),
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+          filled: true,
+          fillColor: Colors.white,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _borderGrey, width: 1.2),
+            borderSide: const BorderSide(color: _inputBorderGrey, width: 1.2),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _primaryPink, width: 1.5),
+            borderSide: const BorderSide(color: _focusRose, width: 1.5),
           ),
         ),
       );
     } else if (_currentQuestionIndex >= 2 && _currentQuestionIndex <= 10) {
-      // Pertanyaan 2 - 10: Pilihan Ya / Tidak
+      // Pertanyaan 2 - 10: Pilihan Ya / Tidak disusun ATAS-BAWAH (Column)
       final currentAnswer = _jawaban.getJawaban(_currentQuestionIndex);
-      return Row(
-        children: [
-          Expanded(
-            child: _buildOptionButton(
-              label: 'Ya',
-              isSelected: currentAnswer == 'Ya',
-              onTap: () {
-                setState(() {
-                  _jawaban.setJawaban(_currentQuestionIndex, 'Ya');
-                });
-              },
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: _buildOptionButton(
-              label: 'Tidak',
-              isSelected: currentAnswer == 'Tidak',
-              onTap: () {
-                setState(() {
-                  _jawaban.setJawaban(_currentQuestionIndex, 'Tidak');
-                });
-              },
-            ),
-          ),
-        ],
-      );
-    } else if (_currentQuestionIndex == 11) {
-      // Pertanyaan 11: Pilihan Ganda 2 Opsi
-      final currentAnswer = _jawaban.getJawaban(11);
-      const opt1 = 'Salah satu payudara (unilateral)';
-      const opt2 = 'Kedua payudara (bilateral)';
       return Column(
         children: [
           _buildOptionButton(
-            label: opt1,
-            isSelected: currentAnswer == opt1,
+            label: 'Ya',
+            isSelected: currentAnswer == 'Ya',
             onTap: () {
               setState(() {
-                _jawaban.setJawaban(11, opt1);
+                _jawaban.setJawaban(_currentQuestionIndex, 'Ya');
               });
             },
           ),
           const SizedBox(height: 12),
           _buildOptionButton(
-            label: opt2,
-            isSelected: currentAnswer == opt2,
+            label: 'Tidak',
+            isSelected: currentAnswer == 'Tidak',
             onTap: () {
               setState(() {
-                _jawaban.setJawaban(11, opt2);
+                _jawaban.setJawaban(_currentQuestionIndex, 'Tidak');
+              });
+            },
+          ),
+        ],
+      );
+    } else if (_currentQuestionIndex == 11) {
+      // Pertanyaan 11: Pilihan Ganda 2 Opsi disusun ATAS-BAWAH (Column)
+      final currentAnswer = _jawaban.getJawaban(11);
+      return Column(
+        children: [
+          _buildOptionButton(
+            label: 'Salah satu payudara (unilateral)',
+            isSelected: currentAnswer == 'Unilateral',
+            onTap: () {
+              setState(() {
+                _jawaban.setJawaban(11, 'Unilateral');
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+          _buildOptionButton(
+            label: 'Kedua payudara (bilateral)',
+            isSelected: currentAnswer == 'Bilateral',
+            onTap: () {
+              setState(() {
+                _jawaban.setJawaban(11, 'Bilateral');
               });
             },
           ),
         ],
       );
     } else {
-      // Pertanyaan 12: Pilihan Ganda 3 Opsi
+      // Pertanyaan 12: Pilihan Ganda 3 Opsi ukuran benjolan disusun ATAS-BAWAH (Column)
       final currentAnswer = _jawaban.getJawaban(12);
-      const opt1 = '≤ 2 cm';
-      const opt2 = '> 2 cm ≤ 5 cm';
-      const opt3 = '> 5 cm';
       return Column(
         children: [
           _buildOptionButton(
-            label: opt1,
-            isSelected: currentAnswer == opt1,
+            label: '≤ 2 cm',
+            isSelected: currentAnswer == '<=2',
             onTap: () {
               setState(() {
-                _jawaban.setJawaban(12, opt1);
+                _jawaban.setJawaban(12, '<=2');
               });
             },
           ),
           const SizedBox(height: 12),
           _buildOptionButton(
-            label: opt2,
-            isSelected: currentAnswer == opt2,
+            label: '> 2 cm ≤ 5 cm',
+            isSelected: currentAnswer == '2-5',
             onTap: () {
               setState(() {
-                _jawaban.setJawaban(12, opt2);
+                _jawaban.setJawaban(12, '2-5');
               });
             },
           ),
           const SizedBox(height: 12),
           _buildOptionButton(
-            label: opt3,
-            isSelected: currentAnswer == opt3,
+            label: '> 5 cm',
+            isSelected: currentAnswer == '>5',
             onTap: () {
               setState(() {
-                _jawaban.setJawaban(12, opt3);
+                _jawaban.setJawaban(12, '>5');
               });
             },
           ),
@@ -549,7 +420,9 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
     }
   }
 
-  /// Tombol Opsi Jawaban (Rounded Outline default, Pink Solid saat dipilih)
+  /// Tombol Opsi Jawaban Sesuai Figma
+  /// Belum dipilih: latar putih, border tipis abu-rose, teks abu-abu
+  /// Terpilih: latar terisi rose tua (#D98B8F), teks putih
   Widget _buildOptionButton({
     required String label,
     required bool isSelected,
@@ -561,18 +434,18 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? _primaryPink : Colors.white,
+          color: isSelected ? _optionSelectedRose : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? _primaryPink : _borderGrey,
-            width: isSelected ? 1.5 : 1.2,
+            color: isSelected ? _optionSelectedRose : _optionBorderRose,
+            width: 1.2,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: _primaryPink.withValues(alpha: 0.25),
+                    color: _optionSelectedRose.withValues(alpha: 0.25),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
@@ -582,63 +455,17 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
         child: Text(
           label,
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: GoogleFonts.poppins(
             fontSize: 14,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-            color: isSelected ? Colors.white : const Color(0xFF333333),
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: isSelected ? Colors.white : _optionTextGrey,
           ),
         ),
       ),
     );
   }
 
-  /// Tombol "Lanjut" (Outline abu-abu jika belum diisi, Biru solid jika aktif)
-  Widget _buildLanjutButton(bool isAnswered) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: isAnswered
-          ? ElevatedButton(
-              onPressed: _handleLanjut,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _activeBlue,
-                foregroundColor: Colors.white,
-                elevation: 3,
-                shadowColor: _activeBlue.withValues(alpha: 0.3),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                ),
-              ),
-              child: const Text(
-                'Lanjut',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            )
-          : OutlinedButton(
-              onPressed: null,
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: _borderGrey, width: 1.2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                ),
-              ),
-              child: const Text(
-                'Lanjut',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFAAAAAA),
-                ),
-              ),
-            ),
-    );
-  }
-
-  /// Daftar Teks 12 Pertanyaan
+  /// Daftar Teks 12 Pertanyaan (Isi teks tetap persis seperti semula)
   String _getQuestionText(int index) {
     switch (index) {
       case 1:

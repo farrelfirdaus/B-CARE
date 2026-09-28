@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:device_calendar/device_calendar.dart' show Calendar;
+import 'package:geolocator/geolocator.dart';
 import '../models/jadwal_kemo_model.dart';
+import '../services/calendar_kemo_service.dart';
 import '../services/jadwal_kemo_service.dart';
 import '../services/notifikasi_kemo_service.dart';
 
@@ -152,6 +155,164 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
     );
   }
 
+  /// Cek dan minta izin kalender perangkat
+  Future<bool> _ensureCalendarPermission() async {
+    final calService = CalendarKemoService();
+    final hasPerm = await calService.hasPermissions();
+    if (hasPerm) return true;
+
+    final granted = await calService.requestPermissions();
+    if (!granted && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Izin kalender belum aktif. Jadwal tetap tersimpan dengan alarm.'),
+          backgroundColor: Colors.blueGrey.shade800,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+          action: SnackBarAction(
+            label: 'Pengaturan',
+            textColor: Colors.amberAccent,
+            onPressed: () => Geolocator.openAppSettings(),
+          ),
+        ),
+      );
+    }
+    return granted;
+  }
+
+  /// Dialog pemilihan kalender perangkat (Google Calendar / kalender lainnya)
+  Future<void> _showCalendarPickerModal() async {
+    final calService = CalendarKemoService();
+    final hasPerm = await calService.hasPermissions();
+    if (!hasPerm) {
+      final granted = await calService.requestPermissions();
+      if (!granted) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Izin kalender diperlukan untuk memilih kalender sinkronisasi.'),
+            backgroundColor: Colors.orange.shade800,
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'Pengaturan',
+              textColor: Colors.white,
+              onPressed: () => Geolocator.openAppSettings(),
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    final calendars = await calService.getWritableCalendars();
+    final savedId = await calService.getSavedCalendarId();
+
+    if (!mounted) return;
+
+    if (calendars.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ditemukan kalender yang dapat ditulisi di perangkat ini.'),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    await showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.event_note_rounded, color: _primaryPink, size: 26),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Pilih Kalender Sinkronisasi',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: _textGrey),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Jadwal kemoterapi akan otomatis disinkronkan ke kalender ini (misalnya Google Calendar):',
+                  style: TextStyle(fontSize: 13, color: _textGrey),
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: calendars.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final cal = calendars[index];
+                      final isSelected = cal.id == savedId;
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: isSelected ? _primaryPink : Colors.grey.shade200,
+                          foregroundColor: isSelected ? Colors.white : _textDark,
+                          child: const Icon(Icons.calendar_today_rounded, size: 20),
+                        ),
+                        title: Text(
+                          cal.name ?? 'Kalender',
+                          style: TextStyle(
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected ? _primaryPink : _textDark,
+                          ),
+                        ),
+                        subtitle: Text(
+                          cal.accountName ?? 'Akun lokal',
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(Icons.check_circle_rounded, color: _primaryPink)
+                            : null,
+                        onTap: () async {
+                          if (cal.id != null) {
+                            await calService.setSelectedCalendarId(cal.id!);
+                          }
+                          if (!mounted) return;
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Kalender aktif: ${cal.name}'),
+                              backgroundColor: _maroonDark,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// Cek dan minta izin notifikasi sebelum menambah jadwal
   Future<bool> _ensurePermissions() async {
     final notifService = NotifikasiKemoService();
@@ -175,6 +336,9 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
     if (!hasExact) {
       await notifService.requestExactAlarmsPermission();
     }
+
+    // Minta izin kalender secara non-blocking
+    await _ensureCalendarPermission();
 
     return true;
   }
@@ -521,6 +685,13 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                     color: Colors.white,
                   ),
                 ),
+              ),
+
+              // Tombol Pilih Kalender Sinkronisasi
+              IconButton(
+                onPressed: _showCalendarPickerModal,
+                icon: const Icon(Icons.calendar_month_rounded, color: Colors.white),
+                tooltip: 'Pilih Kalender Sinkronisasi',
               ),
 
               // Tombol Bantuan Optimasi Baterai

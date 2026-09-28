@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:b_care/models/jadwal_kemo_model.dart';
+import 'package:b_care/services/calendar_kemo_service.dart';
 import 'package:b_care/services/jadwal_kemo_service.dart';
 import 'package:b_care/services/notifikasi_kemo_service.dart';
 
@@ -44,6 +45,44 @@ class MockNotifikasiKemoService extends NotifikasiKemoService {
   }
 }
 
+// Mock CalendarKemoService untuk testing JadwalKemoService
+class MockCalendarKemoService extends CalendarKemoService {
+  final List<String> createdEvents = [];
+  final List<String> updatedEvents = [];
+  final List<String> deletedEvents = [];
+
+  @override
+  Future<String?> createEvent({
+    required DateTime waktu,
+    String? catatan,
+    String? calendarIdOverride,
+  }) async {
+    final id = 'mock_cal_evt_${createdEvents.length + 1}';
+    createdEvents.add(id);
+    return id;
+  }
+
+  @override
+  Future<String?> updateEvent({
+    required String? calendarEventId,
+    required DateTime waktuBaru,
+    String? catatanBaru,
+    String? calendarIdOverride,
+  }) async {
+    final id = calendarEventId ?? 'mock_cal_evt_new';
+    updatedEvents.add(id);
+    return id;
+  }
+
+  @override
+  Future<bool> deleteEvent(String? calendarEventId, {String? calendarIdOverride}) async {
+    if (calendarEventId != null) {
+      deletedEvents.add(calendarEventId);
+    }
+    return true;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -52,30 +91,55 @@ void main() {
   });
 
   group('JadwalKemo Model Tests', () {
-    test('toJson and fromJson roundtrip preserves values', () {
+    test('toJson and fromJson roundtrip preserves values including calendarEventId', () {
       final now = DateTime(2026, 9, 12, 7, 0);
-      final jadwal = JadwalKemo(id: 101, waktu: now, catatan: 'Siklus 1');
+      final jadwal = JadwalKemo(
+        id: 101,
+        waktu: now,
+        catatan: 'Siklus 1',
+        calendarEventId: 'cal_event_999',
+      );
 
       final json = jadwal.toJson();
       expect(json['id'], 101);
       expect(json['waktu'], now.toIso8601String());
       expect(json['catatan'], 'Siklus 1');
+      expect(json['calendarEventId'], 'cal_event_999');
 
       final restored = JadwalKemo.fromJson(json);
       expect(restored.id, 101);
       expect(restored.waktu, now);
       expect(restored.catatan, 'Siklus 1');
+      expect(restored.calendarEventId, 'cal_event_999');
       expect(restored, equals(jadwal));
+    });
+
+    test('fromJson handles legacy JSON without calendarEventId safely', () {
+      final legacyJson = {
+        'id': 102,
+        'waktu': '2026-09-15T08:00:00.000',
+        'catatan': 'Siklus Lama',
+      };
+
+      final restored = JadwalKemo.fromJson(legacyJson);
+      expect(restored.id, 102);
+      expect(restored.calendarEventId, isNull);
+      expect(restored.catatan, 'Siklus Lama');
     });
   });
 
   group('JadwalKemoService Logic Tests', () {
     late MockNotifikasiKemoService mockNotif;
+    late MockCalendarKemoService mockCalendar;
     late JadwalKemoService service;
 
     setUp(() async {
       mockNotif = MockNotifikasiKemoService();
-      service = JadwalKemoService(notifikasiService: mockNotif);
+      mockCalendar = MockCalendarKemoService();
+      service = JadwalKemoService(
+        notifikasiService: mockNotif,
+        calendarService: mockCalendar,
+      );
       await service.inisialisasiFuture;
     });
 
@@ -86,6 +150,8 @@ void main() {
       expect(res.sukses, isTrue);
       expect(service.daftarJadwal.length, 1);
       expect(mockNotif.scheduledJadwalIds.length, 1);
+      expect(mockCalendar.createdEvents.length, 1);
+      expect(service.daftarJadwal.first.calendarEventId, isNotNull);
       expect(service.daftarJadwal.first.waktu, futureTime);
     });
 
@@ -97,6 +163,7 @@ void main() {
       expect(res.pesan, 'Waktu sudah lewat');
       expect(service.daftarJadwal, isEmpty);
       expect(mockNotif.scheduledJadwalIds, isEmpty);
+      expect(mockCalendar.createdEvents, isEmpty);
     });
 
     test('Mencegah jadwal ganda pada tanggal dan jam yang persis sama', () async {
@@ -121,25 +188,24 @@ void main() {
 
       expect(editRes.sukses, isTrue);
       expect(mockNotif.cancelledJadwalIds, contains(id));
+      expect(mockCalendar.updatedEvents.length, 1);
       expect(service.daftarJadwal.first.waktu, t2);
     });
 
-    test('Menghapus jadwal membatalkan notifikasi dan menghapus dari list', () async {
+    test('Menghapus jadwal membatalkan notifikasi dan menghapus dari list serta kalender', () async {
       final t1 = DateTime.now().add(const Duration(days: 2));
       final addRes = await service.tambahJadwal(t1);
       final id = addRes.jadwal!.id;
+      final calId = addRes.jadwal!.calendarEventId;
 
       final deleted = await service.hapusJadwal(id);
       expect(deleted, isTrue);
       expect(mockNotif.cancelledJadwalIds, contains(id));
+      expect(mockCalendar.deletedEvents, contains(calId));
       expect(service.daftarJadwal, isEmpty);
     });
 
     test('jadwalPadaTanggal menyaring jadwal berdasarkan hari kalender', () async {
-      final baseDate = DateTime(2026, 9, 12);
-      final j1 = DateTime(2026, 9, 12, 7, 0);
-      final j2 = DateTime(2026, 9, 12, 14, 30);
-      final jLain = DateTime(2026, 9, 13, 8, 0);
 
       // Pakai waktu yang dijamin masa depan relatif terhadap unit test
       final now = DateTime.now();

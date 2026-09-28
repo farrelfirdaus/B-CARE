@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+export 'package:device_calendar/device_calendar.dart' show Calendar;
+
 /// Service pembungkus untuk sinkronisasi jadwal ke kalender perangkat (Device Calendar).
 /// Menggunakan plugin device_calendar untuk menulis event ke kalender lokal/Google Calendar.
 class CalendarKemoService {

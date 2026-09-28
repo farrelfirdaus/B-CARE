@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:device_calendar/device_calendar.dart' show Calendar;
 import 'package:geolocator/geolocator.dart';
 import '../models/jadwal_kemo_model.dart';
 import '../services/calendar_kemo_service.dart';
@@ -263,7 +262,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: calendars.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    separatorBuilder: (sepCtx, index) => const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final cal = calendars[index];
                       final isSelected = cal.id == savedId;
@@ -288,12 +287,14 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                             ? const Icon(Icons.check_circle_rounded, color: _primaryPink)
                             : null,
                         onTap: () async {
+                          final messenger = ScaffoldMessenger.of(context);
                           if (cal.id != null) {
                             await calService.setSelectedCalendarId(cal.id!);
                           }
-                          if (!mounted) return;
+                          if (!ctx.mounted) return;
                           Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          if (!mounted) return;
+                          messenger.showSnackBar(
                             SnackBar(
                               content: Text('Kalender aktif: ${cal.name}'),
                               backgroundColor: _maroonDark,

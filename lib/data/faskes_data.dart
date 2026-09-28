@@ -9,6 +9,8 @@ const List<FaskesModel> faskesList = [
     jarak: '3,78 KM',
     alamat: 'Jl. Belimbing Timur',
     telepon: '0334-98765432',
+    latitude: -8.1724,
+    longitude: 113.7007,
   ),
   FaskesModel(
     nama: 'Patrang',
@@ -17,6 +19,8 @@ const List<FaskesModel> faskesList = [
     jarak: '3,78 KM',
     alamat: 'Jl. Belimbing Timur',
     telepon: '0334-98765432',
+    latitude: -8.1565,
+    longitude: 113.7032,
   ),
   FaskesModel(
     nama: 'Kalimantan',
@@ -25,6 +29,8 @@ const List<FaskesModel> faskesList = [
     jarak: '3,78 KM',
     alamat: 'Jl. Belimbing Timur',
     telepon: '0334-98765432',
+    latitude: -8.1633,
+    longitude: 113.7145,
   ),
   FaskesModel(
     nama: 'Kaliurang',
@@ -33,6 +39,8 @@ const List<FaskesModel> faskesList = [
     jarak: '3,78 KM',
     alamat: 'Jl. Belimbing Timur',
     telepon: '0334-98765432',
+    latitude: -8.1590,
+    longitude: 113.7210,
   ),
   FaskesModel(
     nama: 'Karimata',
@@ -41,6 +49,8 @@ const List<FaskesModel> faskesList = [
     jarak: '3,78 KM',
     alamat: 'Jl. Belimbing Timur',
     telepon: '0334-98765432',
+    latitude: -8.1750,
+    longitude: 113.7150,
   ),
   FaskesModel(
     nama: 'Mangli',
@@ -49,6 +59,8 @@ const List<FaskesModel> faskesList = [
     jarak: '3,78 KM',
     alamat: 'Jl. Belimbing Timur',
     telepon: '0334-98765432',
+    latitude: -8.1880,
+    longitude: 113.6550,
   ),
   FaskesModel(
     nama: 'Ambulu',
@@ -57,5 +69,7 @@ const List<FaskesModel> faskesList = [
     jarak: '4,12 KM',
     alamat: 'Jl. Belimbing Timur',
     telepon: '0334-98765432',
+    latitude: -8.3470,
+    longitude: 113.6060,
   ),
 ];

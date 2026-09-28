@@ -21,7 +21,7 @@ void main() {
     final firstFaskes = faskesList.first;
     expect(find.text(firstFaskes.nama), findsOneWidget);
     expect(find.text(firstFaskes.tipeLayanan), findsWidgets);
-    expect(find.text(firstFaskes.jarak), findsWidgets);
+    expect(find.text(firstFaskes.jarak ?? ''), findsWidgets);
     expect(find.text(firstFaskes.alamat), findsWidgets);
     expect(find.text(firstFaskes.telepon), findsWidgets);
 

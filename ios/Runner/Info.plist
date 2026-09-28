@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Aplikasi membutuhkan lokasi untuk menampilkan fasilitas kesehatan terdekat</string>
 	<key>CFBundleDisplayName</key>
 	<string>B Care</string>
 	<key>CFBundleExecutable</key>

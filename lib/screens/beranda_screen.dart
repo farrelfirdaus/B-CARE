@@ -5,6 +5,7 @@ import 'faskes_screen.dart';
 import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
 import 'profil_screen.dart';
+import 'sadari_screen.dart';
 import 'skrining_screen.dart';
 import '../theme/app_colors.dart';
 
@@ -158,6 +159,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const FaskesScreen()),
+      );
+      return;
+    }
+    if (title == 'SADARI') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SadariScreen()),
       );
       return;
     }

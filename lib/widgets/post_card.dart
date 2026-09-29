@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/post.dart';
 import '../providers/post_provider.dart';
 import '../screens/post_detail_screen.dart';
+import '../services/deep_link_service.dart';
 import '../theme/app_theme.dart';
+import 'bounce_like_button.dart';
 
 /// Widget Card untuk menampilkan postingan komunitas
 class PostCard extends StatelessWidget {
@@ -24,6 +27,39 @@ class PostCard extends StatelessWidget {
     if (diff.inDays == 1) return 'Kemarin';
     if (diff.inDays < 7) return '${diff.inDays} hari lalu';
     return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
+  }
+
+  void _sharePost(BuildContext context) async {
+    final postUrl = DeepLinkHelper.buildPostUrl(post.id);
+    await Clipboard.setData(ClipboardData(text: postUrl));
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Link disalin',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppTheme.primaryPinkDark,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -144,47 +180,18 @@ class PostCard extends StatelessWidget {
 
               const SizedBox(height: 4),
 
-              // Row Aksi: Like & Komentar
+              // Row Aksi: Like & Komentar & Share
               Row(
                 children: [
-                  // Tombol Love / Like
-                  InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () {
+                  // Tombol Love / Like dengan Animasi Bounce
+                  BounceLikeButton(
+                    isLiked: post.isLiked,
+                    likeCount: post.likeCount,
+                    onToggle: () {
                       postProvider.toggleLikePost(post.id);
                     },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0,
-                        vertical: 6.0,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            post.isLiked
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 20,
-                            color: post.isLiked
-                                ? AppTheme.likeActiveColor
-                                : AppTheme.textSecondary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${post.likeCount}',
-                            style: TextStyle(
-                              color: post.isLiked
-                                  ? AppTheme.likeActiveColor
-                                  : AppTheme.textSecondary,
-                              fontWeight: post.isLiked
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    iconSize: 20,
+                    fontSize: 13,
                   ),
 
                   const SizedBox(width: 16),
@@ -231,25 +238,16 @@ class PostCard extends StatelessWidget {
 
                   const Spacer(),
 
-                  // Icon Berbagi (Aksen Tambahan)
+                  // Icon Berbagi (Share Link)
                   IconButton(
                     icon: const Icon(
                       Icons.share_outlined,
                       size: 19,
                       color: AppTheme.textSecondary,
                     ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Tautan postingan disalin ❤️'),
-                          duration: Duration(seconds: 1),
-                          behavior: SnackBarBehavior.floating,
-                          backgroundColor: AppTheme.primaryPink,
-                        ),
-                      );
-                    },
+                    onPressed: () => _sharePost(context),
                     splashRadius: 20,
-                    tooltip: 'Bagikan',
+                    tooltip: 'Bagikan Link',
                   ),
                 ],
               ),

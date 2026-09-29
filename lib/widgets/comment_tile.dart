@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/comment.dart';
 import '../providers/post_provider.dart';
 import '../theme/app_theme.dart';
+import 'bounce_like_button.dart';
 
 /// Widget untuk menampilkan baris komentar dan balasan (reply)
 class CommentTile extends StatelessWidget {
@@ -39,17 +40,7 @@ class CommentTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Jika reply, beri garis penanda cabang kecil di kiri
-          if (isReply) ...[
-            Container(
-              margin: const EdgeInsets.only(top: 14, right: 8),
-              width: 12,
-              height: 1.5,
-              color: AppTheme.primaryPink.withValues(alpha: 0.4),
-            ),
-          ],
-
-          // CircleAvatar Penulis Komentar
+          // CircleAvatar Penulis Komentar (Tanpa garis konektor di sebelah kiri pada balasan)
           CircleAvatar(
             radius: isReply ? 15 : 18,
             backgroundColor: AppTheme.softPinkBg,
@@ -142,49 +133,19 @@ class CommentTile extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4.0),
                   child: Row(
                     children: [
-                      // Tombol Like Komentar
-                      InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () {
+                      // Tombol Like Komentar dengan Animasi Bounce
+                      BounceLikeButton(
+                        isLiked: comment.isLiked,
+                        likeCount: comment.likeCount,
+                        onToggle: () {
                           postProvider.toggleLikeComment(
                             comment.postId,
                             comment.id,
                           );
                         },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6.0,
-                            vertical: 3.0,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                comment.isLiked
-                                    ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
-                                size: 15,
-                                color: comment.isLiked
-                                    ? AppTheme.likeActiveColor
-                                    : AppTheme.textSecondary,
-                              ),
-                              if (comment.likeCount > 0) ...[
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${comment.likeCount}',
-                                  style: TextStyle(
-                                    color: comment.isLiked
-                                        ? AppTheme.likeActiveColor
-                                        : AppTheme.textSecondary,
-                                    fontSize: 11.5,
-                                    fontWeight: comment.isLiked
-                                        ? FontWeight.bold
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
+                        iconSize: 15,
+                        fontSize: 11.5,
+                        showZeroCount: false,
                       ),
 
                       const SizedBox(width: 14),

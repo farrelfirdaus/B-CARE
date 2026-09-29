@@ -3,7 +3,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'providers/post_provider.dart';
 import 'screens/jadwal_kemo_screen.dart';
+import 'screens/post_detail_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/deep_link_service.dart';
 import 'services/jadwal_kemo_service.dart';
 import 'services/notifikasi_kemo_service.dart';
 import 'services/skrining_service.dart';
@@ -43,23 +45,62 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  String? _pendingDeepLinkPostId;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    // Cek deep link awal saat cold start dari platformDispatcher
+    final defaultRoute = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    final initialPostId = DeepLinkHelper.extractPostId(defaultRoute);
+    if (initialPostId != null) {
+      _pendingDeepLinkPostId = initialPostId;
+    }
 
     // Dengarkan ketukan notifikasi saat aplikasi berjalan (foreground / background)
     widget.notifikasiService?.onNotificationSelected.listen((payload) {
       _handleNotificationPayload(payload);
     });
 
-    // Tangani notifikasi jika aplikasi dibuka dari keadaan terminated
+    // Tangani notifikasi atau cold-start deep link setelah frame pertama
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final initialPayload = widget.notifikasiService?.initialPayload;
       if (initialPayload != null && initialPayload.isNotEmpty) {
         _handleNotificationPayload(initialPayload);
+      } else if (_pendingDeepLinkPostId != null) {
+        _navigateToPost(_pendingDeepLinkPostId!);
+        _pendingDeepLinkPostId = null;
       }
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    final uriStr = routeInformation.uri.toString();
+    final postId = DeepLinkHelper.extractPostId(uriStr);
+    if (postId != null) {
+      _navigateToPost(postId);
+      return true;
+    }
+    return super.didPushRouteInformation(routeInformation);
+  }
+
+
+  void _navigateToPost(String postId) {
+    navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => PostDetailScreen(postId: postId),
+      ),
+    );
   }
 
   void _handleNotificationPayload(String? payload) {
@@ -91,6 +132,17 @@ class _MyAppState extends State<MyApp> {
         scaffoldBackgroundColor: Colors.white,
         useMaterial3: true,
       ),
+      onGenerateRoute: (settings) {
+        final name = settings.name ?? '';
+        final postId = DeepLinkHelper.extractPostId(name);
+        if (postId != null) {
+          return MaterialPageRoute(
+            settings: settings,
+            builder: (_) => PostDetailScreen(postId: postId),
+          );
+        }
+        return null;
+      },
       home: const SplashScreen(),
     );
   }

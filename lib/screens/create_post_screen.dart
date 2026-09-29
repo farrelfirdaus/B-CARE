@@ -84,7 +84,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     radius: 24,
                     backgroundColor: AppTheme.softPinkBg,
                     backgroundImage: currentUser.avatarUrl.isNotEmpty
-                        ? NetworkImage(currentUser.avatarUrl)
+                        ? (currentUser.avatarUrl.startsWith('http')
+                            ? NetworkImage(currentUser.avatarUrl)
+                            : AssetImage(currentUser.avatarUrl) as ImageProvider)
                         : null,
                     onBackgroundImageError: (_, _) {},
                     child: currentUser.avatarUrl.isEmpty

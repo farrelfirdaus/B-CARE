@@ -21,10 +21,12 @@ class PostProvider extends ChangeNotifier {
   /// Pengguna aktif saat ini
   AppUser get currentUser => _currentUser;
 
-  /// Mengambil data postingan berdasarkan ID
+  /// Mengambil data postingan berdasarkan ID (mendukung id penuh atau angka misalnya '1' untuk 'post_1')
   Post? getPostById(String id) {
     try {
-      return _posts.firstWhere((post) => post.id == id);
+      return _posts.firstWhere(
+        (post) => post.id == id || post.id == 'post_$id' || (id.startsWith('post_') && post.id == id.substring(5)),
+      );
     } catch (_) {
       return null;
     }

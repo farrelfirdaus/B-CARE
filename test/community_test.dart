@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:b_care/models/app_user.dart';
-import 'package:b_care/models/post.dart';
 import 'package:b_care/providers/post_provider.dart';
 import 'package:b_care/screens/create_post_screen.dart';
 import 'package:b_care/screens/home_feed_screen.dart';

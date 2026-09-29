@@ -8,6 +8,9 @@ import '../models/jadwal_kemo_model.dart';
 import '../services/calendar_kemo_service.dart';
 import '../services/jadwal_kemo_service.dart';
 import '../services/notifikasi_kemo_service.dart';
+import '../utils/jadwal_kemo_helper.dart';
+import '../widgets/schedule_card.dart';
+import 'jadwal_mendatang_screen.dart';
 
 /// Halaman Kalender dan Pengelolaan Jadwal Kemoterapi B-Care
 class JadwalKemoScreen extends StatefulWidget {
@@ -58,23 +61,6 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
         }
       }
     });
-  }
-
-  /// Menghitung label zona waktu perangkat (+7 WIB, +8 WITA, +9 WIT, lainnya GMT±X)
-  String _getTimezoneLabel() {
-    final offset = DateTime.now().timeZoneOffset;
-    final inHours = offset.inHours;
-    if (inHours == 7 && offset.inMinutes % 60 == 0) return 'WIB';
-    if (inHours == 8 && offset.inMinutes % 60 == 0) return 'WITA';
-    if (inHours == 9 && offset.inMinutes % 60 == 0) return 'WIT';
-
-    final sign = offset.isNegative ? '-' : '+';
-    final h = inHours.abs().toString();
-    final m = offset.inMinutes.abs() % 60;
-    if (m == 0) {
-      return 'GMT$sign$h';
-    }
-    return 'GMT$sign$h:${m.toString().padLeft(2, '0')}';
   }
 
   /// Pindah ke bulan sebelumnya
@@ -447,94 +433,23 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
     }
   }
 
-  /// Mengedit waktu jadwal yang sudah ada
-  Future<void> _handleEditJadwal(JadwalKemo jadwal) async {
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: jadwal.waktu.hour, minute: jadwal.waktu.minute),
-      helpText: 'UBAH WAKTU KEMO',
-      cancelText: 'BATAL',
-      confirmText: 'SIMPAN',
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: _primaryPink,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: _textDark,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (pickedTime == null || !mounted) return;
-
-    final targetDateTime = DateTime(
-      jadwal.waktu.year,
-      jadwal.waktu.month,
-      jadwal.waktu.day,
-      pickedTime.hour,
-      pickedTime.minute,
-    );
-
-    final service = context.read<JadwalKemoService>();
-    final result = await service.ubahJadwal(jadwal.id, targetDateTime);
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(result.pesan),
-        backgroundColor: result.sukses ? _maroonDark : Colors.red.shade700,
-        behavior: SnackBarBehavior.floating,
+  /// Navigasi ke halaman "Jadwal Mendatang" (Screen B)
+  void _navigateToJadwalMendatang() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const JadwalMendatangScreen(),
       ),
     );
   }
 
-  /// Menghapus jadwal dengan dialog konfirmasi
-  Future<void> _handleHapusJadwal(JadwalKemo jadwal) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Hapus Jadwal?', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text(
-          'Apakah Anda yakin ingin menghapus jadwal kemoterapi pukul ${DateFormat('HH:mm').format(jadwal.waktu)} ${DateFormat('d MMMM yyyy', 'id_ID').format(jadwal.waktu)}? Alarm dan pengingat akan dibatalkan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal', style: TextStyle(color: _textGrey)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _primaryPink,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
+  /// Mengedit waktu jadwal yang sudah ada (menggunakan JadwalKemoHelper bersama)
+  Future<void> _handleEditJadwal(JadwalKemo jadwal) async {
+    await JadwalKemoHelper.handleEditJadwal(context, jadwal);
+  }
 
-    if (confirm == true && mounted) {
-      final service = context.read<JadwalKemoService>();
-      await service.hapusJadwal(jadwal.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Jadwal dan alarm berhasil dihapus'),
-            backgroundColor: _maroonDark,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
+  /// Menghapus jadwal dengan dialog konfirmasi (menggunakan JadwalKemoHelper bersama)
+  Future<void> _handleHapusJadwal(JadwalKemo jadwal) async {
+    await JadwalKemoHelper.handleHapusJadwal(context, jadwal);
   }
 
   @override
@@ -605,7 +520,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                     backgroundColor: _maroonDark,
                     foregroundColor: Colors.white,
                     elevation: 3,
-                    shadowColor: _maroonDark.withOpacity(0.4),
+                    shadowColor: _maroonDark.withValues(alpha: 0.4),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -659,7 +574,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.12),
+                          color: Colors.black.withValues(alpha: 0.12),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -686,6 +601,13 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                     color: Colors.white,
                   ),
                 ),
+              ),
+
+              // Tombol Navigasi ke Jadwal Mendatang (Screen B)
+              IconButton(
+                onPressed: _navigateToJadwalMendatang,
+                icon: const Icon(Icons.format_list_bulleted_rounded, color: Colors.white),
+                tooltip: 'Jadwal Mendatang',
               ),
 
               // Tombol Pilih Kalender Sinkronisasi
@@ -782,7 +704,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -832,7 +754,9 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                           height: 38,
                           margin: const EdgeInsets.symmetric(horizontal: 2.5),
                           decoration: BoxDecoration(
-                            color: isWeekend ? _weekendCellBg.withOpacity(0.5) : Colors.white.withOpacity(0.6),
+                            color: isWeekend
+                                ? _weekendCellBg.withValues(alpha: 0.5)
+                                : Colors.white.withValues(alpha: 0.6),
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
@@ -864,7 +788,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                             boxShadow: isSelected
                                 ? [
                                     BoxShadow(
-                                      color: _primaryPink.withOpacity(0.35),
+                                      color: _primaryPink.withValues(alpha: 0.35),
                                       blurRadius: 6,
                                       offset: const Offset(0, 2),
                                     ),
@@ -909,159 +833,147 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
     );
   }
 
-  /// Section Kartu Jadwal pada Tanggal Terpilih
+  /// Section Kartu Jadwal pada Tanggal Terpilih (Sesuai Reference Screen A: "Jadwal Hari Ini")
   Widget _buildJadwalListSection(List<JadwalKemo> jadwalList) {
-    if (jadwalList.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFF0F0F0)),
-        ),
-        child: Column(
-          children: const [
-            Icon(Icons.event_available_rounded, size: 40, color: Color(0xFFCCCCCC)),
-            SizedBox(height: 10),
-            Text(
-              'Belum ada jadwal pada tanggal ini',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: _textGrey,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final timezoneLabel = _getTimezoneLabel();
     final now = DateTime.now();
+    final bool isSelectedToday = _selectedDate.year == now.year &&
+        _selectedDate.month == now.month &&
+        _selectedDate.day == now.day;
+    final String formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_selectedDate);
+    final timezoneLabel = JadwalKemoHelper.getTimezoneLabel();
 
     return Column(
-      children: jadwalList.map((jadwal) {
-        final bool isPast = jadwal.waktu.isBefore(now);
-        final String formattedDate = DateFormat('d MMMM yyyy', 'id_ID').format(jadwal.waktu);
-        final String formattedTime = DateFormat('HH:mm').format(jadwal.waktu);
-
-        return Opacity(
-          opacity: isPast ? 0.6 : 1.0,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isPast ? const Color(0xFFE0E0E0) : const Color(0xFFFFD4DC),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Label Tab Tanggal di Pojok Kiri Atas
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: const BoxDecoration(
-                    color: _primaryPink,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(16),
-                      bottomRight: Radius.circular(14),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header Section "Jadwal Hari Ini" dengan Link "Lihat Semua" ke Jadwal Mendatang
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Jadwal Hari Ini',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: _textDark,
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  const SizedBox(height: 2),
+                  Row(
                     children: [
                       Text(
                         formattedDate,
                         style: const TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          color: _textGrey,
                         ),
                       ),
-                      if (isPast) ...[
+                      if (isSelectedToday) ...[
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.2),
+                            color: _calendarCardBg,
                             borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFFFD4DC), width: 0.8),
                           ),
                           child: const Text(
-                            'Sudah lewat',
-                            style: TextStyle(fontSize: 10, color: Colors.white),
+                            'Hari Ini',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: _primaryPink,
+                            ),
                           ),
                         ),
                       ],
                     ],
                   ),
-                ),
-
-                // Isi Kartu
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                ],
+              ),
+              InkWell(
+                onTap: _navigateToJadwalMendatang,
+                borderRadius: BorderRadius.circular(16),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Jangan lupa, kemoterapi Pada :',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: _textGrey,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '$formattedTime $timezoneLabel',
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF333333),
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        'Lihat Semua',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _primaryPink,
+                        ),
                       ),
-
-                      // Tombol Aksi Edit & Hapus
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            onPressed: isPast ? null : () => _handleEditJadwal(jadwal),
-                            icon: const Icon(Icons.edit_outlined, size: 20, color: _primaryPink),
-                            tooltip: 'Ubah Waktu',
-                          ),
-                          IconButton(
-                            onPressed: () => _handleHapusJadwal(jadwal),
-                            icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Colors.red),
-                            tooltip: 'Hapus Jadwal',
-                          ),
-                        ],
+                      SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: _primaryPink,
                       ),
                     ],
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+
+        // Daftar Kartu Jadwal pada Hari Terpilih
+        if (jadwalList.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFF0F0F0)),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: const BoxDecoration(
+                    color: _calendarCardBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.event_available_rounded,
+                    size: 28,
+                    color: _primaryPink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Belum ada jadwal pada tanggal ini',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _textDark,
+                  ),
+                ),
               ],
             ),
-          ),
-        );
-      }).toList(),
+          )
+        else
+          ...jadwalList.map((jadwal) {
+            return ScheduleCard(
+              jadwal: jadwal,
+              timezoneLabel: timezoneLabel,
+              onTap: () => _handleEditJadwal(jadwal),
+              onEdit: () => _handleEditJadwal(jadwal),
+              onDelete: () => _handleHapusJadwal(jadwal),
+            );
+          }),
+      ],
     );
   }
 }
@@ -1138,7 +1050,7 @@ class _BottomSoftWavePainter extends CustomPainter {
     final h = size.height;
 
     final paint1 = Paint()
-      ..color = const Color(0xFFD9536B).withOpacity(0.04)
+      ..color = const Color(0xFFD9536B).withValues(alpha: 0.04)
       ..style = PaintingStyle.fill;
 
     final path1 = Path()
@@ -1152,7 +1064,7 @@ class _BottomSoftWavePainter extends CustomPainter {
     canvas.drawPath(path1, paint1);
 
     final paint2 = Paint()
-      ..color = const Color(0xFFBD4560).withOpacity(0.03)
+      ..color = const Color(0xFFBD4560).withValues(alpha: 0.03)
       ..style = PaintingStyle.fill;
 
     final path2 = Path()

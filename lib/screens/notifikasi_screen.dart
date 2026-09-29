@@ -1,9 +1,37 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
-import '../services/preference_service.dart';
-import '../widgets/profile_header.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-/// Halaman Pengaturan Notifikasi B-Care (Layar D)
+import 'artikel_screen.dart';
+import 'edukasi_screen.dart';
+import 'home_feed_screen.dart';
+import 'jadwal_kemo_screen.dart';
+import 'riwayat_skrining_screen.dart';
+
+/// Jenis kategori notifikasi B-Care
+enum NotificationType { skrining, jadwalKemo, artikel, edukasi, forum }
+
+/// Model data item notifikasi
+class BcareNotificationItem {
+  final String id;
+  final NotificationType type;
+  final String title;
+  final String description;
+  final String time;
+  final IconData icon;
+  bool isRead;
+
+  BcareNotificationItem({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.description,
+    required this.time,
+    required this.icon,
+    this.isRead = false,
+  });
+}
+
+/// Halaman Notifikasi B-Care
 class NotifikasiScreen extends StatefulWidget {
   const NotifikasiScreen({super.key});
 
@@ -12,173 +40,524 @@ class NotifikasiScreen extends StatefulWidget {
 }
 
 class _NotifikasiScreenState extends State<NotifikasiScreen> {
-  late bool _jadwal;
-  late bool _hasil;
-  late bool _tips;
-  late bool _promo;
+  // Palet Warna B-Care
+  static const Color _primaryPink = Color(0xFFD9536B);
+  static const Color _palePinkBg = Color(0xFFFFECEF);
+  static const Color _cardBorderColor = Color(0xFFF3CBD4);
+  static const Color _textDark = Color(0xFF222222);
+  static const Color _textGrey = Color(0xFF757575);
+
+  // Filter: 0 = Semua, 1 = Belum Dibaca
+  int _selectedFilterIndex = 0;
+
+  // Daftar notifikasi
+  late final List<BcareNotificationItem> _notifications;
 
   @override
   void initState() {
     super.initState();
-    final prefs = PreferenceService.instance;
-    _jadwal = prefs.notifJadwal;
-    _hasil = prefs.notifHasil;
-    _tips = prefs.notifTips;
-    _promo = prefs.notifPromo;
+    _notifications = [
+      BcareNotificationItem(
+        id: '1',
+        type: NotificationType.skrining,
+        title: 'Hasil Skrining Sudah Tersedia',
+        description: 'Hasil skrining payudaramu sudah dapat dilihat.',
+        time: 'Hari ini, 09.30',
+        icon: Icons.assignment_turned_in_rounded,
+        isRead: false,
+      ),
+      BcareNotificationItem(
+        id: '2',
+        type: NotificationType.jadwalKemo,
+        title: 'Jadwal Kemoterapi',
+        description: 'Kamu memiliki jadwal kemoterapi yang akan datang.',
+        time: 'Kemarin, 15.20',
+        icon: Icons.calendar_month_rounded,
+        isRead: false,
+      ),
+      BcareNotificationItem(
+        id: '3',
+        type: NotificationType.artikel,
+        title: 'Artikel Baru untukmu',
+        description: 'Yuk baca informasi terbaru seputar kesehatan payudara.',
+        time: '2 hari lalu',
+        icon: Icons.article_rounded,
+        isRead: false,
+      ),
+      BcareNotificationItem(
+        id: '4',
+        type: NotificationType.edukasi,
+        title: 'Materi Edukasi Baru',
+        description: 'Ada materi edukasi baru yang bisa kamu pelajari.',
+        time: '3 hari lalu',
+        icon: Icons.school_rounded,
+        isRead: true,
+      ),
+      BcareNotificationItem(
+        id: '5',
+        type: NotificationType.forum,
+        title: 'Aktivitas Forum',
+        description: 'Ada aktivitas baru di Forum B-Care.',
+        time: '5 hari lalu',
+        icon: Icons.forum_rounded,
+        isRead: true,
+      ),
+    ];
   }
 
-  void _updateJadwal(bool val) {
-    setState(() => _jadwal = val);
-    PreferenceService.instance.setNotifJadwal(val);
-    _showToast('Pengingat Jadwal Skrining ${val ? "diaktifkan" : "dinonaktifkan"}');
-  }
+  /// Menandai semua notifikasi menjadi sudah dibaca
+  void _markAllAsRead() {
+    setState(() {
+      for (var n in _notifications) {
+        n.isRead = true;
+      }
+    });
 
-  void _updateHasil(bool val) {
-    setState(() => _hasil = val);
-    PreferenceService.instance.setNotifHasil(val);
-    _showToast('Hasil Skrining Baru ${val ? "diaktifkan" : "dinonaktifkan"}');
-  }
-
-  void _updateTips(bool val) {
-    setState(() => _tips = val);
-    PreferenceService.instance.setNotifTips(val);
-    _showToast('Tips Kesehatan ${val ? "diaktifkan" : "dinonaktifkan"}');
-  }
-
-  void _updatePromo(bool val) {
-    setState(() => _promo = val);
-    PreferenceService.instance.setNotifPromo(val);
-    _showToast('Promo & Info Aplikasi ${val ? "diaktifkan" : "dinonaktifkan"}');
-  }
-
-  void _showToast(String msg) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
-        backgroundColor: AppColors.accentPink,
+        content: Text(
+          'Semua notifikasi telah ditandai sebagai dibaca',
+          style: GoogleFonts.poppins(color: Colors.white, fontSize: 12),
+        ),
+        backgroundColor: _primaryPink,
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(milliseconds: 1200),
+        duration: const Duration(milliseconds: 1500),
       ),
     );
+  }
+
+  /// Menangani ketukan pada kartu notifikasi
+  void _onNotificationTapped(BcareNotificationItem item) {
+    setState(() {
+      item.isRead = true;
+    });
+
+    switch (item.type) {
+      case NotificationType.skrining:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const RiwayatSkriningScreen()),
+        );
+        break;
+      case NotificationType.jadwalKemo:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const JadwalKemoScreen()),
+        );
+        break;
+      case NotificationType.artikel:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ArtikelScreen()),
+        );
+        break;
+      case NotificationType.edukasi:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const EdukasiScreen()),
+        );
+        break;
+      case NotificationType.forum:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
+        );
+        break;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Filter daftar notifikasi
+    final filteredNotifications = _selectedFilterIndex == 1
+        ? _notifications.where((n) => !n.isRead).toList()
+        : _notifications;
+
     return Scaffold(
-      backgroundColor: AppColors.bodyWhite,
+      backgroundColor: Colors.white,
+      appBar: _buildHeader(),
       body: Column(
         children: [
-          // Header Gradasi Reusable
-          ProfileHeader(
-            title: 'Notifikasi',
-            onBack: () => Navigator.pop(context),
-          ),
+          // 2. Baris Filter: "Semua" | "Belum Dibaca"
+          _buildFilterBar(),
 
-          // List Pengaturan Notifikasi dengan Switch
+          const Divider(color: Color(0xFFF2F2F2), thickness: 1, height: 1),
+
+          // 3 & 5. Daftar Notifikasi atau Empty State
           Expanded(
-            child: ListView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              children: [
-                // 1. Pengingat Jadwal Skrining
-                _buildNotifItem(
-                  icon: Icons.calendar_today_rounded,
-                  title: 'Pengingat Jadwal Skrining',
-                  subtitle: 'Pengingat pemeriksaan SADARI dan IMT bulanan',
-                  value: _jadwal,
-                  onChanged: _updateJadwal,
-                ),
-                const Divider(color: AppColors.dividerGrey, height: 1),
-
-                // 2. Hasil Skrining Baru
-                _buildNotifItem(
-                  icon: Icons.fact_check_outlined,
-                  title: 'Hasil Skrining Baru',
-                  subtitle: 'Pemberitahuan saat evaluasi risiko IMT selesai',
-                  value: _hasil,
-                  onChanged: _updateHasil,
-                ),
-                const Divider(color: AppColors.dividerGrey, height: 1),
-
-                // 3. Tips Kesehatan
-                _buildNotifItem(
-                  icon: Icons.lightbulb_outline_rounded,
-                  title: 'Tips Kesehatan',
-                  subtitle: 'Artikel pencegahan dini dan gaya hidup sehat',
-                  value: _tips,
-                  onChanged: _updateTips,
-                ),
-                const Divider(color: AppColors.dividerGrey, height: 1),
-
-                // 4. Promo & Info Aplikasi
-                _buildNotifItem(
-                  icon: Icons.campaign_outlined,
-                  title: 'Promo & Info Aplikasi',
-                  subtitle: 'Info fitur baru dan kegiatan edukasi faskes',
-                  value: _promo,
-                  onChanged: _updatePromo,
-                ),
-              ],
-            ),
+            child: filteredNotifications.isEmpty
+                ? _buildEmptyState()
+                : ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
+                    itemCount: filteredNotifications.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final item = filteredNotifications[index];
+                      return _buildNotificationCard(item);
+                    },
+                  ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildNotifItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          // Icon Outline textMaroon
-          Icon(
-            icon,
-            color: AppColors.textMaroon,
-            size: 24,
-          ),
-          const SizedBox(width: 16),
-
-          // Teks Judul & Subtitle
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+  /// 1. Header Halaman Notifikasi
+  PreferredSizeWidget _buildHeader() {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      leadingWidth: 56,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 12.0),
+        child: Center(
+          child: InkWell(
+            onTap: () => Navigator.pop(context),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFEEEEEE), width: 1),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
-                ),
-              ],
+                ],
+              ),
+              child: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: _textDark,
+                size: 18,
+              ),
             ),
           ),
+        ),
+      ),
+      title: Text(
+        'Notifikasi',
+        style: GoogleFonts.poppins(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: _textDark,
+        ),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 16.0),
+          child: Center(
+            child: InkWell(
+              onTap: _markAllAsRead,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Text(
+                  'Tandai semua dibaca',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _primaryPink,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
-          // Trailing Switch dengan activeColor accentPink
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeColor: AppColors.accentPink,
-            activeTrackColor: AppColors.lightPinkCard,
+  /// 2. Filter Bar "Semua" | "Belum Dibaca"
+  Widget _buildFilterBar() {
+    final int unreadCount = _notifications.where((n) => !n.isRead).length;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+      child: Row(
+        children: [
+          // Filter 0: Semua
+          _buildFilterChip(
+            label: 'Semua',
+            count: _notifications.length,
+            isSelected: _selectedFilterIndex == 0,
+            onTap: () {
+              setState(() {
+                _selectedFilterIndex = 0;
+              });
+            },
+          ),
+
+          const SizedBox(width: 10),
+
+          // Filter 1: Belum Dibaca
+          _buildFilterChip(
+            label: 'Belum Dibaca',
+            count: unreadCount,
+            isSelected: _selectedFilterIndex == 1,
+            onTap: () {
+              setState(() {
+                _selectedFilterIndex = 1;
+              });
+            },
           ),
         ],
+      ),
+    );
+  }
+
+  /// Chip Filter Button
+  Widget _buildFilterChip({
+    required String label,
+    required int count,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? _primaryPink : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? _primaryPink : const Color(0xFFE5E5E5),
+            width: 1,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: _primaryPink.withValues(alpha: 0.25),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? Colors.white : _textGrey,
+              ),
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? Colors.white.withValues(alpha: 0.25)
+                      : const Color(0xFFF0F0F0),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$count',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected ? Colors.white : _textGrey,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 3. Kartu Notifikasi Individual
+  Widget _buildNotificationCard(BcareNotificationItem item) {
+    return InkWell(
+      onTap: () => _onNotificationTapped(item),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: item.isRead ? Colors.white : const Color(0xFFFFF9FA),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: item.isRead ? const Color(0xFFEEEEEE) : _cardBorderColor,
+            width: item.isRead ? 1 : 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: item.isRead
+                  ? Colors.black.withValues(alpha: 0.02)
+                  : _primaryPink.withValues(alpha: 0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Ikon Notifikasi di dalam lingkaran pink lembut
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: item.isRead ? const Color(0xFFF7F7F7) : _palePinkBg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                item.icon,
+                size: 22,
+                color: item.isRead ? const Color(0xFF9E9E9E) : _primaryPink,
+              ),
+            ),
+
+            const SizedBox(width: 14),
+
+            // Konten Teks Notifikasi
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Baris Judul & Indikator Belum Dibaca
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight: item.isRead
+                                ? FontWeight.w600
+                                : FontWeight.bold,
+                            color: _textDark,
+                          ),
+                        ),
+                      ),
+                      if (!item.isRead) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: _primaryPink,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  // Deskripsi Singkat Notifikasi
+                  Text(
+                    item.description,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                      color: const Color(0xFF666666),
+                      height: 1.35,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  // Waktu Notifikasi
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.access_time_rounded,
+                        size: 12,
+                        color: Color(0xFF9E9E9E),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        item.time,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.normal,
+                          color: const Color(0xFF9E9E9E),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 5. Tampilan Empty State Jika Tidak Ada Notifikasi
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 90,
+              height: 90,
+              decoration: BoxDecoration(
+                color: _palePinkBg,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: _primaryPink.withValues(alpha: 0.1),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.notifications_off_outlined,
+                size: 46,
+                color: Color(0xFFDCA4AD),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Belum ada notifikasi',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: _textDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Notifikasi baru akan muncul di sini.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.normal,
+                color: _textGrey,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

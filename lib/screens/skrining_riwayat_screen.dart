@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../models/skrining_model.dart';
 import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/skrining_helper.dart';
+import '../widgets/skrining_back_button.dart';
 import 'skrining_hasil_screen.dart';
 
 /// Halaman Riwayat Skrining Kesehatan & Kanker Payudara
@@ -116,29 +118,8 @@ class SkriningRiwayatScreen extends StatelessWidget {
       leading: Center(
         child: Padding(
           padding: const EdgeInsets.only(left: 14.0),
-          child: InkWell(
-            onTap: () => Navigator.maybePop(context),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.chevron_left_rounded,
-                color: Color(0xFFBD4560),
-                size: 26,
-              ),
-            ),
+          child: SkriningBackButton(
+            onPressed: () => Navigator.maybePop(context),
           ),
         ),
       ),
@@ -207,8 +188,8 @@ class SkriningRiwayatScreen extends StatelessWidget {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: item.berisiko
-                            ? const Color(0xFFC62828)
-                            : const Color(0xFF757575),
+                            ? SkriningHasilInfo.redColor
+                            : SkriningHasilInfo.orangeColor,
                       ),
                     ),
                   ],

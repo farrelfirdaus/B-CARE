@@ -213,10 +213,16 @@ void main() {
       // Since all were "Tidak", Q11 & Q12 should be skipped directly to SkriningHasilScreen!
       expect(find.byType(SkriningHasilScreen), findsOneWidget);
       expect(find.text('Hasil Skrining Kanker Payudara'), findsOneWidget);
-      expect(find.text('Tidak Berisiko'), findsOneWidget);
+      expect(find.text('Stadium Awal'), findsOneWidget);
       expect(
         find.text(
-          'Saat ini Anda tidak memiliki tanda atau faktor risiko kanker payudara.',
+          'Saat ini Anda memiliki tanda atau faktor risiko kanker payudara yang mengarah pada stadium awal.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Hasil ini merupakan skrining awal dan bukan diagnosis. Diagnosis pasti hanya dapat ditegakkan oleh tenaga kesehatan.',
         ),
         findsOneWidget,
       );
@@ -228,7 +234,135 @@ void main() {
       expect(find.byType(SkriningRiwayatScreen), findsOneWidget);
       expect(find.text('Riwayat Skrining'), findsOneWidget);
       // Latest item should be at the top
-      expect(find.text('Hasil skrining : Tidak Berisiko'), findsWidgets);
+      expect(find.text('Hasil skrining : Stadium Awal'), findsWidgets);
+    });
+
+    testWidgets('SkriningHasilScreen renders Stadium Awal correctly',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SkriningHasilScreen(
+            berisiko: false,
+            tanggal: DateTime(2026, 10, 17),
+            nama: 'Carmenita Lestari',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hasil Skrining Kanker Payudara'), findsOneWidget);
+      expect(find.text('Hasil Pelaksanaan Skrining Kesehatan'), findsOneWidget);
+      expect(
+        find.text(
+          'Berdasarkan hasil pengisian pertanyaan skrining kesehatan yang telah Anda lakukan',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Saat ini Anda memiliki tanda atau faktor risiko kanker payudara yang mengarah pada stadium awal.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Segera lakukan pemeriksaan lanjutan ke fasilitas kesehatan terdekat agar dapat ditangani sedini mungkin. Tetap tenang, deteksi dini memberi peluang kesembuhan yang lebih baik. Tetaplah melakukan pemeriksaan payudara sendiri (SADARI) setiap bulan.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Hasil ini merupakan skrining awal dan bukan diagnosis. Diagnosis pasti hanya dapat ditegakkan oleh tenaga kesehatan.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Stadium Awal'), findsOneWidget);
+
+      // Verify badge color is orange #F29F05
+      final badgeContainer = tester.widget<Container>(
+        find.ancestor(
+          of: find.text('Stadium Awal'),
+          matching: find.byType(Container),
+        ).first,
+      );
+      final decoration = badgeContainer.decoration as BoxDecoration;
+      expect(decoration.color, const Color(0xFFF29F05));
+    });
+
+    testWidgets('SkriningHasilScreen renders Stadium Lanjut correctly',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SkriningHasilScreen(
+            berisiko: true,
+            tanggal: DateTime(2026, 10, 17),
+            nama: 'Carmenita Lestari',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hasil Skrining Kanker Payudara'), findsOneWidget);
+      expect(find.text('Hasil Pelaksanaan Skrining Kesehatan'), findsOneWidget);
+      expect(
+        find.text(
+          'Berdasarkan hasil pengisian pertanyaan skrining kesehatan yang telah Anda lakukan',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Saat ini Anda memiliki tanda atau faktor risiko kanker payudara yang mengarah pada stadium lanjut.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Segera periksakan diri ke dokter atau fasilitas kesehatan terdekat untuk pemeriksaan dan penanganan lebih lanjut. Tetap tenang dan jangan menunda, semakin cepat diperiksa, semakin besar peluang mendapatkan penanganan yang tepat.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Hasil ini merupakan skrining awal dan bukan diagnosis. Diagnosis pasti hanya dapat ditegakkan oleh tenaga kesehatan.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Stadium Lanjut'), findsOneWidget);
+
+      // Verify badge color is red #D93A3A
+      final badgeContainer = tester.widget<Container>(
+        find.ancestor(
+          of: find.text('Stadium Lanjut'),
+          matching: find.byType(Container),
+        ).first,
+      );
+      final decoration = badgeContainer.decoration as BoxDecoration;
+      expect(decoration.color, const Color(0xFFD93A3A));
+
+      // Verify Scaffold has headerPink background #E4A0A0
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFFE4A0A0));
+    });
+
+    testWidgets(
+        'SkriningHeaderLayout structure has pink background and rounded white sheet',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SkriningHasilScreen(
+            berisiko: false,
+            tanggal: DateTime(2026, 10, 17),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFFE4A0A0));
+
+      // Verify header title "Skrining"
+      expect(find.text('Skrining'), findsOneWidget);
     });
   });
 }

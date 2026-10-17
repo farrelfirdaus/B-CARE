@@ -41,8 +41,8 @@ class SkriningRiwayat {
     this.jawaban = const {},
   });
 
-  /// Status keterangan teks
-  String get statusText => berisiko ? 'Berisiko' : 'Tidak Berisiko';
+  /// Status keterangan teks ('Stadium Lanjut' atau 'Stadium Awal')
+  String get statusText => berisiko ? 'Stadium Lanjut' : 'Stadium Awal';
 
   /// Format tanggal singkat dd-MM-yyyy
   String get tanggalFormatted {

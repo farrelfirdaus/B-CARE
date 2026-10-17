@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../utils/skrining_helper.dart';
+import '../widgets/skrining_button_constants.dart';
+import '../widgets/skrining_header_layout.dart';
 import 'skrining_riwayat_screen.dart';
 
 /// Halaman Hasil Skrining Kanker Payudara
@@ -20,8 +23,6 @@ class SkriningHasilScreen extends StatelessWidget {
   static const Color _primaryPink = Color(0xFFBD4560);
   static const Color _maroonDark = Color(0xFF6E2A3A);
   static const Color _activeBlue = Color(0xFF1976D2);
-  static const Color _statusGreen = Color(0xFF2E7D32);
-  static const Color _statusRed = Color(0xFFC62828);
 
   String get _formattedDate {
     final day = tanggal.day.toString().padLeft(2, '0');
@@ -75,17 +76,17 @@ class SkriningHasilScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = berisiko ? _statusRed : _statusGreen;
-    final statusText = berisiko ? 'Berisiko' : 'Tidak Berisiko';
+    final info = SkriningHasilInfo.fromBerisiko(berisiko);
+    final statusColor = info.badgeColor;
+    final statusText = info.label;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: _buildAppBar(context),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          child: Column(
+    return SkriningHeaderLayout(
+      title: 'Skrining',
+      onBack: () => Navigator.maybePop(context),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Judul "Hasil Skrining Kanker Payudara"
@@ -138,9 +139,9 @@ class SkriningHasilScreen extends StatelessWidget {
                     const SizedBox(height: 12),
 
                     // Teks pengantar
-                    const Text(
-                      'Berdasarkan hasil pengisian pertanyaan skrining kesehatan yang telah Anda lakukan',
-                      style: TextStyle(
+                    Text(
+                      info.pembuka,
+                      style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF666666),
                         height: 1.4,
@@ -149,47 +150,34 @@ class SkriningHasilScreen extends StatelessWidget {
                     const SizedBox(height: 14),
 
                     // Teks Hasil Sesuai Status Risiko
-                    if (!berisiko) ...[
-                      const Text(
-                        'Saat ini Anda tidak memiliki tanda atau faktor risiko kanker payudara.',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          fontStyle: FontStyle.italic,
-                          color: _statusGreen,
-                          height: 1.4,
-                        ),
+                    Text(
+                      info.highlightText,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                        fontStyle: FontStyle.italic,
+                        color: statusColor,
+                        height: 1.4,
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Tetaplah menjaga pola hidup sehat, lakukan pemeriksaan payudara sendiri (SADARI) setiap bulan.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF555555),
-                          height: 1.45,
-                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      info.anjuranText,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF555555),
+                        height: 1.45,
                       ),
-                    ] else ...[
-                      const Text(
-                        'Ditemukan tanda atau faktor risiko kanker payudara',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          fontStyle: FontStyle.italic,
-                          color: _statusRed,
-                          height: 1.4,
-                        ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      info.disclaimerText,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF888888),
+                        height: 1.4,
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Disarankan untuk melakukan konsultasi dengan tenaga kesehatan agar dapat memperoleh pemeriksaan lebih lanjut sesuai kondisi Anda.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF555555),
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
+                    ),
 
                     const SizedBox(height: 16),
                     const Divider(color: Color(0xFFEFEFEF), thickness: 1),
@@ -286,7 +274,7 @@ class SkriningHasilScreen extends StatelessWidget {
               // 3. Tombol "Lihat Riwayat" (Full Width, Biru Solid, Teks Putih Bold)
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: SkriningButtonConstants.height,
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.of(context).push(
@@ -301,76 +289,26 @@ class SkriningHasilScreen extends StatelessWidget {
                     elevation: 3,
                     shadowColor: _activeBlue.withValues(alpha: 0.35),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(
+                        SkriningButtonConstants.radius,
+                      ),
                     ),
                   ),
                   child: const Text(
                     'Lihat Riwayat',
                     style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.2,
+                      fontSize: SkriningButtonConstants.fontSize,
+                      fontWeight: SkriningButtonConstants.fontWeight,
+                      letterSpacing: SkriningButtonConstants.letterSpacing,
                     ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: SkriningButtonConstants.bottomPadding),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar(BuildContext context) {
-    return AppBar(
-      backgroundColor: const Color(0xFFE5A4A6),
-      elevation: 0,
-      centerTitle: true,
-      automaticallyImplyLeading: false,
-      leadingWidth: 64,
-      leading: Center(
-        child: Padding(
-          padding: const EdgeInsets.only(left: 14.0),
-          child: InkWell(
-            onTap: () => Navigator.maybePop(context),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.chevron_left_rounded,
-                color: Color(0xFFBD4560),
-                size: 26,
-              ),
-            ),
-          ),
-        ),
-      ),
-      title: const Text(
-        'Skrining',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.2,
-        ),
-      ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-      ),
     );
   }
 

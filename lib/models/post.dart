@@ -10,17 +10,62 @@ class Post {
   bool isLiked;
   final List<Comment> comments;
   final DateTime createdAt;
+  List<String> alasanLaporan;
 
   Post({
     required this.id,
-    required this.author,
-    required this.text,
+    AppUser? author,
+    String? namaPengguna,
+    String? text,
+    String? isiCerita,
     this.likeCount = 0,
     this.isLiked = false,
     List<Comment>? comments,
-    required this.createdAt,
-  }) : comments = comments ?? [];
+    DateTime? createdAt,
+    List<String>? alasanLaporan,
+  })  : author = author ??
+            AppUser(
+              id: 'user_$id',
+              name: namaPengguna ?? 'Pengguna',
+              avatarUrl: 'assets/images/profiles/carmenita_lestari.png',
+            ),
+        text = text ?? isiCerita ?? '',
+        createdAt = createdAt ?? DateTime.now(),
+        comments = comments ?? [],
+        alasanLaporan = alasanLaporan ?? [];
+
+  /// Alias getter sesuai nama bahasa Indonesia untuk admin
+  String get namaPengguna => author.name;
+  String get isiCerita => text;
 
   /// Jumlah seluruh komentar (termasuk reply)
   int get commentCount => comments.length;
+
+  /// Getter apakah postingan dilaporkan
+  bool get dilaporkan => alasanLaporan.isNotEmpty;
+
+  /// Jumlah laporan
+  int get jumlahLaporan => alasanLaporan.length;
+
+  Post copyWith({
+    String? id,
+    AppUser? author,
+    String? text,
+    int? likeCount,
+    bool? isLiked,
+    List<Comment>? comments,
+    DateTime? createdAt,
+    List<String>? alasanLaporan,
+  }) {
+    return Post(
+      id: id ?? this.id,
+      author: author ?? this.author,
+      text: text ?? this.text,
+      likeCount: likeCount ?? this.likeCount,
+      isLiked: isLiked ?? this.isLiked,
+      comments: comments ?? List.from(this.comments),
+      createdAt: createdAt ?? this.createdAt,
+      alasanLaporan: alasanLaporan ?? List.from(this.alasanLaporan),
+    );
+  }
 }

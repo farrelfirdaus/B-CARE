@@ -43,6 +43,15 @@ final List<AppUser> mockUsers = [
 List<Post> getInitialMockPosts() {
   final now = DateTime.now();
 
+  const carmenitaStory =
+      'Awalnya aku takut banget buat SADARI sendiri, apalagi periksa ke dokter. Tapi makin ditunda, makin cemas. Akhirnya aku beranikan diri, dan berhasil melakukan SADARI dengan tenang. Ternyata tidak semenakutkan yang dibayangkan.';
+
+  final userCarmenita = AppUser(
+    id: 'user_carmenitalestari',
+    name: 'carmenitalestari',
+    avatarUrl: 'assets/images/profiles/carmenita_lestari.png',
+  );
+
   return [
     Post(
       id: 'post_1',
@@ -94,6 +103,45 @@ List<Post> getInitialMockPosts() {
           createdAt: now.subtract(const Duration(minutes: 50)),
         ),
       ],
+    ),
+    // 4 Postingan Dummy carmenitalestari (2 di antaranya dilaporkan)
+    Post(
+      id: 'post_carmenita_1',
+      author: userCarmenita,
+      text: carmenitaStory,
+      likeCount: 15,
+      createdAt: now.subtract(const Duration(minutes: 30)),
+      alasanLaporan: [
+        'Berpotensi menyesatkan terkait saran medis',
+        'Berpotensi menyesatkan terkait saran medis',
+      ],
+    ),
+    Post(
+      id: 'post_carmenita_2',
+      author: userCarmenita,
+      text: carmenitaStory,
+      likeCount: 8,
+      createdAt: now.subtract(const Duration(hours: 1)),
+      alasanLaporan: [
+        'Berpotensi menyesatkan terkait saran medis',
+        'Berpotensi menyesatkan terkait saran medis',
+      ],
+    ),
+    Post(
+      id: 'post_carmenita_3',
+      author: userCarmenita,
+      text: carmenitaStory,
+      likeCount: 24,
+      createdAt: now.subtract(const Duration(hours: 3)),
+      alasanLaporan: [],
+    ),
+    Post(
+      id: 'post_carmenita_4',
+      author: userCarmenita,
+      text: carmenitaStory,
+      likeCount: 5,
+      createdAt: now.subtract(const Duration(hours: 5)),
+      alasanLaporan: [],
     ),
     Post(
       id: 'post_2',

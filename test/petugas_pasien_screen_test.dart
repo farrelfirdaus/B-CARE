@@ -1,0 +1,174 @@
+import 'package:b_care/data/pasien_skrining_data.dart';
+import 'package:b_care/screens/petugas_pasien_detail_screen.dart';
+import 'package:b_care/screens/petugas_pasien_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('PasienSkriningModel & Data Dummy Test', () {
+    test('Dummy data contains exactly 5 patients with date 03-02-2026', () {
+      expect(pasienSkriningDummyList.length, 5);
+
+      for (final p in pasienSkriningDummyList) {
+        expect(p.tanggalFormatted, '03-02-2026');
+        expect(p.jawaban.length, 12);
+      }
+
+      // Check specific patients and their risk statuses
+      final carmenita = pasienSkriningDummyList[0];
+      expect(carmenita.nama, 'Carmenita Lestari');
+      expect(carmenita.berisiko, false);
+      expect(carmenita.statusText, 'Tidak berisiko');
+      for (int i = 2; i <= 10; i++) {
+        expect(carmenita.jawaban[i], 'Tidak');
+      }
+
+      final dewi = pasienSkriningDummyList[1];
+      expect(dewi.nama, 'Dewi Anggraeni');
+      expect(dewi.berisiko, true);
+      expect(dewi.statusText, 'Berisiko');
+      // Has at least one 'Ya' in Q2-Q9
+      final dewiHasYa = [2, 3, 4, 5, 6, 7, 8, 9].any((q) => dewi.jawaban[q] == 'Ya');
+      expect(dewiHasYa, isTrue);
+
+      final ratna = pasienSkriningDummyList[2];
+      expect(ratna.nama, 'Ratna Sari');
+      expect(ratna.berisiko, false);
+
+      final yuni = pasienSkriningDummyList[3];
+      expect(yuni.nama, 'Yuni Kartika');
+      expect(yuni.berisiko, false);
+
+      final siti = pasienSkriningDummyList[4];
+      expect(siti.nama, 'Siti Rahma');
+      expect(siti.berisiko, true);
+      final sitiHasYa = [2, 3, 4, 5, 6, 7, 8, 9].any((q) => siti.jawaban[q] == 'Ya');
+      expect(sitiHasYa, isTrue);
+    });
+  });
+
+  group('PetugasPasienScreen Widget Tests', () {
+    Widget createWidgetUnderTest() {
+      return const MaterialApp(
+        home: PetugasPasienScreen(),
+      );
+    }
+
+    testWidgets('Displays pill app bar, search bar, chips, and initial list', (tester) async {
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      // Check title in app bar
+      expect(find.text('Riwayat Skrining'), findsOneWidget);
+
+      // Check search bar hint
+      expect(find.text('Cari nama pasien...'), findsOneWidget);
+
+      // Check 3 filter chips
+      expect(find.text('Semua'), findsOneWidget);
+      expect(find.text('Berisiko'), findsWidgets);
+      expect(find.text('Tidak Berisiko'), findsOneWidget);
+
+      // Check initial patients displayed
+      expect(find.text('Carmenita Lestari'), findsOneWidget);
+      expect(find.text('Dewi Anggraeni'), findsOneWidget);
+      expect(find.text('Ratna Sari'), findsOneWidget);
+      expect(find.text('Yuni Kartika'), findsOneWidget);
+
+      // Drag up to reveal Siti Rahma
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.text('Siti Rahma'), findsOneWidget);
+    });
+
+    testWidgets('Real-time search filtering works', (tester) async {
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      // Enter search query
+      await tester.enterText(find.byType(TextField), 'dewi');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dewi Anggraeni'), findsOneWidget);
+      expect(find.text('Carmenita Lestari'), findsNothing);
+      expect(find.text('Ratna Sari'), findsNothing);
+
+      // Non-existent search
+      await tester.enterText(find.byType(TextField), 'zzzzzz');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pasien tidak ditemukan'), findsOneWidget);
+    });
+
+    testWidgets('Chip filtering works and combines with search', (tester) async {
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      // Tap 'Berisiko' chip
+      await tester.tap(find.widgetWithText(InkWell, 'Berisiko'));
+      await tester.pumpAndSettle();
+
+      // Berisiko should show Dewi and Siti
+      expect(find.text('Dewi Anggraeni'), findsOneWidget);
+      expect(find.text('Siti Rahma'), findsOneWidget);
+      expect(find.text('Carmenita Lestari'), findsNothing);
+
+      // Now search 'Siti' while 'Berisiko' is active
+      await tester.enterText(find.byType(TextField), 'siti');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Siti Rahma'), findsOneWidget);
+      expect(find.text('Dewi Anggraeni'), findsNothing);
+
+      // Tap 'Tidak Berisiko' chip with search 'siti' -> Empty
+      await tester.tap(find.widgetWithText(InkWell, 'Tidak Berisiko'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pasien tidak ditemukan'), findsOneWidget);
+    });
+
+    testWidgets('Navigation to PetugasPasienDetailScreen works', (tester) async {
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      // Tap first "Lihat Detail" button
+      final detailButtons = find.widgetWithText(ElevatedButton, 'Lihat Detail');
+      expect(detailButtons, findsWidgets);
+
+      await tester.tap(detailButtons.first);
+      await tester.pumpAndSettle();
+
+      // Check detail screen opened
+      expect(find.text('Detail Skrining'), findsOneWidget);
+      expect(find.text('Carmenita Lestari'), findsOneWidget);
+      expect(find.text('Informasi IMT (Indeks Massa Tubuh)'), findsOneWidget);
+      expect(find.text('Jawaban Kuesioner (12 Pertanyaan)'), findsOneWidget);
+      expect(find.text('Hasil Evaluasi Skrining'), findsOneWidget);
+      expect(find.text('Saat ini pasien tidak memiliki tanda atau faktor risiko kanker payudara.'), findsOneWidget);
+    });
+  });
+
+  group('PetugasPasienDetailScreen Widget Tests', () {
+    testWidgets('Displays correct content for Berisiko patient', (tester) async {
+      final dewi = pasienSkriningDummyList[1]; // Dewi Anggraeni, Berisiko
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetugasPasienDetailScreen(pasien: dewi),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dewi Anggraeni'), findsOneWidget);
+      expect(find.text('Status: Berisiko'), findsOneWidget);
+      expect(
+        find.text(
+          'Ditemukan tanda atau faktor risiko kanker payudara. Disarankan konsultasi dengan tenaga kesehatan untuk pemeriksaan lebih lanjut.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('42 Tahun'), findsWidgets);
+      expect(find.text('68 kg'), findsOneWidget);
+      expect(find.text('155 cm'), findsOneWidget);
+    });
+  });
+}

@@ -1,7 +1,4 @@
-<<<<<<< HEAD
-=======
 // ignore_for_file: avoid_print
->>>>>>> b9016aae1db9dfef4be607b2379184aa711444a9
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 void main() {

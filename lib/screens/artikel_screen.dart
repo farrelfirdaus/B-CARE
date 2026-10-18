@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import '../data/artikel_data.dart';
+import 'package:provider/provider.dart';
 import '../models/artikel_model.dart';
+import '../services/artikel_service.dart';
 import '../widgets/edukasi_app_bar.dart';
 import 'artikel_detail_screen.dart';
 
@@ -14,6 +16,9 @@ class ArtikelScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final artikelService = Provider.of<ArtikelService>(context);
+    final list = artikelService.artikelDipublikasikan;
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: const EdukasiAppBar(title: 'Artikel'),
@@ -44,8 +49,8 @@ class ArtikelScreen extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          // 2. Daftar Card Artikel dari artikel_data.dart
-          ...artikelList.map((artikel) => _buildArticleCard(context, artikel)),
+          // 2. Daftar Card Artikel Dipublikasikan dari ArtikelService
+          ...list.map((artikel) => _buildArticleCard(context, artikel)),
 
           const SizedBox(height: 24),
         ],
@@ -94,27 +99,41 @@ class ArtikelScreen extends StatelessWidget {
                   child: SizedBox(
                     width: 96,
                     height: 96,
-                    child: Image.asset(
-                      artikel.gambar,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        final fallback =
-                            artikel.gambar.replaceAll('.png', '.jpeg');
-                        return Image.asset(
-                          fallback,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
-                            color: const Color(0xFFFBE4E8),
-                            child: const Icon(
-                              Icons.broken_image,
-                              size: 32,
-                              color: Colors.grey,
+                    child: artikel.gambarDariFile
+                        ? Image.file(
+                            File(artikel.gambar),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                              color: const Color(0xFFFBE4E8),
+                              child: const Icon(
+                                Icons.broken_image,
+                                size: 32,
+                                color: Colors.grey,
+                              ),
                             ),
+                          )
+                        : Image.asset(
+                            artikel.gambar,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              final fallback =
+                                  artikel.gambar.replaceAll('.png', '.jpeg');
+                              return Image.asset(
+                                fallback,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(
+                                  color: const Color(0xFFFBE4E8),
+                                  child: const Icon(
+                                    Icons.broken_image,
+                                    size: 32,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
                 ),
 

@@ -18,6 +18,40 @@ class PostProvider extends ChangeNotifier {
   /// Daftar semua postingan komunitas
   List<Post> get posts => _posts;
 
+  /// Alias postingan untuk admin
+  List<Post> get postingan => _posts;
+
+  /// Daftar postingan yang dilaporkan
+  List<Post> get postinganDilaporkan =>
+      _posts.where((p) => p.dilaporkan).toList();
+
+  /// Menghapus postingan berdasarkan ID
+  void hapusPostingan(String id) {
+    _posts.removeWhere((p) =>
+        p.id == id ||
+        p.id == 'post_$id' ||
+        (id.startsWith('post_') && p.id == id.substring(5)));
+    notifyListeners();
+  }
+
+  /// Mengabaikan laporan (mengosongkan alasanLaporan postingan)
+  void abaikanLaporan(String id) {
+    final post = getPostById(id);
+    if (post != null) {
+      post.alasanLaporan.clear();
+      notifyListeners();
+    }
+  }
+
+  /// Melaporkan postingan dengan menambahkan alasan ke alasanLaporan
+  void laporkanPostingan(String id, String alasan) {
+    final post = getPostById(id);
+    if (post != null) {
+      post.alasanLaporan.add(alasan);
+      notifyListeners();
+    }
+  }
+
   /// Pengguna aktif saat ini
   AppUser get currentUser => _currentUser;
 

@@ -5,6 +5,7 @@ import 'providers/post_provider.dart';
 import 'screens/jadwal_kemo_screen.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/artikel_service.dart';
 import 'services/deep_link_service.dart';
 import 'services/jadwal_kemo_service.dart';
 import 'services/notifikasi_kemo_service.dart';
@@ -25,6 +26,7 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => ArtikelService()),
         ChangeNotifierProvider(create: (_) => SkriningService()),
         ChangeNotifierProvider(
           create: (_) => JadwalKemoService(notifikasiService: notifikasiService),

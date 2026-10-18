@@ -1,0 +1,316 @@
+import 'package:b_care/models/post_model.dart';
+import 'package:b_care/screens/kelola_komunitas_screen.dart';
+import 'package:b_care/screens/laporan_detail_screen.dart';
+import 'package:b_care/services/community_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+void main() {
+  group('1. PostModel Unit Tests', () {
+    test('Default PostModel has empty alasanLaporan and dilaporkan is false', () {
+      final post = PostModel(
+        id: 'test_1',
+        namaPengguna: 'carmenitalestari',
+        isiCerita: 'Ini cerita uji coba',
+      );
+
+      expect(post.alasanLaporan, isEmpty);
+      expect(post.dilaporkan, isFalse);
+      expect(post.jumlahLaporan, 0);
+      expect(post.namaPengguna, 'carmenitalestari');
+      expect(post.isiCerita, 'Ini cerita uji coba');
+    });
+
+    test('PostModel with alasanLaporan has dilaporkan = true and correct jumlahLaporan', () {
+      final post = PostModel(
+        id: 'test_2',
+        namaPengguna: 'carmenitalestari',
+        isiCerita: 'Cerita dilaporkan',
+        alasanLaporan: [
+          'Berpotensi menyesatkan terkait saran medis',
+          'Berpotensi menyesatkan terkait saran medis',
+        ],
+      );
+
+      expect(post.alasanLaporan.length, 2);
+      expect(post.dilaporkan, isTrue);
+      expect(post.jumlahLaporan, 2);
+    });
+
+    test('PostModel copyWith handles alasanLaporan properly', () {
+      final post = PostModel(
+        id: 'test_3',
+        namaPengguna: 'carmenitalestari',
+        isiCerita: 'Cerita uji coba',
+      );
+
+      final reported = post.copyWith(alasanLaporan: ['Alasan 1']);
+      expect(reported.dilaporkan, isTrue);
+      expect(reported.alasanLaporan.length, 1);
+    });
+  });
+
+  group('2. CommunityService Unit Tests & Data Dummy', () {
+    test('Initial CommunityService contains 4 carmenitalestari dummy posts with 2 reported', () {
+      final service = CommunityService();
+
+      final carmenitaPosts = service.posts
+          .where((p) => p.namaPengguna == 'carmenitalestari')
+          .toList();
+      expect(carmenitaPosts.length, greaterThanOrEqualTo(4));
+
+      const expectedStory =
+          'Awalnya aku takut banget buat SADARI sendiri, apalagi periksa ke dokter. Tapi makin ditunda, makin cemas. Akhirnya aku beranikan diri, dan berhasil melakukan SADARI dengan tenang. Ternyata tidak semenakutkan yang dibayangkan.';
+
+      for (final p in carmenitaPosts.take(4)) {
+        expect(p.isiCerita, expectedStory);
+      }
+
+      final reportedPosts = service.postinganDilaporkan;
+      final carmenitaReported = carmenitaPosts.where((p) => p.dilaporkan).toList();
+      expect(carmenitaReported.length, greaterThanOrEqualTo(2));
+
+      for (final p in carmenitaReported.take(2)) {
+        expect(p.alasanLaporan, [
+          'Berpotensi menyesatkan terkait saran medis',
+          'Berpotensi menyesatkan terkait saran medis',
+        ]);
+      }
+      expect(reportedPosts.length, greaterThanOrEqualTo(2));
+    });
+
+    test('hapusPostingan removes the post and notifies listeners', () {
+      final service = CommunityService();
+      final initialCount = service.posts.length;
+      final postToDelete = service.posts.first;
+
+      bool notified = false;
+      service.addListener(() => notified = true);
+
+      service.hapusPostingan(postToDelete.id);
+
+      expect(notified, isTrue);
+      expect(service.posts.length, initialCount - 1);
+      expect(service.getPostById(postToDelete.id), isNull);
+    });
+
+    test('abaikanLaporan clears alasanLaporan and notifies listeners', () {
+      final service = CommunityService();
+      final reportedPost = service.postinganDilaporkan.first;
+      expect(reportedPost.dilaporkan, isTrue);
+
+      bool notified = false;
+      service.addListener(() => notified = true);
+
+      service.abaikanLaporan(reportedPost.id);
+
+      expect(notified, isTrue);
+      expect(reportedPost.dilaporkan, isFalse);
+      expect(reportedPost.alasanLaporan, isEmpty);
+      // The post should still exist in all posts
+      expect(service.posts.contains(reportedPost), isTrue);
+      // But removed from postinganDilaporkan
+      expect(service.postinganDilaporkan.contains(reportedPost), isFalse);
+    });
+
+    test('laporkanPostingan adds a reason to alasanLaporan and notifies listeners', () {
+      final service = CommunityService();
+      final nonReported = service.posts.firstWhere((p) => !p.dilaporkan);
+
+      bool notified = false;
+      service.addListener(() => notified = true);
+
+      service.laporkanPostingan(nonReported.id, 'Informasi tidak akurat');
+
+      expect(notified, isTrue);
+      expect(nonReported.dilaporkan, isTrue);
+      expect(nonReported.alasanLaporan.contains('Informasi tidak akurat'), isTrue);
+      expect(service.postinganDilaporkan.contains(nonReported), isTrue);
+    });
+  });
+
+  group('3. KelolaKomunitasScreen Widget Tests', () {
+    testWidgets('Renders AppBar, tabs, and stat card correctly', (tester) async {
+      final service = CommunityService();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CommunityService>.value(
+          value: service,
+          child: const MaterialApp(
+            home: KelolaKomunitasScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Check AppBar
+      expect(find.text('Kelola Komunitas'), findsOneWidget);
+
+      // Check Tabs
+      expect(find.text('Semua'), findsOneWidget);
+      expect(find.text('Dilaporkan'), findsOneWidget);
+
+      // Check Stat card in Semua tab
+      expect(find.text('Total Postingan'), findsOneWidget);
+      expect(find.text('${service.posts.length}'), findsOneWidget);
+
+      // Check Section header
+      expect(find.text('Postingan'), findsOneWidget);
+
+      // Check Buttons in cards
+      expect(find.text('Lihat'), findsWidgets);
+      expect(find.text('Hapus'), findsWidgets);
+    });
+
+    testWidgets('Switching to Dilaporkan tab shows reported badges and filter', (tester) async {
+      final service = CommunityService();
+      final reportedCount = service.postinganDilaporkan.length;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CommunityService>.value(
+          value: service,
+          child: const MaterialApp(
+            home: KelolaKomunitasScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap "Dilaporkan" tab
+      await tester.tap(find.text('Dilaporkan'));
+      await tester.pumpAndSettle();
+
+      // Stat card should NOT be shown in Dilaporkan tab
+      expect(find.text('Total Postingan'), findsNothing);
+
+      // "Dilaporkan" badges should be displayed on each card
+      expect(find.text('Dilaporkan'), findsNWidgets(1 + reportedCount)); // 1 for tab, N for badges
+    });
+
+    testWidgets('Hapus confirmation dialog and deletion flow', (tester) async {
+      final service = CommunityService();
+      final initialCount = service.posts.length;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CommunityService>.value(
+          value: service,
+          child: const MaterialApp(
+            home: KelolaKomunitasScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap first "Hapus" button
+      await tester.tap(find.text('Hapus').first);
+      await tester.pumpAndSettle();
+
+      // Dialog appears
+      expect(find.text('Hapus postingan ini?'), findsOneWidget);
+      expect(find.text('Batal'), findsOneWidget);
+
+      // Tap "Batal"
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(service.posts.length, initialCount);
+
+      // Tap "Hapus" again and confirm
+      await tester.tap(find.text('Hapus').first);
+      await tester.pumpAndSettle();
+
+      // Tap dialog confirm "Hapus" (there are multiple "Hapus" widgets now: list item + dialog action)
+      final dialogHapus = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Hapus'),
+      );
+      await tester.tap(dialogHapus);
+      await tester.pumpAndSettle();
+
+      expect(service.posts.length, initialCount - 1);
+      expect(find.text('Postingan dihapus'), findsOneWidget);
+    });
+
+    testWidgets('Empty state appears when Dilaporkan tab has no posts', (tester) async {
+      final service = CommunityService();
+      // Clear all reports
+      for (final post in List<PostModel>.from(service.postinganDilaporkan)) {
+        service.abaikanLaporan(post.id);
+      }
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CommunityService>.value(
+          value: service,
+          child: const MaterialApp(
+            home: KelolaKomunitasScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap "Dilaporkan" tab
+      await tester.tap(find.text('Dilaporkan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tidak ada postingan yang dilaporkan'), findsOneWidget);
+    });
+  });
+
+  group('4. LaporanDetailScreen Widget Tests', () {
+    testWidgets('Renders report details, reasons, and actions correctly', (tester) async {
+      final service = CommunityService();
+      final reportedPost = service.postinganDilaporkan.first;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CommunityService>.value(
+          value: service,
+          child: MaterialApp(
+            home: LaporanDetailScreen(post: reportedPost),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Check AppBar
+      expect(find.text('Detail Postingan'), findsOneWidget);
+
+      // Check "Dilaporkan X kali"
+      expect(find.text('Dilaporkan ${reportedPost.jumlahLaporan} kali'), findsOneWidget);
+
+      // Check author and story
+      expect(find.text(reportedPost.namaPengguna), findsOneWidget);
+      expect(find.text(reportedPost.isiCerita), findsOneWidget);
+
+      // Check reasons
+      expect(find.text('Alasan laporan'), findsNWidgets(reportedPost.jumlahLaporan));
+      for (final reason in reportedPost.alasanLaporan) {
+        expect(find.text(reason), findsWidgets);
+      }
+
+      // Check buttons
+      expect(find.text('Abaikan Laporan'), findsOneWidget);
+      expect(find.text('Hapus Postingan'), findsOneWidget);
+    });
+
+    testWidgets('Abaikan Laporan button clears reports and shows SnackBar', (tester) async {
+      final service = CommunityService();
+      final reportedPost = service.postinganDilaporkan.first;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CommunityService>.value(
+          value: service,
+          child: MaterialApp(
+            home: LaporanDetailScreen(post: reportedPost),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Abaikan Laporan'));
+      await tester.pumpAndSettle();
+
+      expect(reportedPost.alasanLaporan, isEmpty);
+      expect(reportedPost.dilaporkan, isFalse);
+    });
+  });
+}

@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../admin/admin_beranda_screen.dart';
+import '../services/preference_service.dart';
+import 'beranda_screen.dart';
 import 'onboarding_screen.dart';
 
 void main() {
@@ -101,9 +104,30 @@ class _PreciseSplashScreenState extends State<PreciseSplashScreen> {
       _logoOpacity = 0.0; // Dimatikan setelah gambar lengkap menutupinya dengan sempurna
     });
 
-    // SELESAI: Masuk ke Halaman Dashboard Utama setelah total durasi selesai
+    // SELESAI: Arahkan sesuai status sesi aktif
     await Future.delayed(const Duration(milliseconds: 2500));
     if (mounted) {
+      final isLoggedIn = await PreferenceService.instance.isLoggedIn();
+      if (isLoggedIn) {
+        await PreferenceService.instance.restoreSession();
+        final role = await PreferenceService.instance.getSavedRole();
+        if (!mounted) return;
+        if (role == 'admin') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const AdminBerandaScreen()),
+          );
+          return;
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const BerandaScreen()),
+          );
+          return;
+        }
+      }
+
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const OnboardingScreen()),

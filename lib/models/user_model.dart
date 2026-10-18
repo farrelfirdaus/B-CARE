@@ -5,6 +5,7 @@ class UserModel {
   final String email;
   final int screeningHistoryCount;
   final double latestBmi;
+  final String role; // 'admin' atau 'user'
 
   const UserModel({
     required this.firstName,
@@ -12,7 +13,11 @@ class UserModel {
     required this.email,
     required this.screeningHistoryCount,
     required this.latestBmi,
+    this.role = 'user',
   });
+
+  /// Cek apakah pengguna memiliki hak akses admin
+  bool get isAdmin => role == 'admin';
 
   /// Nama lengkap gabungan nama depan & belakang
   String get fullName => '$firstName $lastName'.trim();
@@ -32,6 +37,7 @@ class UserModel {
       email: 'hachuuu@gmail.com',
       screeningHistoryCount: 12,
       latestBmi: 21.5,
+      role: 'user',
     );
   }
 
@@ -41,6 +47,7 @@ class UserModel {
     String? email,
     int? screeningHistoryCount,
     double? latestBmi,
+    String? role,
   }) {
     return UserModel(
       firstName: firstName ?? this.firstName,
@@ -48,6 +55,7 @@ class UserModel {
       email: email ?? this.email,
       screeningHistoryCount: screeningHistoryCount ?? this.screeningHistoryCount,
       latestBmi: latestBmi ?? this.latestBmi,
+      role: role ?? this.role,
     );
   }
 }

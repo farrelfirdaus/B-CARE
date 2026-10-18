@@ -251,9 +251,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: () {
+                        onPressed: () async {
                           Navigator.pop(ctx);
-                          PreferenceService.instance.clearSession();
+                          await PreferenceService.instance.clearSession();
+                          if (!mounted) return;
                           // Navigasi ke MasukScreen dan hapus semua stack navigasi sebelumnya
                           Navigator.pushAndRemoveUntil(
                             context,
@@ -326,15 +327,16 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
             const SizedBox(height: 20),
 
-            // 5. Row dengan 2 Expanded Card Statistik (2 Kolom)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _buildStatisticCards(),
-            ),
+            // 5. Row dengan 2 Expanded Card Statistik (Hanya untuk User)
+            if (!_user.isAdmin) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _buildStatisticCards(),
+              ),
+              const SizedBox(height: 22),
+            ],
 
-            const SizedBox(height: 22),
-
-            // 6. List Menu Vertikal 5 Item
+            // 6. List Menu Vertikal
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _buildMenuList(),
@@ -560,21 +562,22 @@ class _ProfilScreenState extends State<ProfilScreen> {
               }
             },
           ),
-          const Divider(color: AppColors.dividerGrey, height: 1, thickness: 1),
-
-          // 2. Riwayat Skrining
-          _buildMenuItem(
-            icon: Icons.history_rounded,
-            title: 'Riwayat Skrining',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const RiwayatSkriningScreen(),
-                ),
-              );
-            },
-          ),
+          if (!_user.isAdmin) ...[
+            const Divider(color: AppColors.dividerGrey, height: 1, thickness: 1),
+            // 2. Riwayat Skrining (Khusus User)
+            _buildMenuItem(
+              icon: Icons.history_rounded,
+              title: 'Riwayat Skrining',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const RiwayatSkriningScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
           const Divider(color: AppColors.dividerGrey, height: 1, thickness: 1),
 
           // 3. Notifikasi

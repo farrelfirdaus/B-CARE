@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import '../widgets/wave_header.dart';
+import '../admin/admin_beranda_screen.dart';
+import '../admin/role_service.dart';
 import '../widgets/google_icon.dart';
-
+import '../widgets/wave_header.dart';
 import 'beranda_screen.dart';
 
 /// Halaman Masuk Akun / Login Form B-Care
@@ -16,8 +17,10 @@ class _MasukScreenState extends State<MasukScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
 
+  bool _obscurePassword = true;
+  bool _isLoading = false;
+
   static const Color _primaryPink = Color(0xFFBD4560);
-  static const Color _charcoalGrey = Color(0xFF656462);
   static const Color _labelColor = Color(0xFF2D2D2D);
   static const Color _hintColor = Color(0xFFAAAAAA);
   static const Color _inputFillColor = Color(0xFFF9F9FA);
@@ -41,7 +44,8 @@ class _MasukScreenState extends State<MasukScreen> {
     super.dispose();
   }
 
-  void _handleMasuk() {
+  Future<void> _handleMasuk() async {
+    if (_isLoading) return;
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -56,11 +60,62 @@ class _MasukScreenState extends State<MasukScreen> {
       return;
     }
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (context) => const BerandaScreen(),
-      ),
-    );
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final result = await RoleService.instance.authenticate(
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      if (!result.isSuccess) {
+        setState(() {
+          _isLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.errorMessage ??
+                  'Email atau kata sandi yang Anda masukkan salah. Silakan coba lagi.',
+            ),
+            backgroundColor: _primaryPink,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      // Berhasil autentikasi -> Arahkan sesuai role
+      if (result.role == 'admin') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => const AdminBerandaScreen(),
+          ),
+        );
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => const BerandaScreen(),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Terjadi kesalahan. Silakan coba lagi nanti.'),
+          backgroundColor: _primaryPink,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   void _handleGoogleLogin() {
@@ -122,8 +177,15 @@ class _MasukScreenState extends State<MasukScreen> {
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () {
+                    onTap: () async {
                       Navigator.of(dialogContext).pop();
+                      setState(() {
+                        _isLoading = true;
+                      });
+                      await RoleService.instance.authenticateGoogle(
+                        email: 'hachuuu@gmail.com',
+                      );
+                      if (!mounted) return;
                       Navigator.of(context).pushReplacement(
                         MaterialPageRoute(
                           builder: (context) => const BerandaScreen(),
@@ -131,13 +193,16 @@ class _MasukScreenState extends State<MasukScreen> {
                       );
                     },
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20.0,
+                        vertical: 12.0,
+                      ),
                       child: Row(
                         children: [
-                          CircleAvatar(
+                          const CircleAvatar(
                             radius: 18,
-                            backgroundColor: const Color(0xFFDCDCDC),
-                            child: const Text(
+                            backgroundColor: Color(0xFFDCDCDC),
+                            child: Text(
                               'C',
                               style: TextStyle(
                                 fontSize: 15,
@@ -187,7 +252,10 @@ class _MasukScreenState extends State<MasukScreen> {
                       debugPrint('Tambahkan akun lain ditekan');
                     },
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20.0,
+                        vertical: 14.0,
+                      ),
                       child: Row(
                         children: const [
                           Icon(
@@ -237,12 +305,15 @@ class _MasukScreenState extends State<MasukScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final viewInsetsBottom = MediaQuery.of(context).viewInsets.bottom;
+
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: Colors.white,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Background dekoratif motif daun (Full Screen)
+          // Background dekoratif motif daun (Full Screen - Posisi Tetap Tidak Bergerak)
           Positioned.fill(
             child: Image.asset(
               'assets/images/bg_leaf_pattern.png',
@@ -264,13 +335,13 @@ class _MasukScreenState extends State<MasukScreen> {
           SafeArea(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              padding: EdgeInsets.fromLTRB(24.0, 0, 24.0, viewInsetsBottom + 24.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 110),
 
-                  // Logo kecil B-Care
+                  // Logo kecil B-Care (Tidak diubah, tinggi 48px)
                   Image.asset(
                     'assets/images/logo_bcare.png',
                     height: 48,
@@ -363,7 +434,10 @@ class _MasukScreenState extends State<MasukScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: _primaryPink, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: _primaryPink,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -393,10 +467,10 @@ class _MasukScreenState extends State<MasukScreen> {
 
                   const SizedBox(height: 8),
 
-                  // TextField Kata Sandi
+                  // TextField Kata Sandi (Dengan Ikon Mata)
                   TextField(
                     controller: _passwordController,
-                    obscureText: true,
+                    obscureText: _obscurePassword,
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => _handleMasuk(),
                     style: const TextStyle(fontSize: 14, color: Colors.black87),
@@ -412,6 +486,20 @@ class _MasukScreenState extends State<MasukScreen> {
                         horizontal: 16,
                         vertical: 14,
                       ),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: const Color(0xFF8E8E93),
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscurePassword = !_obscurePassword;
+                          });
+                        },
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: const BorderSide(color: _inputBorderColor),
@@ -422,37 +510,50 @@ class _MasukScreenState extends State<MasukScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: _primaryPink, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: _primaryPink,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
 
                   const SizedBox(height: 24),
 
-                  // Tombol Masuk
+                  // Tombol Masuk (Abu-abu saat kosong, Pink tua saat terisi + Spinner)
                   SizedBox(
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: _isFormValid ? _handleMasuk : null,
+                      onPressed: (_isFormValid && !_isLoading) ? _handleMasuk : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _charcoalGrey,
+                        backgroundColor:
+                            _isFormValid ? _primaryPink : const Color(0xFFE5E5E8),
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: _charcoalGrey,
-                        disabledForegroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0xFFE5E5E8),
+                        disabledForegroundColor: const Color(0xFF9E9E9E),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      child: const Text(
-                        'Masuk',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.2,
+                              ),
+                            )
+                          : const Text(
+                              'Masuk',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
                     ),
                   ),
 
@@ -471,24 +572,28 @@ class _MasukScreenState extends State<MasukScreen> {
 
                   const SizedBox(height: 20),
 
-                  // Tombol Google
+                  // Tombol Google (Logo Google 4 Warna Resmi 24px)
                   SizedBox(
                     width: double.infinity,
                     height: 52,
                     child: OutlinedButton(
-                      onPressed: _handleGoogleLogin,
+                      onPressed: _isLoading ? null : _handleGoogleLogin,
                       style: OutlinedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: Colors.black87,
-                        side: const BorderSide(color: _inputBorderColor, width: 1),
+                        side: const BorderSide(
+                          color: _inputBorderColor,
+                          width: 1,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: const [
-                          GoogleIcon(size: 22),
+                          GoogleIcon(size: 24),
                           SizedBox(width: 10),
                           Text(
                             'Google',
@@ -545,7 +650,7 @@ class _MasukScreenState extends State<MasukScreen> {
             ),
           ),
 
-          // Gelombang gradasi pink di bagian atas dengan tombol kembali
+          // Gelombang gradasi pink di bagian atas dengan tombol kembali (Posisi Tetap)
           Positioned(
             top: 0,
             left: 0,

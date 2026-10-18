@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+import 'package:b_care/services/skrining_api_service.dart';
 import 'package:b_care/services/skrining_service.dart';
 import 'package:b_care/screens/skrining_screen.dart';
 import 'package:b_care/screens/imt_screen.dart';
@@ -10,7 +13,26 @@ import 'package:b_care/screens/skrining_hasil_screen.dart';
 import 'package:b_care/screens/skrining_riwayat_screen.dart';
 import 'package:b_care/utils/imt_helper.dart';
 
+class _FlowMockClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final body = jsonEncode({'hasil_kode': 0});
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(body)),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
+
 void main() {
+  setUpAll(() {
+    SkriningApiService.defaultClient = _FlowMockClient();
+  });
+
+  tearDownAll(() {
+    SkriningApiService.defaultClient = null;
+  });
   group('IMT Helper & Logic Tests', () {
     test('calculateImt computes correct BMI value', () {
       // 60 kg, 165 cm -> 60 / (1.65 * 1.65) = 22.0385...
@@ -210,7 +232,19 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // Since all were "Tidak", Q11 & Q12 should be skipped directly to SkriningHasilScreen!
+      // Q11 & Q12 selalu tampil
+      expect(find.text('11/12'), findsOneWidget);
+      await tester.tap(find.text('Salah satu payudara (unilateral)'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Lanjut'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('12/12'), findsOneWidget);
+      await tester.tap(find.text('≤ 2 cm'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Simpan'));
+      await tester.pumpAndSettle();
+
       expect(find.byType(SkriningHasilScreen), findsOneWidget);
       expect(find.text('Hasil Skrining Kanker Payudara'), findsOneWidget);
       expect(find.text('Stadium Awal'), findsOneWidget);

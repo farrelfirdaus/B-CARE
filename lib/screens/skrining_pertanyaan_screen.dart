@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/skrining_model.dart';
+import '../services/skrining_api_service.dart';
 import '../services/skrining_service.dart';
 import '../utils/imt_helper.dart';
 import '../widgets/skrining_scaffold.dart';
@@ -14,12 +15,14 @@ class SkriningPertanyaanScreen extends StatefulWidget {
   final double beratBadan;
   final double tinggiBadan;
   final double nilaiIMT;
+  final SkriningApiService? apiService;
 
   const SkriningPertanyaanScreen({
     super.key,
     required this.beratBadan,
     required this.tinggiBadan,
     required this.nilaiIMT,
+    this.apiService,
   });
 
   @override
@@ -32,6 +35,9 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
   final SkriningJawaban _jawaban = SkriningJawaban();
   final TextEditingController _usiaController = TextEditingController();
   final FocusNode _usiaFocusNode = FocusNode();
+  late final SkriningApiService _apiService =
+      widget.apiService ?? SkriningApiService();
+  bool _isLoading = false;
 
   // Warna-warna tema Figma
   static const Color _optionBorderRose = Color(0xFFF3CBD4);
@@ -67,16 +73,11 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
     super.dispose();
   }
 
-  /// Apakah pertanyaan 11 relevan untuk ditampilkan berdasarkan jawaban sebelumnya
-  bool get _shouldShowQ11 {
-    final listQ = [5, 6, 7, 8, 9, 10];
-    return listQ.any((q) => _jawaban.getJawaban(q) == 'Ya');
-  }
+  /// Pertanyaan 11 selalu ditampilkan agar seluruh data fitur model prediksi lengkap
+  bool get _shouldShowQ11 => true;
 
-  /// Apakah pertanyaan 12 relevan untuk ditampilkan berdasarkan jawaban sebelumnya
-  bool get _shouldShowQ12 {
-    return _jawaban.getJawaban(5) == 'Ya';
-  }
+  /// Pertanyaan 12 selalu ditampilkan agar seluruh data fitur model prediksi lengkap
+  bool get _shouldShowQ12 => true;
 
   /// Mengecek apakah pertanyaan saat ini sudah dijawab secara valid
   bool get _isCurrentQuestionAnswered {
@@ -122,7 +123,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
 
   /// Menangani aksi saat tombol Lanjut / Simpan ditekan
   void _handleLanjut() {
-    if (!_isCurrentQuestionAnswered) return;
+    if (!_isCurrentQuestionAnswered || _isLoading) return;
 
     final nextIndex = _getNextQuestionIndex(_currentQuestionIndex);
 
@@ -137,6 +138,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
 
   /// Menangani tombol kembali
   void _handleBack() {
+    if (_isLoading) return;
     if (_currentQuestionIndex > 1) {
       final prevIndex = _getPreviousQuestionIndex(_currentQuestionIndex);
       setState(() {
@@ -147,35 +149,226 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
     }
   }
 
-  /// Menghitung hasil dan menyimpan ke SkriningService
-  void _selesaikanSkrining() {
-    // Logika penentuan risiko:
-    // Jika ada jawaban 'Ya' pada pertanyaan 2, 3, 4, 5, 6, 7, 8, atau 9 -> Berisiko
-    final riskQuestions = [2, 3, 4, 5, 6, 7, 8, 9];
-    final bool isBerisiko =
-        riskQuestions.any((q) => _jawaban.getJawaban(q) == 'Ya');
+  /// Mengirim hasil jawaban ke backend Flask (KNN model) dan menyimpan riwayat
+  Future<void> _selesaikanSkrining() async {
+    // Pastikan seluruh 13 field jawaban lengkap sebelum memanggil API
+    final usiaRaw = _jawaban.getJawaban(1) ?? _usiaController.text.trim();
+    final int? usia = int.tryParse(usiaRaw.toString());
+    final riwayatKeluarga = _jawaban.getJawaban(2);
+    final riwayatPayudara = _jawaban.getJawaban(3);
+    final nyeri = _jawaban.getJawaban(4);
+    final benjolanPayudara = _jawaban.getJawaban(5);
+    final benjolanKetiak = _jawaban.getJawaban(6);
+    final perubahanBentuk = _jawaban.getJawaban(7);
+    final cairanPuting = _jawaban.getJawaban(8);
+    final perubahanPuting = _jawaban.getJawaban(9);
+    final kelainanKulit = _jawaban.getJawaban(10);
+    final statusLokalis = _jawaban.getJawaban(11);
+    final ukuranTumor = _jawaban.getJawaban(12);
 
-    final now = DateTime.now();
-    final riwayatBaru = SkriningRiwayat(
-      id: 'SKR-${now.millisecondsSinceEpoch}',
-      nama: 'Carmenita Lestari',
-      tanggal: now,
-      berisiko: isBerisiko,
-      jawaban: _jawaban.toMap(),
+    if (usia == null ||
+        riwayatKeluarga == null ||
+        riwayatPayudara == null ||
+        nyeri == null ||
+        benjolanPayudara == null ||
+        benjolanKetiak == null ||
+        perubahanBentuk == null ||
+        cairanPuting == null ||
+        perubahanPuting == null ||
+        kelainanKulit == null ||
+        statusLokalis == null ||
+        ukuranTumor == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Jawaban belum lengkap. Mohon isi semua pertanyaan.'),
+        ),
+      );
+      return;
+    }
+
+    if (_isLoading) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    // Menampilkan dialog loading untuk mencegah klik ganda dan memberi feedback ke pengguna
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 10,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(_optionSelectedRose),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Text(
+                  'Menganalisis hasil skrining...',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF222222),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
 
-    // Simpan ke Provider
-    Provider.of<SkriningService>(context, listen: false)
-        .tambahRiwayat(riwayatBaru);
+    final Map<String, dynamic> data = {
+      'imt': widget.nilaiIMT,
+      'usia': usia,
+      'riwayat_keluarga': riwayatKeluarga,
+      'riwayat_payudara_sebelumnya': riwayatPayudara,
+      'nyeri_payudara': nyeri,
+      'benjolan_payudara': benjolanPayudara,
+      'benjolan_ketiak': benjolanKetiak,
+      'perubahan_bentuk_ukuran': perubahanBentuk,
+      'cairan_puting': cairanPuting,
+      'perubahan_puting': perubahanPuting,
+      'kelainan_kulit': kelainanKulit,
+      'status_lokalis': statusLokalis,
+      'ukuran_tumor': ukuranTumor,
+    };
 
-    // Navigasi ke halaman Hasil Skrining
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => SkriningHasilScreen(
-          berisiko: isBerisiko,
-          tanggal: now,
-          nama: 'Carmenita Lestari',
+    try {
+      final int hasilKode = await _apiService.prediksi(data);
+
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+
+      // hasil_kode: 1 = berisiko true (Stadium Lanjut), 0 = berisiko false (Stadium Awal)
+      final bool isBerisiko = (hasilKode == 1);
+
+      final now = DateTime.now();
+      final riwayatBaru = SkriningRiwayat(
+        id: 'SKR-${now.millisecondsSinceEpoch}',
+        nama: 'Carmenita Lestari',
+        tanggal: now,
+        berisiko: isBerisiko,
+        jawaban: _jawaban.toMap(),
+      );
+
+      if (!mounted) return;
+
+      // Simpan ke Provider
+      Provider.of<SkriningService>(context, listen: false)
+          .tambahRiwayat(riwayatBaru);
+
+      // Navigasi ke halaman Hasil Skrining
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => SkriningHasilScreen(
+            berisiko: isBerisiko,
+            tanggal: now,
+            nama: 'Carmenita Lestari',
+          ),
         ),
+      );
+    } catch (_) {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+
+      if (!mounted) return;
+
+      _showErrorDialog();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  /// Menampilkan dialog jika gagal terhubung ke server backend
+  void _showErrorDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.redAccent),
+            const SizedBox(width: 8),
+            Text(
+              'Koneksi Gagal',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF222222),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Tidak dapat terhubung ke server. Pastikan koneksi internet dan server aktif.',
+          style: GoogleFonts.poppins(
+            fontSize: 13.5,
+            color: const Color(0xFF555555),
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.poppins(
+                color: const Color(0xFF757575),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _selesaikanSkrining();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _optionSelectedRose,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(
+              'Coba Lagi',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -186,7 +379,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
       currentQuestionIndex: _currentQuestionIndex,
       totalQuestions: 12,
       onBack: _handleBack,
-      onLanjut: _isCurrentQuestionAnswered ? _handleLanjut : null,
+      onLanjut: (_isCurrentQuestionAnswered && !_isLoading) ? _handleLanjut : null,
       isAnswered: _isCurrentQuestionAnswered,
       questionText: _getQuestionText(_currentQuestionIndex),
       questionBody: _buildAnswerOptions(),

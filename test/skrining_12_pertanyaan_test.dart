@@ -5,6 +5,18 @@ import 'package:b_care/screens/skrining_pertanyaan_screen.dart';
 import 'package:b_care/screens/skrining_hasil_screen.dart';
 import 'package:b_care/services/skrining_service.dart';
 
+import 'package:b_care/services/skrining_api_service.dart';
+
+class FakeSkriningApiService extends SkriningApiService {
+  final int returnCode;
+  FakeSkriningApiService([this.returnCode = 1]);
+
+  @override
+  Future<int> prediksi(Map<String, dynamic> data) async {
+    return returnCode;
+  }
+}
+
 void main() {
   group('Skrining 12 Pertanyaan Redesign Tests', () {
     testWidgets('Renders all 12 questions with SkriningScaffold, validates inputs, and verifies Q11 and Q12 storage',
@@ -21,11 +33,12 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<SkriningService>.value(
           value: skriningService,
-          child: const MaterialApp(
+          child: MaterialApp(
             home: SkriningPertanyaanScreen(
               beratBadan: 50,
               tinggiBadan: 160,
               nilaiIMT: 19.53,
+              apiService: FakeSkriningApiService(1),
             ),
           ),
         ),

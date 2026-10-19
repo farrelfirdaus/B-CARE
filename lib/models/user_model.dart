@@ -35,10 +35,35 @@ class UserModel {
       firstName: 'Carmenita',
       lastName: 'Lestari',
       email: 'hachuuu@gmail.com',
-      screeningHistoryCount: 12,
-      latestBmi: 21.5,
+      screeningHistoryCount: 0,
+      latestBmi: 0.0,
       role: 'user',
     );
+  }
+
+  /// Membuat instance UserModel dari data dokumen Cloud Firestore
+  factory UserModel.fromFirestore(Map<String, dynamic> data) {
+    return UserModel(
+      firstName: (data['firstName'] as String?) ?? '',
+      lastName: (data['lastName'] as String?) ?? '',
+      email: (data['email'] as String?) ?? '',
+      screeningHistoryCount:
+          (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
+      latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
+      role: (data['role'] as String?) ?? 'user',
+    );
+  }
+
+  /// Mengonversi instance ke Map untuk disimpan ke Cloud Firestore
+  Map<String, dynamic> toMap() {
+    return {
+      'firstName': firstName,
+      'lastName': lastName,
+      'email': email,
+      'screeningHistoryCount': screeningHistoryCount,
+      'latestBmi': latestBmi,
+      'role': role,
+    };
   }
 
   UserModel copyWith({

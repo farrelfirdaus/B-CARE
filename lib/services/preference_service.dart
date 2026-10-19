@@ -1,14 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
 
-/// Service lokal untuk menyimpan preferensi aplikasi dan sesi pengguna
+/// Service lokal untuk menyimpan preferensi aplikasi dan cache pengguna
 class PreferenceService {
   PreferenceService._();
   static final PreferenceService instance = PreferenceService._();
-
-  static const String _keyIsLoggedIn = 'bcare_is_logged_in';
-  static const String _keyUserEmail = 'bcare_user_email';
-  static const String _keyUserRole = 'bcare_user_role';
 
   // In-memory state cache
   bool _hasShownNotifPrompt = false;
@@ -52,98 +51,59 @@ class PreferenceService {
     _currentUser = user;
   }
 
-  /// Menyimpan sesi login (hanya role, email, status login - TANPA password)
-  Future<void> saveSession({
-    required String email,
-    required String role,
-  }) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_keyIsLoggedIn, true);
-      await prefs.setString(_keyUserEmail, email);
-      await prefs.setString(_keyUserRole, role);
+  /// Sinkronisasi data pengguna dari Cloud Firestore berdasarkan user login saat ini
+  Future<void> syncUserDataFromFirestore() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
 
-      if (role == 'admin') {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data()!;
         _currentUser = UserModel(
-          firstName: 'Petugas',
-          lastName: 'B-Care',
-          email: email,
-          screeningHistoryCount: 0,
-          latestBmi: 0.0,
-          role: 'admin',
-        );
-      } else {
-        _currentUser = UserModel(
-          firstName: 'Carmenita',
-          lastName: 'Lestari',
-          email: email,
-          screeningHistoryCount: 12,
-          latestBmi: 21.5,
-          role: 'user',
+          firstName: (data['firstName'] as String?) ?? 'Pengguna',
+          lastName: (data['lastName'] as String?) ?? '',
+          email: user.email ?? (data['email'] as String?) ?? '',
+          screeningHistoryCount:
+              (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
+          latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
+          role: (data['role'] as String?) ?? 'user',
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenceService] Gagal sinkronisasi data user dari Firestore: $e');
+    }
   }
 
-  /// Memeriksa status login tersimpan
+  /// Memeriksa status login melalui FirebaseAuth
   Future<bool> isLoggedIn() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(_keyIsLoggedIn) ?? false;
-    } catch (_) {
-      return false;
-    }
+    return FirebaseAuth.instance.currentUser != null;
   }
 
-  /// Mengambil role tersimpan ('admin' atau 'user')
+  /// Mengambil role tersimpan ('admin' atau 'user') dari pengguna aktif
   Future<String> getSavedRole() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_keyUserRole) ?? 'user';
-    } catch (_) {
-      return 'user';
-    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return 'user';
+
+    if (_currentUser.role == 'admin') return 'admin';
+
+    await syncUserDataFromFirestore();
+    return _currentUser.role;
   }
 
-  /// Mengambil email pengguna tersimpan
+  /// Mengambil email pengguna aktif saat ini
   Future<String?> getSavedEmail() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_keyUserEmail);
-    } catch (_) {
-      return null;
-    }
+    final user = FirebaseAuth.instance.currentUser;
+    return user?.email ?? _currentUser.email;
   }
 
-  /// Memulihkan data sesi pengguna saat startup
+  /// Memulihkan data sesi pengguna saat startup dari Cloud Firestore
   Future<void> restoreSession() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final isLogged = prefs.getBool(_keyIsLoggedIn) ?? false;
-      if (isLogged) {
-        final email = prefs.getString(_keyUserEmail) ?? 'user@bcare.id';
-        final role = prefs.getString(_keyUserRole) ?? 'user';
-        if (role == 'admin') {
-          _currentUser = UserModel(
-            firstName: 'Petugas',
-            lastName: 'B-Care',
-            email: email,
-            screeningHistoryCount: 0,
-            latestBmi: 0.0,
-            role: 'admin',
-          );
-        } else {
-          _currentUser = UserModel(
-            firstName: 'Carmenita',
-            lastName: 'Lestari',
-            email: email,
-            screeningHistoryCount: 12,
-            latestBmi: 21.5,
-            role: 'user',
-          );
-        }
-      }
-    } catch (_) {}
+    await syncUserDataFromFirestore();
   }
 
   /// Menghapus sesi dan reset preferensi
@@ -152,9 +112,9 @@ class PreferenceService {
     _currentUser = UserModel.initial();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_keyIsLoggedIn);
-      await prefs.remove(_keyUserEmail);
-      await prefs.remove(_keyUserRole);
+      await prefs.remove('bcare_is_logged_in');
+      await prefs.remove('bcare_user_email');
+      await prefs.remove('bcare_user_role');
     } catch (_) {}
   }
 }

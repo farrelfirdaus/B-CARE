@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../widgets/wave_header.dart';
 import 'verifikasi_screen.dart';
 
+import '../admin/role_service.dart';
+
 /// Halaman Daftar Akun / Register Form B-Care
 class DaftarScreen extends StatefulWidget {
   const DaftarScreen({super.key});
@@ -14,8 +16,13 @@ class _DaftarScreenState extends State<DaftarScreen> {
   late final TextEditingController _namaDepanController;
   late final TextEditingController _namaBelakangController;
   late final TextEditingController _emailController;
+  late final TextEditingController _passwordController;
+  late final TextEditingController _confirmPasswordController;
 
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   bool _agreeToTerms = false;
+  bool _isLoading = false;
 
   static const Color _primaryPink = Color(0xFFBD4560);
   static const Color _labelColor = Color(0xFF2D2D2D);
@@ -30,6 +37,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController = TextEditingController();
     _namaBelakangController = TextEditingController();
     _emailController = TextEditingController();
+    _passwordController = TextEditingController();
+    _confirmPasswordController = TextEditingController();
   }
 
   @override
@@ -37,13 +46,19 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController.dispose();
     _namaBelakangController.dispose();
     _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
-  void _handleDaftar() {
+  Future<void> _handleDaftar() async {
+    if (_isLoading) return;
+
     final namaDepan = _namaDepanController.text.trim();
     final namaBelakang = _namaBelakangController.text.trim();
     final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
     if (namaDepan.isEmpty) {
       _showWarningSnackBar('Silakan isi Nama Depan');
@@ -60,6 +75,21 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
+    if (password.isEmpty) {
+      _showWarningSnackBar('Silakan isi Kata Sandi');
+      return;
+    }
+
+    if (password.length < 6) {
+      _showWarningSnackBar('Kata sandi minimal 6 karakter');
+      return;
+    }
+
+    if (password != confirmPassword) {
+      _showWarningSnackBar('Konfirmasi kata sandi tidak cocok');
+      return;
+    }
+
     if (!_agreeToTerms) {
       _showWarningSnackBar(
         'Harap setujui Syarat & Ketentuan dan Kebijakan Privasi',
@@ -67,11 +97,47 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => VerifikasiScreen(email: email),
-      ),
-    );
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final result = await RoleService.instance.register(
+        firstName: namaDepan,
+        lastName: namaBelakang,
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      if (!result.isSuccess) {
+        setState(() {
+          _isLoading = false;
+        });
+        _showWarningSnackBar(
+          result.errorMessage ?? 'Pendaftaran gagal. Silakan coba lagi.',
+        );
+        return;
+      }
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      // Pendaftaran berhasil, arahkan ke verifikasi email
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => VerifikasiScreen(email: email),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      _showWarningSnackBar('Terjadi kesalahan. Silakan coba lagi nanti.');
+    }
   }
 
   void _showWarningSnackBar(String message) {
@@ -187,6 +253,56 @@ class _DaftarScreenState extends State<DaftarScreen> {
                     keyboardType: TextInputType.emailAddress,
                   ),
 
+                  const SizedBox(height: 16),
+
+                  // Field 4: Kata Sandi*
+                  _buildInputField(
+                    label: 'Kata Sandi',
+                    hint: 'Minimal 6 karakter',
+                    controller: _passwordController,
+                    isRequired: true,
+                    obscureText: _obscurePassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: _hintColor,
+                        size: 20,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _obscurePassword = !_obscurePassword;
+                        });
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Field 5: Konfirmasi Kata Sandi*
+                  _buildInputField(
+                    label: 'Konfirmasi Kata Sandi',
+                    hint: 'Ulangi Kata Sandi',
+                    controller: _confirmPasswordController,
+                    isRequired: true,
+                    obscureText: _obscureConfirmPassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscureConfirmPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: _hintColor,
+                        size: 20,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _obscureConfirmPassword = !_obscureConfirmPassword;
+                        });
+                      },
+                    ),
+                  ),
+
                   const SizedBox(height: 20),
 
                   // Checkbox Persetujuan Syarat & Ketentuan
@@ -257,28 +373,40 @@ class _DaftarScreenState extends State<DaftarScreen> {
 
                   const SizedBox(height: 32),
 
-                  // Tombol Submit "Masuk"
+                  // Tombol Submit "Daftar"
                   SizedBox(
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: _handleDaftar,
+                      onPressed: _isLoading ? null : _handleDaftar,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _charcoalGrey,
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor: _charcoalGrey.withAlpha(150),
+                        disabledForegroundColor: Colors.white70,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      child: const Text(
-                        'Masuk',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Text(
+                              'Daftar',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
                     ),
                   ),
 
@@ -310,6 +438,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
     required String hint,
     required TextEditingController controller,
     bool isRequired = false,
+    bool obscureText = false,
+    Widget? suffixIcon,
     TextInputType keyboardType = TextInputType.text,
   }) {
     return Column(
@@ -340,6 +470,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          obscureText: obscureText,
           style: const TextStyle(fontSize: 14, color: Colors.black87),
           decoration: InputDecoration(
             hintText: hint,
@@ -347,6 +478,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
               fontSize: 14,
               color: _hintColor,
             ),
+            suffixIcon: suffixIcon,
             filled: true,
             fillColor: _inputFillColor,
             contentPadding: const EdgeInsets.symmetric(

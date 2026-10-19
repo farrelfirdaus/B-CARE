@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:math';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../widgets/wave_header.dart';
 import 'beranda_screen.dart';
+import 'masuk_screen.dart';
 
-/// Halaman Verifikasi Email (OTP) B-Care
+/// Halaman Verifikasi Email Firebase B-Care
 class VerifikasiScreen extends StatefulWidget {
   final String email;
 
@@ -21,108 +21,168 @@ class VerifikasiScreen extends StatefulWidget {
 class _VerifikasiScreenState extends State<VerifikasiScreen> {
   // Palet warna tema B-Care
   static const Color _primaryPink = Color(0xFFBD4560);
-  static const Color _inputBorderColor = Color(0xFF757575);
-  static const Color _otpBoxBg = Colors.white;
-  static const Color _otpBoxBorder = Color(0xFFDCDCE0);
+  static const Color _charcoalGrey = Color(0xFF656462);
 
-  // 6 TextEditingController & FocusNode untuk masing-masing kotak OTP
-  late final List<TextEditingController> _controllers;
-  late final List<FocusNode> _focusNodes;
-
-  // Kode OTP simulasi & status animasi overlay notifikasi
-  String _generatedOtp = '';
-  bool _showNotification = false;
-  Timer? _notificationHideTimer;
+  bool _isChecking = false;
+  bool _isResending = false;
+  int _resendCooldown = 60;
+  Timer? _cooldownTimer;
 
   @override
   void initState() {
     super.initState();
-    _controllers = List.generate(6, (_) => TextEditingController());
-    _focusNodes = List.generate(6, (_) => FocusNode());
-
-    // Generate kode OTP pertama kali dan tampilkan simulasi notifikasi setelah delay 1 detik
-    Future.delayed(const Duration(milliseconds: 1000), () {
-      if (mounted) {
-        _generateAndShowOtpNotification();
-      }
-    });
+    // Kirim email verifikasi pertama kali saat masuk ke layar ini (jika user ada)
+    _sendInitialVerification();
+    _startCooldownTimer();
   }
 
   @override
   void dispose() {
-    _notificationHideTimer?.cancel();
-    for (final controller in _controllers) {
-      controller.dispose();
-    }
-    for (final node in _focusNodes) {
-      node.dispose();
-    }
+    _cooldownTimer?.cancel();
     super.dispose();
   }
 
-  /// Generate 6 digit angka random dan tampilkan overlay notifikasi email
-  void _generateAndShowOtpNotification() {
-    final randomOtp = (100000 + Random().nextInt(900000)).toString();
-
+  void _startCooldownTimer() {
+    _cooldownTimer?.cancel();
     setState(() {
-      _generatedOtp = randomOtp;
-      _showNotification = true;
+      _resendCooldown = 60;
     });
-
-    // Batalkan timer sebelumnya jika ada
-    _notificationHideTimer?.cancel();
-
-    // Notifikasi tampil selama ~4 detik lalu meluncur keluar
-    _notificationHideTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) {
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCooldown <= 1) {
+        timer.cancel();
         setState(() {
-          _showNotification = false;
+          _resendCooldown = 0;
+        });
+      } else {
+        setState(() {
+          _resendCooldown--;
         });
       }
     });
   }
 
-  /// Autofill kode OTP saat kartu notifikasi diklik (fitur kenyamanan testing)
-  void _autoFillOtp(String otp) {
-    if (otp.length == 6) {
-      for (int i = 0; i < 6; i++) {
-        _controllers[i].text = otp[i];
+  Future<void> _sendInitialVerification() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && !user.emailVerified) {
+        await user.sendEmailVerification();
       }
-      _focusNodes[5].requestFocus();
-      setState(() {
-        _showNotification = false;
-      });
+    } catch (_) {
+      // Abaikan jika sudah terkirim pada saat registrasi atau jika ada cooldown
     }
   }
 
-  /// Validasi dan proses konfirmasi kode OTP
-  void _handleKonfirmasi() {
-    final enteredOtp = _controllers.map((c) => c.text.trim()).join();
+  /// Cek apakah tautan verifikasi di email sudah diklik oleh pengguna
+  Future<void> _checkVerificationStatus() async {
+    if (_isChecking) return;
 
-    if (enteredOtp.length < 6) {
+    setState(() {
+      _isChecking = true;
+    });
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await user.reload();
+        final refreshedUser = FirebaseAuth.instance.currentUser;
+
+        if (!mounted) return;
+
+        if (refreshedUser != null && refreshedUser.emailVerified) {
+          setState(() {
+            _isChecking = false;
+          });
+          _showSuccessBottomSheet();
+          return;
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isChecking = false;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Masukkan 6 digit kode OTP'),
+          content: Text(
+            'Email belum diverifikasi. Silakan buka kotak masuk email Anda dan klik tautan verifikasi yang telah dikirim.',
+          ),
           backgroundColor: _primaryPink,
           behavior: SnackBarBehavior.floating,
         ),
       );
-      return;
-    }
-
-    if (enteredOtp != _generatedOtp) {
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isChecking = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Kode OTP salah, silakan coba lagi'),
+          content: Text('Terjadi kesalahan saat memeriksa status verifikasi.'),
           backgroundColor: _primaryPink,
           behavior: SnackBarBehavior.floating,
         ),
       );
-      return;
     }
+  }
 
-    // Kode OTP cocok -> Munculkan Bottom Sheet Pendaftaran Akun Berhasil
-    _showSuccessBottomSheet();
+  /// Kirim ulang email verifikasi melalui Firebase Auth
+  Future<void> _handleKirimUlang() async {
+    if (_resendCooldown > 0 || _isResending) return;
+
+    setState(() {
+      _isResending = true;
+    });
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await user.sendEmailVerification();
+        if (!mounted) return;
+        _startCooldownTimer();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tautan verifikasi baru telah dikirim ke ${widget.email}',
+            ),
+            backgroundColor: const Color(0xFF2E7D32),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      String message = 'Gagal mengirim ulang email verifikasi.';
+      if (e.code == 'too-many-requests') {
+        message = 'Terlalu banyak permintaan. Silakan tunggu beberapa saat lagi.';
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: _primaryPink,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Terjadi kesalahan saat mengirim email verifikasi.'),
+          backgroundColor: _primaryPink,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isResending = false;
+        });
+      }
+    }
   }
 
   /// Menampilkan Bottom Sheet "Pendaftaran Akun Berhasil"
@@ -146,7 +206,6 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // a. Judul "Pendaftaran Akun Berhasil"
                 const Text(
                   'Pendaftaran Akun Berhasil',
                   textAlign: TextAlign.center,
@@ -158,7 +217,7 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
                 ),
                 const SizedBox(height: 28),
 
-                // b. Ilustrasi "Pendaftaran Akun Berhasil"
+                // Ilustrasi keberhasilan
                 Image.asset(
                   'assets/images/ilustrasi_berhasil.jpeg',
                   width: 220,
@@ -176,7 +235,7 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
                 ),
                 const SizedBox(height: 28),
 
-                // c. Tombol "Pergi ke Beranda"
+                // Tombol "Pergi ke Beranda"
                 SizedBox(
                   width: double.infinity,
                   height: 52,
@@ -216,30 +275,8 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
     );
   }
 
-  /// Kirim ulang kode OTP
-  void _handleKirimLagi() {
-    // Bersihkan kotak input
-    for (final controller in _controllers) {
-      controller.clear();
-    }
-    _focusNodes[0].requestFocus();
-
-    // Munculkan notifikasi dengan OTP baru
-    _generateAndShowOtpNotification();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Kode OTP baru telah dikirim (contoh)'),
-        backgroundColor: Color(0xFF2E7D32),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final topPadding = MediaQuery.paddingOf(context).top;
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
@@ -263,7 +300,7 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
             ),
           ),
 
-          // ── Konten Formulir Verifikasi ────────────────────────────────────
+          // Konten Layar Verifikasi
           SafeArea(
             top: false,
             child: SingleChildScrollView(
@@ -271,293 +308,197 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. WaveHeader dengan tombol kembali (pop)
+                  // 1. WaveHeader dengan tombol kembali
                   WaveHeader(
                     height: 220,
                     showBackButton: true,
                     onBackPressed: () => Navigator.of(context).pop(),
                   ),
 
-                  // 2. Area Form Verifikasi
+                  // 2. Area Konten Verifikasi
                   Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 20),
+
+                        // Judul
+                        const Text(
+                          'Verifikasi Email',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: _primaryPink,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Deskripsi Email
+                        RichText(
+                          text: TextSpan(
+                            text:
+                                'Kami telah mengirimkan tautan verifikasi ke email:\n',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              color: Color(0xFF757575),
+                              height: 1.5,
+                            ),
                             children: [
-                              const SizedBox(height: 20),
-
-                              // Judul "Verifikasi Email"
-                              const Text(
-                                'Verifikasi Email',
-                                style: TextStyle(
-                                  fontSize: 26,
+                              TextSpan(
+                                text: widget.email,
+                                style: const TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: _primaryPink,
-                                  letterSpacing: -0.3,
+                                  color: Color(0xFF2D2D2D),
                                 ),
                               ),
-
-                              const SizedBox(height: 12),
-
-                              // Deskripsi Email
-                              RichText(
-                                text: TextSpan(
-                                  text:
-                                      'Masukkan kode OTP yang telah dikirim ke email\n',
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    color: Color(0xFF757575),
-                                    height: 1.5,
-                                  ),
-                                  children: [
-                                    TextSpan(
-                                      text: widget.email,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF2D2D2D),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              const SizedBox(height: 36),
-
-                              // 3. Input OTP 6 Digit
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: List.generate(6, (index) {
-                                  return _buildOtpBox(index);
-                                }),
-                              ),
-
-                              const SizedBox(height: 36),
-
-                              // 4. Tombol "Konfirmasi"
-                              SizedBox(
-                                width: double.infinity,
-                                height: 52,
-                                child: OutlinedButton(
-                                  onPressed: _handleKonfirmasi,
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF2D2D2D),
-                                    side: const BorderSide(
-                                      color: _inputBorderColor,
-                                      width: 1.2,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Konfirmasi',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF2D2D2D),
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(height: 24),
-
-                              // 5. Teks "Tidak ada kode masuk? Kirim lagi"
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Text(
-                                    'Tidak ada kode masuk? ',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF757575),
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: _handleKirimLagi,
-                                    child: const Text(
-                                      'Kirim lagi',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: _primaryPink,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              const SizedBox(height: 32),
                             ],
                           ),
                         ),
+
+                        const SizedBox(height: 20),
+
+                        // Kotak Informasi Petunjuk
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF9F9FA),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFE5E5E8),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.mark_email_unread_outlined,
+                                color: _primaryPink,
+                                size: 28,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Text(
+                                  'Silakan buka kotak masuk (inbox) atau folder spam pada email Anda, kemudian klik tautan verifikasi untuk mengaktifkan akun Anda.',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: Colors.grey[700],
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 32),
+
+                        // Tombol "Saya Sudah Verifikasi"
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: _isChecking ? null : _checkVerificationStatus,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _primaryPink,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: _isChecking
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                  )
+                                : const Text(
+                                    'Saya Sudah Verifikasi',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Baris Kirim Ulang Email
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text(
+                              'Belum menerima email? ',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF757575),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: (_resendCooldown > 0 || _isResending)
+                                  ? null
+                                  : _handleKirimUlang,
+                              child: Text(
+                                _resendCooldown > 0
+                                    ? 'Kirim lagi ($_resendCooldown dtk)'
+                                    : 'Kirim lagi',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: _resendCooldown > 0
+                                      ? Colors.grey
+                                      : _primaryPink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Tombol Kembali ke Halaman Masuk
+                        Center(
+                          child: TextButton(
+                            onPressed: () async {
+                              await FirebaseAuth.instance.signOut();
+                              if (!context.mounted) return;
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(
+                                  builder: (context) => const MasukScreen(),
+                                ),
+                                (route) => false,
+                              );
+                            },
+                            child: const Text(
+                              'Kembali ke Halaman Masuk',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: _charcoalGrey,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 32),
                       ],
                     ),
-            ),
-          ),
-
-          // ── 6. Simulasi Notifikasi Email OTP (Overlay Slide-In) ─────────────
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 450),
-            curve: Curves.easeOutCubic,
-            top: _showNotification ? topPadding + 10 : -160,
-            left: 16,
-            right: 16,
-            child: Material(
-              color: Colors.transparent,
-              child: GestureDetector(
-                onTap: () => _autoFillOtp(_generatedOtp),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
                   ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(40),
-                        blurRadius: 18,
-                        spreadRadius: 2,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                    border: Border.all(
-                      color: Colors.black.withAlpha(15),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Baris 1: Icon Email & Nama App
-                      Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEA4335).withAlpha(25),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.mail_rounded,
-                              color: Color(0xFFEA4335),
-                              size: 13,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Email',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF757575),
-                            ),
-                          ),
-                          const Spacer(),
-                          const Text(
-                            'sekarang',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFFAAAAAA),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Baris 2: Judul Notifikasi "B-Care"
-                      const Text(
-                        'B-Care',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E1E1E),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-
-                      // Baris 3: Pesan OTP
-                      Text(
-                        'Kode OTP mu adalah $_generatedOtp',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF424242),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                ],
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// Kotak input tunggal untuk setiap digit OTP
-  Widget _buildOtpBox(int index) {
-    return Focus(
-      onKeyEvent: (node, event) {
-        // Mundur ke kotak sebelumnya jika backspace ditekan pada kotak kosong
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.backspace &&
-            _controllers[index].text.isEmpty &&
-            index > 0) {
-          _controllers[index - 1].clear();
-          _focusNodes[index - 1].requestFocus();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: Container(
-        width: 46,
-        height: 56,
-        decoration: BoxDecoration(
-          color: _otpBoxBg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: _focusNodes[index].hasFocus ? _primaryPink : _otpBoxBorder,
-            width: _focusNodes[index].hasFocus ? 1.6 : 1.0,
-          ),
-        ),
-        alignment: Alignment.center,
-        child: TextField(
-          controller: _controllers[index],
-          focusNode: _focusNodes[index],
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          maxLength: 1,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF2D2D2D),
-          ),
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-          ],
-          decoration: const InputDecoration(
-            counterText: '',
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
-          ),
-          onChanged: (val) {
-            if (val.isNotEmpty) {
-              // Jika user mengisi/mengetik digit, otomatis pindah ke kotak berikutnya
-              if (index < 5) {
-                _focusNodes[index + 1].requestFocus();
-              } else {
-                _focusNodes[index].unfocus();
-              }
-            }
-          },
-        ),
       ),
     );
   }

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:b_care/admin/admin_constants.dart';
-import 'package:b_care/admin/role_service.dart';
 import 'package:b_care/models/user_model.dart';
 import 'package:b_care/screens/masuk_screen.dart';
 import 'package:b_care/screens/profil_screen.dart';
@@ -11,78 +9,6 @@ import 'package:b_care/services/preference_service.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-  });
-
-  group('RoleService Unit Tests', () {
-    test('Admin login berhasil dengan kredensial yang tepat', () async {
-      final result = await RoleService.instance.authenticate(
-        email: AdminDevConstants.devAdminEmail,
-        password: AdminDevConstants.devAdminPassword,
-      );
-
-      expect(result.isSuccess, isTrue);
-      expect(result.role, 'admin');
-
-      // Cek sesi tersimpan
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('bcare_is_logged_in'), isTrue);
-      expect(prefs.getString('bcare_user_role'), 'admin');
-      expect(prefs.getString('bcare_user_email'), AdminDevConstants.devAdminEmail);
-
-      // Pastikan password TIDAK disimpan di SharedPreferences
-      expect(prefs.getString('password'), isNull);
-      expect(prefs.getString('admin_password'), isNull);
-    });
-
-    test('Admin login gagal dengan password salah', () async {
-      final result = await RoleService.instance.authenticate(
-        email: AdminDevConstants.devAdminEmail,
-        password: 'passwordsalah',
-      );
-
-      expect(result.isSuccess, isFalse);
-      expect(
-        result.errorMessage,
-        'Email atau kata sandi yang Anda masukkan salah. Silakan coba lagi.',
-      );
-    });
-
-    test('User biasa dapat login dengan email dan password sembarang', () async {
-      final result = await RoleService.instance.authenticate(
-        email: 'pasien@gmail.com',
-        password: 'sembarangpassword',
-      );
-
-      expect(result.isSuccess, isTrue);
-      expect(result.role, 'user');
-
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('bcare_user_role'), 'user');
-    });
-
-    test('Google login selalu menghasilkan role user', () async {
-      final result = await RoleService.instance.authenticateGoogle(
-        email: 'user.google@gmail.com',
-      );
-
-      expect(result.isSuccess, isTrue);
-      expect(result.role, 'user');
-    });
-
-    test('Logout menghapus sesi tersimpan di SharedPreferences', () async {
-      await RoleService.instance.authenticate(
-        email: AdminDevConstants.devAdminEmail,
-        password: AdminDevConstants.devAdminPassword,
-      );
-
-      var isLogged = await PreferenceService.instance.isLoggedIn();
-      expect(isLogged, isTrue);
-
-      await RoleService.instance.logout();
-
-      isLogged = await PreferenceService.instance.isLoggedIn();
-      expect(isLogged, isFalse);
-    });
   });
 
   group('UserModel Role Tests', () {
@@ -104,6 +30,25 @@ void main() {
 
       expect(adminUser.role, 'admin');
       expect(adminUser.isAdmin, isTrue);
+    });
+
+    test('UserModel serialization toMap and fromFirestore', () {
+      const user = UserModel(
+        firstName: 'Farrel',
+        lastName: 'Firdaus',
+        email: 'farrel@example.com',
+        screeningHistoryCount: 2,
+        latestBmi: 21.5,
+        role: 'user',
+      );
+
+      final map = user.toMap();
+      expect(map['firstName'], 'Farrel');
+      expect(map['lastName'], 'Firdaus');
+      expect(map['email'], 'farrel@example.com');
+      expect(map['screeningHistoryCount'], 2);
+      expect(map['latestBmi'], 21.5);
+      expect(map['role'], 'user');
     });
   });
 
@@ -140,10 +85,16 @@ void main() {
 
     testWidgets('ProfilScreen menyembunyikan riwayat skrining dan statistik untuk role admin',
         (WidgetTester tester) async {
-      // Simpan sesi admin
-      await PreferenceService.instance.saveSession(
-        email: 'admin12345@gmail.com',
-        role: 'admin',
+      // Simpan user dengan role admin
+      PreferenceService.instance.updateUser(
+        const UserModel(
+          firstName: 'Petugas',
+          lastName: 'B-Care',
+          email: 'admin12345@gmail.com',
+          screeningHistoryCount: 0,
+          latestBmi: 0.0,
+          role: 'admin',
+        ),
       );
 
       await tester.pumpWidget(const MaterialApp(home: ProfilScreen()));

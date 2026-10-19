@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "601751182434",
+    "project_id": "b-care-4c41d",
+    "storage_bucket": "b-care-4c41d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:601751182434:android:8363b1111b41204297053b",
+        "android_client_info": {
+          "package_name": "com.example.b_care"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDI37GPkznO1PzfKw6soJD7kYqcRJeVMNQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

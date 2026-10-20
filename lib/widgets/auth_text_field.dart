@@ -150,14 +150,14 @@ class _AuthTextFieldState extends State<AuthTextField> {
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(28),
               borderSide: const BorderSide(
-                color: Colors.redAccent,
+                color: _primaryRose,
                 width: 1.2,
               ),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(28),
               borderSide: const BorderSide(
-                color: Colors.redAccent,
+                color: _primaryRose,
                 width: 1.6,
               ),
             ),

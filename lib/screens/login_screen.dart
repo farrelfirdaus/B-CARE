@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../widgets/pill_buttons.dart';
+
 import '../widgets/pink_blob_background.dart';
 import 'daftar_screen.dart';
 import 'masuk_screen.dart';
@@ -9,120 +10,183 @@ import 'masuk_screen.dart';
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
-  static const Color _crimson = Color(0xFFD32F2F);
-  static const Color _subtitleGrey = Color(0xFF757575);
+  static const Color _primary = Color(0xFFBD4560);
+  static const Color _subtitleGrey = Color(0xFF9D9EA3);
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final mediaQuery = MediaQuery.of(context);
+    final screenHeight = mediaQuery.size.height;
+    final screenWidth = mediaQuery.size.width;
+
+    // Basis desain 360 x 800 dp
+    final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: PinkBlobBackground(
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight,
-                  ),
-                  child: IntrinsicHeight(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 36),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+        ),
+        child: Stack(
+          children: [
+            // 1. Blob Atas: 15% tinggi layar, CustomPainter + Path (cubicTo) dan gradasi halus
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: buildSoftBlobWidget(
+                width: screenWidth,
+                height: screenHeight * 0.15,
+                painter: const AuthTopBlobPainter(),
+              ),
+            ),
 
-                          // 1. Judul tebal Crimson 2 baris
-                          Text(
-                            'Selamat Datang di\nB-Care',
-                            style: GoogleFonts.poppins(
-                              fontSize: 27,
-                              fontWeight: FontWeight.bold,
-                              color: _crimson,
-                              height: 1.25,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
+            // 2. Blob Bawah: 18% tinggi layar, melengkung naik dari dasar layar sisi tinggi di kanan
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: buildSoftBlobWidget(
+                width: screenWidth,
+                height: screenHeight * 0.18,
+                painter: const AuthBottomBlobPainter(),
+              ),
+            ),
 
-                          const SizedBox(height: 12),
-
-                          // 2. Subtitle abu-abu semi-bold
-                          Text(
-                            'Deteksi dini dan informasi kesehatan payudara dalam satu aplikasi',
-                            style: GoogleFonts.poppins(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: _subtitleGrey,
-                              height: 1.45,
-                            ),
-                          ),
-
-                          const SizedBox(height: 20),
-
-                          // 3. Ilustrasi wanita dengan pita pink besar berdarah keluar tepi kanan
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Transform.translate(
-                                offset: Offset(screenWidth * 0.12, 0),
-                                child: Image.asset(
-                                  'assets/images/ilus_wanita_pita.png',
-                                  width: screenWidth * 0.95,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      Image.asset(
-                                    'assets/images/ilus_wanita_pita.png.png',
-                                    width: screenWidth * 0.95,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (ctx, err, stack) =>
-                                        const SizedBox(height: 220),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // 4. Tombol Masuk (PrimaryPillButton solid crimson)
-                          PrimaryPillButton(
-                            text: 'Masuk',
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => const MasukScreen(),
-                                ),
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          // 5. Tombol Daftar (OutlinedPillButton teks crimson)
-                          OutlinedPillButton(
-                            text: 'Daftar',
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => const DaftarScreen(),
-                                ),
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: 32),
-                        ],
+            // 3. Konten Utama
+            SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: SizedBox(
+                height: screenHeight < 720 ? 720 : screenHeight,
+                width: screenWidth,
+                child: Stack(
+                  children: [
+                    // Judul "Selamat Datang\ndi B-Care": margin kiri 35 dp, pusat baris pertama ~178 dp (22% tinggi layar)
+                    Positioned(
+                      top: 178 * hScale - (32 * 1.2 / 2),
+                      left: 35,
+                      right: 20,
+                      child: Text(
+                        'Selamat Datang\ndi B-Care',
+                        style: GoogleFonts.inter(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: _primary,
+                          height: 1.2,
+                        ),
                       ),
                     ),
-                  ),
+
+                    // Subjudul 2 baris: margin kiri 37 dp, pusat baris pertama ~254 dp
+                    Positioned(
+                      top: 254 * hScale - (14 * 1.4 / 2),
+                      left: 37,
+                      right: 24,
+                      child: Text(
+                        'Deteksi dini dan informasi kesehatan\npayudara dalam satu aplikasi',
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: _subtitleGrey,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+
+                    // Ilustrasi: lebar penuh layar (fitWidth), top ~325 dp (40%), tinggi ~290 dp
+                    Positioned(
+                      top: 325 * hScale,
+                      left: 0,
+                      right: 0,
+                      height: 290 * hScale,
+                      child: Image.asset(
+                        'assets/images/ilus_wanita_pita.png',
+                        width: screenWidth,
+                        fit: BoxFit.fitWidth,
+                        alignment: Alignment.center,
+                        errorBuilder: (ctx, err, stack) => Image.asset(
+                          'assets/images/ilus_wanita_pita.png.png',
+                          width: screenWidth,
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.center,
+                          errorBuilder: (c, e, s) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+
+                    // Tombol Masuk: pill, tinggi 44 dp, margin kiri-kanan 18 dp, top ~617 dp
+                    Positioned(
+                      top: 617 * hScale,
+                      left: 18,
+                      right: 18,
+                      height: 44,
+                      child: SizedBox(
+                        height: 44,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const MasukScreen(),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _primary,
+                            elevation: 0,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(
+                            'Masuk',
+                            style: GoogleFonts.inter(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Tombol Daftar: 13 dp di bawah tombol Masuk, tinggi 44 dp, fill putih, border 1 dp #BD4560
+                    Positioned(
+                      top: 617 * hScale + 44 + 13,
+                      left: 18,
+                      right: 18,
+                      height: 44,
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const DaftarScreen(),
+                              ),
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: _primary, width: 1),
+                            elevation: 0,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(
+                            'Daftar',
+                            style: GoogleFonts.inter(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: _primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
@@ -10,7 +11,7 @@ import '../models/skrining_model.dart';
 import '../providers/post_provider.dart';
 import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
-import '../widgets/section_header.dart';
+import '../widgets/pink_blob_background.dart';
 import 'artikel_detail_screen.dart';
 import 'artikel_screen.dart';
 import 'edukasi_screen.dart';
@@ -42,11 +43,11 @@ class BerandaScreen extends StatefulWidget {
 }
 
 class _BerandaScreenState extends State<BerandaScreen> {
-  static const Color _crimson = Color(0xFFD32F2F);
-  static const Color _softPinkCard = Color(0xFFFFF0F3);
-  static const Color _cardBorderColor = Color(0xFFF3CBD4);
-  static const Color _textDark = Color(0xFF222222);
-  static const Color _textGrey = Color(0xFF757575);
+  static const Color _primary = Color(0xFFBD4560);
+  static const Color _accentLink = Color(0xFFAE2758);
+  static const Color _sectionTitle = Color(0xFF484545);
+  static const Color _menuLabel = Color(0xFF4D4D4D);
+  static const Color _greetingGrey = Color(0xFF847475);
   static const Color _activeNavPillColor = Color(0xFFE89BA8);
 
   // State Indeks Navigasi Bawah (0 = Beranda, 1 = Skrining, 2 = Profil)
@@ -160,82 +161,89 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   /// Konten Utama Beranda
   Widget _buildBerandaContent() {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final skriningService = Provider.of<SkriningService>(context);
-    final riwayatList = skriningService.daftarRiwayat;
+    final mediaQuery = MediaQuery.sizeOf(context);
+    final screenHeight = mediaQuery.height;
+    final screenWidth = mediaQuery.width;
+    final blobHeight = screenHeight * 0.20;
 
-    final postProvider = Provider.of<PostProvider>(context);
-    final forumPosts = postProvider.posts.take(3).toList();
+    SkriningService? skriningService;
+    try {
+      skriningService = Provider.of<SkriningService>(context);
+    } catch (_) {}
+    final riwayatList = skriningService?.daftarRiwayat ?? const [];
+
+    PostProvider? postProvider;
+    try {
+      postProvider = Provider.of<PostProvider>(context);
+    } catch (_) {}
+    final forumPosts = postProvider?.posts.take(3).toList() ?? getInitialMockPosts().take(3).toList();
     final articles = artikelList.take(4).toList();
 
-    return Stack(
-      children: [
-        // 1. Soft pink blob background di bagian atas
-        Positioned(
-          top: -screenWidth * 0.25,
-          right: -screenWidth * 0.20,
-          child: IgnorePointer(
-            child: Opacity(
-              opacity: 0.55,
-              child: Image.asset(
-                'assets/images/bg_blob_pink.png',
-                width: screenWidth * 0.95,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => Image.asset(
-                  'assets/images/bg_blob_pink.png.png',
-                  width: screenWidth * 0.95,
-                  fit: BoxFit.contain,
-                  errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
-                ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+      ),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Stack(
+          children: [
+            // 1. Blob atas: 20% tinggi layar, CustomPainter + Path (cubicTo) dan gradasi halus
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: buildSoftBlobWidget(
+                width: screenWidth,
+                height: blobHeight,
+                painter: const BerandaTopBlobPainter(),
               ),
             ),
-          ),
-        ),
 
-        // Konten Scrollable
-        SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 12),
+            // 2. Konten halaman
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Spacing dari atas agar "Selamat datang" berpusat di ~71 dp
+                  const SizedBox(height: 56),
 
-                // 2. Header: Selamat datang & Nama Pengguna (kiri), Lonceng (kanan)
-                _buildTopGreeting(),
+                  // Header: Selamat datang & Nama Pengguna (kiri), Lonceng (kanan)
+                  _buildTopGreeting(),
 
-                const SizedBox(height: 20),
+                  const SizedBox(height: 14),
 
-                // 3. Hero Card: "Hai! Sudah kenal kondisi payudaramu?" + Tombol "Mulai sekarang" + Ilustrasi wanita pita
-                _buildHeroCard(screenWidth),
+                  // Kartu Hero: atas sekitar 123 dp, tinggi 150 dp
+                  _buildHeroCard(),
 
-                const SizedBox(height: 24),
+                  const SizedBox(height: 26),
 
-                // 4. 3x2 Menu Grid
-                _buildMenuGrid(),
+                  // Grid Menu: 2 baris x 3 kolom, kartu 85 x 85 dp
+                  _buildMenuGrid(),
 
-                const SizedBox(height: 28),
+                  const SizedBox(height: 22),
 
-                // 5. Section Riwayat Skrining
-                _buildRiwayatSkriningSection(riwayatList),
+                  // Section Riwayat Skrining: judul pusat ~587 dp
+                  _buildRiwayatSkriningSection(riwayatList),
 
-                const SizedBox(height: 28),
+                  const SizedBox(height: 24),
 
-                // 6. Section Artikel dengan horizontal scroll
-                _buildArtikelSection(articles),
+                  // Section Artikel: horizontal cards 165 x 165 dp
+                  _buildArtikelSection(articles),
 
-                const SizedBox(height: 28),
+                  const SizedBox(height: 24),
 
-                // 7. Section Forum B-Care dengan post vertical
-                _buildForumSection(forumPosts),
+                  // Section Forum B-Care: 3 kartu vertikal ~88 dp
+                  _buildForumSection(forumPosts),
 
-                const SizedBox(height: 36),
-              ],
+                  const SizedBox(height: 28),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -252,9 +260,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
               Text(
                 'Selamat datang',
                 style: GoogleFonts.poppins(
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: _textGrey,
+                  color: _greetingGrey,
                 ),
               ),
               const SizedBox(height: 2),
@@ -262,19 +270,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 _userName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: _crimson,
-                  letterSpacing: -0.3,
+                style: GoogleFonts.inter(
+                  fontSize: 23,
+                  fontWeight: FontWeight.w800,
+                  color: _primary,
                 ),
               ),
             ],
           ),
         ),
-        // Ikon lonceng crimson
-        Material(
-          color: Colors.transparent,
+        // Ikon lonceng solid (Icons.notifications_rounded) warna primer 28 dp, margin kanan 20 dp, sejajar nama, TANPA lingkaran/border/container
+        Padding(
+          padding: const EdgeInsets.only(right: 2.0),
           child: InkWell(
             onTap: () {
               Navigator.push(
@@ -284,19 +291,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 ),
               );
             },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _softPinkCard,
-                shape: BoxShape.circle,
-                border: Border.all(color: _cardBorderColor, width: 1.2),
-              ),
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                color: _crimson,
-                size: 24,
-              ),
+            borderRadius: BorderRadius.circular(14),
+            child: const Icon(
+              Icons.notifications_rounded,
+              color: _primary,
+              size: 28,
             ),
           ),
         ),
@@ -304,55 +303,64 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// 3. Hero Card Pink dengan Tombol Mulai Sekarang & Ilustrasi Wanita Pita
-  Widget _buildHeroCard(double screenWidth) {
+  /// 3. Hero Card: atas ~123 dp, tinggi ~150 dp, radius 20, gradasi horizontal #FEFAFB ke #FFE1E7
+  Widget _buildHeroCard() {
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 150),
       decoration: BoxDecoration(
-        color: _softPinkCard,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _cardBorderColor, width: 1.2),
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFFFEFAFB), Color(0xFFFFE1E7)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF6DCE3), width: 1),
         boxShadow: [
           BoxShadow(
-            color: _crimson.withAlpha(12),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: _primary.withValues(alpha: 0.15),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         child: Stack(
           children: [
             // Konten teks di sebelah kiri
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 130, 20),
+              padding: const EdgeInsets.fromLTRB(16, 12, 110, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Hai! Sudah kenal\nkondisi payudaramu?',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.bold,
-                      color: _crimson,
-                      height: 1.28,
+                    'Hai! Sudah kenal kondisi\npayudaramu?',
+                    style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: _primary,
+                      height: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Yuk, lakukan skrining sederhana dan dapatkan informasi kesehatan payudara yang sesuai dengan jawabanmu',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11.5,
-                      color: const Color(0xFF444444),
-                      height: 1.45,
+                  const SizedBox(height: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: Text(
+                      'Yuk, lakukan skrining sederhana dan dapatkan informasi kesehatan payudara yang sesuai dengan jawabanmu',
+                      maxLines: 4,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: const Color(0xFF333333),
+                        height: 1.25,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  // Tombol "Mulai sekarang"
+                  const SizedBox(height: 6),
+                  // Tombol "Mulai sekarang" + ikon panah kanan
                   Material(
-                    color: _crimson,
-                    borderRadius: BorderRadius.circular(24),
+                    color: Colors.transparent,
                     child: InkWell(
                       onTap: () {
                         setState(() {
@@ -360,29 +368,38 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         });
                       },
                       borderRadius: BorderRadius.circular(24),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
+                      child: Container(
+                        width: 120,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: _primary,
+                          borderRadius: BorderRadius.circular(24),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Mulai sekarang',
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Mulai sekarang',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 11,
+                                  color: Colors.white,
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -391,21 +408,26 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
             ),
 
-            // Ilustrasi wanita pita di sisi kanan kartu, bergeser keluar sedikit
+            // Ilustrasi wanita pita di sisi kanan kartu setinggi kartu, ClipRRect dengan radius kartu
             Positioned(
-              right: -18,
-              bottom: -10,
-              top: 10,
+              right: 0,
+              top: 0,
+              bottom: 0,
               child: IgnorePointer(
-                child: Image.asset(
-                  'assets/images/ilus_wanita_pita.png',
-                  width: 155,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => Image.asset(
-                    'assets/images/ilus_wanita_pita.png.png',
-                    width: 155,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'assets/images/ilus_wanita_pita.png',
+                    height: 150,
                     fit: BoxFit.contain,
-                    errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                    alignment: Alignment.centerRight,
+                    errorBuilder: (context, error, stackTrace) => Image.asset(
+                      'assets/images/ilus_wanita_pita.png.png',
+                      height: 150,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.centerRight,
+                      errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
@@ -416,75 +438,84 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// 4. 3x2 Grid Menu Fitur
+  /// 4. 2 baris x 3 kolom Menu Grid: 85 x 85 dp, ikon 85-90% kartu, label 8 dp di bawah
   Widget _buildMenuGrid() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final itemWidth = (constraints.maxWidth - 24) / 3;
+    final row1 = _menuItems.sublist(0, 3);
+    final row2 = _menuItems.sublist(3, 6);
 
-        return Wrap(
-          spacing: 12,
-          runSpacing: 14,
-          children: _menuItems.map((item) {
-            return SizedBox(
-              width: itemWidth,
-              child: InkWell(
-                onTap: () => _onMenuItemTapped(item.title),
-                borderRadius: BorderRadius.circular(20),
-                child: Column(
-                  children: [
-                    Container(
-                      width: itemWidth,
-                      height: itemWidth * 0.95,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFF9FA), Color(0xFFFFF0F3)],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _cardBorderColor, width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _crimson.withAlpha(10),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Image.asset(
-                          item.iconAsset,
-                          width: 46,
-                          height: 46,
-                          fit: BoxFit.contain,
-                          errorBuilder: (ctx, err, stack) => const Icon(
-                            Icons.favorite,
-                            color: _crimson,
-                            size: 32,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      item.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _textDark,
-                        height: 1.25,
-                      ),
+    Widget buildMenuItem(MainMenuItem item) {
+      return SizedBox(
+        width: 85,
+        child: InkWell(
+          onTap: () => _onMenuItemTapped(item.title),
+          borderRadius: BorderRadius.circular(14),
+          child: Column(
+            children: [
+              Container(
+                width: 85,
+                height: 85,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFF6F7), Color(0xFFFFEAEE)],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFF6DCE2), width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _primary.withValues(alpha: 0.12),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
+                padding: const EdgeInsets.all(6),
+                child: Image.asset(
+                  item.iconAsset,
+                  fit: BoxFit.contain,
+                  errorBuilder: (ctx, err, stack) => const Icon(
+                    Icons.favorite,
+                    color: _primary,
+                    size: 40,
+                  ),
+                ),
               ),
-            );
-          }).toList(),
-        );
-      },
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 85,
+                child: Text(
+                  item.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _menuLabel,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: row1.map(buildMenuItem).toList(),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: row2.map(buildMenuItem).toList(),
+        ),
+      ],
     );
   }
 
@@ -493,118 +524,162 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          title: 'Riwayat Skrining',
-          actionText: riwayatList.isNotEmpty ? 'Lihat semua' : null,
-          onActionTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const RiwayatSkriningScreen(),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Riwayat Skrining',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: _sectionTitle,
               ),
-            );
-          },
+            ),
+            if (riwayatList.isNotEmpty)
+              InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const RiwayatSkriningScreen(),
+                    ),
+                  );
+                },
+                child: Text(
+                  'Lihat semua',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _accentLink,
+                  ),
+                ),
+              ),
+          ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
 
-        // Jika riwayat kosong -> Tampilkan banner daun pink sesuai Figma
+        // Jika belum ada riwayat, tampilkan banner: tinggi ~81 dp, radius 16, latar banner_daun_pink.png
         if (riwayatList.isEmpty)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(18),
+            height: 81,
             decoration: BoxDecoration(
-              color: _softPinkCard,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _cardBorderColor, width: 1.2),
-              image: const DecorationImage(
-                image: AssetImage('assets/images/banner_daun_pink.png'),
-                fit: BoxFit.cover,
-                opacity: 0.28,
-              ),
+              borderRadius: BorderRadius.circular(16),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Belum ada riwayat skrining',
-                  style: GoogleFonts.poppins(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: _crimson,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Mulai skrining sekarang untuk memantau kesehatan payudramu!',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: const Color(0xFF444444),
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Material(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: const BorderSide(color: _crimson, width: 1.2),
-                  ),
-                  child: InkWell(
-                    onTap: () {
-                      setState(() {
-                        _selectedNavIndex = 1;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
-                      child: Text(
-                        'Mulai >',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: _crimson,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Image.asset(
+                      'assets/images/banner_daun_pink.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (ctx, err, stack) => Image.asset(
+                        'assets/images/banner_daun_pink.png.png',
+                        fit: BoxFit.cover,
+                        errorBuilder: (c, e, s) => Container(
+                          color: const Color(0xFFFFF0F3),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Belum ada riwayat skrining',
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: _accentLink,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Mulai skrining sekarang untuk memantau kesehatan payudaramu!',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10,
+                                  color: const Color(0xFF6F6567),
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () {
+                            setState(() {
+                              _selectedNavIndex = 1;
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            width: 89,
+                            height: 23,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: _primary, width: 1),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Mulai >',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: _accentLink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           )
         else
-          // Jika ada riwayat, tampilkan riwayat terakhir
           Builder(
             builder: (context) {
               final item = riwayatList.first;
               return Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: _softPinkCard,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _cardBorderColor, width: 1.2),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: _primary.withValues(alpha: 0.7),
+                    width: 1,
+                  ),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(8),
                       decoration: const BoxDecoration(
-                        color: Colors.white,
+                        color: Color(0xFFFFF0F3),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         item.berisiko
                             ? Icons.warning_amber_rounded
                             : Icons.check_circle_outline_rounded,
-                        color: item.berisiko ? _crimson : Colors.green,
-                        size: 24,
+                        color: item.berisiko ? _primary : Colors.green,
+                        size: 22,
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,17 +689,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                 ? 'Perlu Pemeriksaan Lebih Lanjut'
                                 : 'Kondisi Cenderung Normal',
                             style: GoogleFonts.poppins(
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: _textDark,
+                              color: const Color(0xFF222222),
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             'Skrining pada ${item.tanggal.day}/${item.tanggal.month}/${item.tanggal.year}',
                             style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: _textGrey,
+                              fontSize: 11,
+                              color: const Color(0xFF757575),
                             ),
                           ),
                         ],
@@ -645,15 +720,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         );
                       },
                       child: Container(
-                        padding: const EdgeInsets.all(8),
+                        width: 22,
+                        height: 22,
                         decoration: const BoxDecoration(
-                          color: _crimson,
+                          color: _primary,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 14,
-                          color: Colors.white,
+                        child: const Center(
+                          child: Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 11,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -666,44 +744,61 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// 6. Section Artikel dengan horizontal scroll cards
+  /// 6. Section Artikel: horizontal cards 165 x 165 dp, radius 14, fill putih, border 1 dp #BD4560 opacity 70%
   Widget _buildArtikelSection(List<ArtikelModel> articles) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          title: 'Artikel',
-          actionText: 'Baca selengkapnya',
-          onActionTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ArtikelScreen()),
-            );
-          },
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Artikel',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: _sectionTitle,
+              ),
+            ),
+            InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ArtikelScreen()),
+                );
+              },
+              child: Text(
+                'Baca selengkapnya',
+                style: GoogleFonts.poppins(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _accentLink,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         SizedBox(
-          height: 240,
+          height: 165,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: articles.length,
+            clipBehavior: Clip.none,
             itemBuilder: (context, index) {
               final artikel = articles[index];
               return Container(
-                width: 220,
-                margin: const EdgeInsets.only(right: 14, bottom: 4),
+                width: 165,
+                height: 165,
+                margin: const EdgeInsets.only(right: 14),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: _cardBorderColor, width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _crimson.withAlpha(8),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _primary.withValues(alpha: 0.7),
+                    width: 1,
+                  ),
                 ),
                 child: Material(
                   color: Colors.transparent,
@@ -716,83 +811,85 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         ),
                       );
                     },
-                    borderRadius: BorderRadius.circular(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Foto Artikel
-                        ClipRRect(
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(16),
-                          ),
-                          child: artikel.gambar.startsWith('assets/')
-                              ? Image.asset(
-                                  artikel.gambar,
-                                  height: 110,
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (ctx, err, stack) => Container(
-                                    height: 110,
-                                    color: _softPinkCard,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Foto di atas: tinggi ~85 dp, radius 10
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: artikel.gambar.startsWith('assets/')
+                                ? Image.asset(
+                                    artikel.gambar,
+                                    height: 85,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (ctx, err, stack) => Container(
+                                      height: 85,
+                                      color: const Color(0xFFFFF0F3),
+                                      child: const Icon(
+                                        Icons.image,
+                                        color: _primary,
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    height: 85,
+                                    color: const Color(0xFFFFF0F3),
                                     child: const Icon(
-                                      Icons.image,
-                                      color: _crimson,
+                                      Icons.article_rounded,
+                                      color: _primary,
                                     ),
                                   ),
-                                )
-                              : Container(
-                                  height: 110,
-                                  color: _softPinkCard,
-                                  child: const Icon(
-                                    Icons.article_rounded,
-                                    color: _crimson,
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            artikel.tanggal,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              color: const Color(0xFF757575),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    artikel.judul,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF111111),
+                                      height: 1.2,
+                                    ),
                                   ),
                                 ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(12.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                artikel.tanggal,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 10.5,
-                                  color: _textGrey,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                artikel.judul,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: _textDark,
-                                  height: 1.3,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Align(
-                                alignment: Alignment.bottomRight,
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
+                                Container(
+                                  width: 22,
+                                  height: 22,
                                   decoration: const BoxDecoration(
-                                    color: _crimson,
+                                    color: _primary,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 13,
-                                    color: Colors.white,
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      size: 11,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -804,37 +901,53 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// 7. Section Forum B-Care dengan post vertical cards
+  /// 7. Section Forum B-Care: 3 kartu bertumpuk, tinggi ~88 dp, radius 14, fill putih, border 1 dp #BD4560 70%
   Widget _buildForumSection(List<Post> forumPosts) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          title: 'Forum B-Care',
-          actionText: 'Baca selengkapnya',
-          onActionTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
-            );
-          },
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Forum B-Care',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: _sectionTitle,
+              ),
+            ),
+            InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
+                );
+              },
+              child: Text(
+                'Baca selengkapnya',
+                style: GoogleFonts.poppins(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _accentLink,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         ...forumPosts.map((post) {
           return Container(
+            height: 88,
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _cardBorderColor, width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: _crimson.withAlpha(8),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _primary.withValues(alpha: 0.7),
+                width: 1,
+              ),
             ),
             child: Material(
               color: Colors.transparent,
@@ -847,98 +960,105 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     ),
                   );
                 },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Crimson chat-bubble-with-heart icon (dibuat dari built-in Flutter icons)
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: const BoxDecoration(
-                            color: _softPinkCard,
-                            shape: BoxShape.circle,
+                    // Kiri: ikon gelembung chat solid warna primer 36 dp dengan hati putih kecil di tengahnya
+                    SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: const [
+                          Icon(
+                            Icons.chat_bubble_rounded,
+                            color: _primary,
+                            size: 36,
                           ),
-                          child: const Center(
+                          Padding(
+                            padding: EdgeInsets.only(bottom: 3),
                             child: Icon(
                               Icons.favorite_rounded,
-                              color: _crimson,
-                              size: 20,
+                              color: Colors.white,
+                              size: 13,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        // Konten & Author
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    // Tengah: cuplikan teks 2-3 baris, lalu avatar bulat 18 dp + nama
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            post.text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              color: const Color(0xFF777777),
+                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
                             children: [
-                              Text(
-                                post.text,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12.5,
-                                  color: const Color(0xFF333333),
-                                  height: 1.4,
-                                ),
+                              CircleAvatar(
+                                radius: 9, // diameter 18 dp
+                                backgroundColor: const Color(0xFFFFF0F3),
+                                backgroundImage: post.author.avatarUrl.isNotEmpty
+                                    ? (post.author.avatarUrl.startsWith('http')
+                                        ? NetworkImage(post.author.avatarUrl) as ImageProvider
+                                        : AssetImage(post.author.avatarUrl))
+                                    : null,
+                                child: post.author.avatarUrl.isEmpty
+                                    ? Text(
+                                        post.author.initials,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          color: _primary,
+                                        ),
+                                      )
+                                    : null,
                               ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 11,
-                                    backgroundColor: _softPinkCard,
-                                    backgroundImage: post.author.avatarUrl.isNotEmpty
-                                        ? (post.author.avatarUrl.startsWith('http')
-                                            ? NetworkImage(post.author.avatarUrl) as ImageProvider
-                                            : AssetImage(post.author.avatarUrl))
-                                        : null,
-                                    child: post.author.avatarUrl.isEmpty
-                                        ? Text(
-                                            post.author.initials,
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                              color: _crimson,
-                                            ),
-                                          )
-                                        : null,
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  post.author.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF333333),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      post.author.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: _textDark,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Kanan: tombol panah bulat 22 dp primer
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: const BoxDecoration(
+                        color: _primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 11,
+                          color: Colors.white,
                         ),
-                        // Small circular arrow button
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: _crimson,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 13,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),

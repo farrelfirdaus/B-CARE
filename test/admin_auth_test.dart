@@ -53,34 +53,23 @@ void main() {
   });
 
   group('Admin Widgets Tests', () {
-    testWidgets('MasukScreen menampilkan tombol Masuk disabled saat kosong dan aktif saat terisi',
+    testWidgets('MasukScreen menampilkan validasi SnackBar saat form kosong dan tombol ditekan',
         (WidgetTester tester) async {
       await tester.pumpWidget(const MaterialApp(home: MasukScreen()));
 
       expect(find.text('Masuk Akun'), findsOneWidget);
       expect(find.text('Google'), findsOneWidget);
 
-      // Tombol disabled saat kosong
-      final initialButton = tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, 'Masuk'),
-      );
-      expect(initialButton.onPressed, isNull);
+      // Tombol Masuk selalu tampil dan aktif
+      final masukButtonFinder = find.widgetWithText(ElevatedButton, 'Masuk');
+      expect(masukButtonFinder, findsOneWidget);
+      expect(tester.widget<ElevatedButton>(masukButtonFinder).onPressed, isNotNull);
 
-      // Isi email
-      await tester.enterText(find.byType(TextField).at(0), 'admin12345@gmail.com');
-      await tester.pump();
-      expect(
-        tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
-        isNull,
-      );
+      // Tekan tombol saat form kosong -> tampilkan SnackBar validasi
+      await tester.tap(masukButtonFinder);
+      await tester.pumpAndSettle();
 
-      // Isi password
-      await tester.enterText(find.byType(TextField).at(1), 'admin12345');
-      await tester.pump();
-      expect(
-        tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
-        isNotNull,
-      );
+      expect(find.text('Email dan kata sandi wajib diisi'), findsOneWidget);
     });
 
     testWidgets('ProfilScreen menyembunyikan riwayat skrining dan statistik untuk role admin',

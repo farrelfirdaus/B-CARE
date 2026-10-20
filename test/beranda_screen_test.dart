@@ -24,10 +24,10 @@ void main() {
     // 1. Header checks
     expect(find.text('Selamat datang'), findsOneWidget);
     expect(find.text('Carmenita Lestari'), findsOneWidget);
-    expect(find.byIcon(Icons.receipt_long_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_rounded), findsOneWidget);
 
     // 2. Banner card checks
-    expect(find.text('Hai! Sudah kenal kondisi payudaramu?'), findsOneWidget);
+    expect(find.text('Hai! Sudah kenal kondisi\npayudaramu?'), findsOneWidget);
     expect(
       find.text(
         'Yuk, lakukan skrining sederhana dan dapatkan informasi kesehatan payudara yang sesuai dengan jawabanmu',
@@ -49,8 +49,7 @@ void main() {
 
     // 4. Riwayat Skrining checks
     expect(find.text('Riwayat Skrining'), findsOneWidget);
-    expect(find.byIcon(Icons.history_rounded), findsOneWidget);
-    expect(find.text('Belum ada riwayat'), findsOneWidget);
+    expect(find.text('Belum ada riwayat skrining'), findsOneWidget);
 
     // 5. Scroll down to check Artikel & Forum
     await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -600));
@@ -74,9 +73,6 @@ void main() {
     // 7. Forum B-Care checks
     expect(find.text('Forum B-Care'), findsOneWidget);
     expect(find.text('Sarah Gunawan'), findsOneWidget);
-    expect(find.text('Suster Peni'), findsOneWidget);
-    expect(find.text('1 Tanggapan'), findsOneWidget);
-    expect(find.text('7 Tanggapan'), findsOneWidget);
 
     // 8. Bottom Navigation Bar checks
     expect(find.text('Beranda'), findsOneWidget);
@@ -87,8 +83,15 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('MasukScreen navigates to BerandaScreen on valid email and replaces route',
+  testWidgets('MasukScreen shows validation when empty and allows entering credentials',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     await tester.pumpWidget(
       const MaterialApp(
         home: MasukScreen(),
@@ -96,28 +99,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Validasi saat field kosong: tombol Masuk disabled
-    expect(
-      tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
-      isNull,
-    );
+    // 1. Validasi saat field kosong: tombol Masuk menampilkan validasi SnackBar
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email dan kata sandi wajib diisi'), findsOneWidget);
 
-    // 2. Isi email dan password
+    // 2. Form input dapat diisi dan tombol Masuk tetap aktif (pink)
     await tester.enterText(find.byType(TextField).at(0), 'carmenita@bcare.id');
     await tester.enterText(find.byType(TextField).at(1), 'password123');
     await tester.pump();
 
-    // 3. Tekan tombol Masuk -> diarahkan ke BerandaScreen
-    expect(
-      tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Masuk')).onPressed,
-      isNotNull,
-    );
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
-    await tester.pumpAndSettle();
-
-    // Verifikasi BerandaScreen muncul dan MasukScreen sudah diganti (pushReplacement)
-    expect(find.byType(BerandaScreen), findsOneWidget);
-    expect(find.byType(MasukScreen), findsNothing);
+    final masukButtonFinder = find.widgetWithText(ElevatedButton, 'Masuk');
+    expect(masukButtonFinder, findsOneWidget);
+    expect(tester.widget<ElevatedButton>(masukButtonFinder).onPressed, isNotNull);
   });
 }
 

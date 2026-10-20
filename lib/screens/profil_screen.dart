@@ -8,7 +8,8 @@ import 'riwayat_skrining_screen.dart';
 import 'notifikasi_screen.dart';
 import 'privasi_keamanan_screen.dart';
 import 'bantuan_screen.dart';
-import 'masuk_screen.dart';
+import '../admin/role_service.dart';
+import 'login_screen.dart';
 
 /// Halaman Utama Profil Saya B-Care (Layar A)
 class ProfilScreen extends StatefulWidget {
@@ -253,13 +254,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       child: ElevatedButton(
                         onPressed: () async {
                           Navigator.pop(ctx);
-                          await PreferenceService.instance.clearSession();
+                          await RoleService.instance.logout();
                           if (!mounted) return;
-                          // Navigasi ke MasukScreen dan hapus semua stack navigasi sebelumnya
+                          // Navigasi ke Welcome Screen (LoginScreen) dan bersihkan seluruh stack
                           Navigator.pushAndRemoveUntil(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const MasukScreen(),
+                              builder: (_) => const LoginScreen(),
                             ),
                             (route) => false,
                           );

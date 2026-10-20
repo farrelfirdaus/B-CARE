@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-import '../widgets/wave_header.dart';
-import 'verifikasi_screen.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-import '../admin/role_service.dart';
+import '../widgets/auth_text_field.dart';
+import '../widgets/back_circle_button.dart';
+import '../widgets/pill_buttons.dart';
+import '../widgets/pink_blob_background.dart';
+import 'buat_kata_sandi_screen.dart';
+import 'masuk_screen.dart';
 
-/// Halaman Daftar Akun / Register Form B-Care
+/// Halaman Daftar Akun / Register Form B-Care (Langkah 1)
 class DaftarScreen extends StatefulWidget {
   const DaftarScreen({super.key});
 
@@ -16,20 +20,11 @@ class _DaftarScreenState extends State<DaftarScreen> {
   late final TextEditingController _namaDepanController;
   late final TextEditingController _namaBelakangController;
   late final TextEditingController _emailController;
-  late final TextEditingController _passwordController;
-  late final TextEditingController _confirmPasswordController;
 
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
   bool _agreeToTerms = false;
-  bool _isLoading = false;
 
-  static const Color _primaryPink = Color(0xFFBD4560);
-  static const Color _labelColor = Color(0xFF2D2D2D);
-  static const Color _hintColor = Color(0xFFAAAAAA);
-  static const Color _inputFillColor = Color(0xFFF9F9FA);
-  static const Color _inputBorderColor = Color(0xFFE5E5E8);
-  static const Color _charcoalGrey = Color(0xFF656462);
+  static const Color _crimson = Color(0xFFD32F2F);
+  static const Color _subtitleGrey = Color(0xFF757575);
 
   @override
   void initState() {
@@ -37,8 +32,6 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController = TextEditingController();
     _namaBelakangController = TextEditingController();
     _emailController = TextEditingController();
-    _passwordController = TextEditingController();
-    _confirmPasswordController = TextEditingController();
   }
 
   @override
@@ -46,19 +39,27 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController.dispose();
     _namaBelakangController.dispose();
     _emailController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleDaftar() async {
-    if (_isLoading) return;
+  void _showWarningSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: GoogleFonts.poppins(color: Colors.white, fontSize: 13.5),
+        ),
+        backgroundColor: _crimson,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
+  void _handleLanjut() {
     final namaDepan = _namaDepanController.text.trim();
     final namaBelakang = _namaBelakangController.text.trim();
     final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    final confirmPassword = _confirmPasswordController.text;
 
     if (namaDepan.isEmpty) {
       _showWarningSnackBar('Silakan isi Nama Depan');
@@ -75,21 +76,6 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
-    if (password.isEmpty) {
-      _showWarningSnackBar('Silakan isi Kata Sandi');
-      return;
-    }
-
-    if (password.length < 6) {
-      _showWarningSnackBar('Kata sandi minimal 6 karakter');
-      return;
-    }
-
-    if (password != confirmPassword) {
-      _showWarningSnackBar('Konfirmasi kata sandi tidak cocok');
-      return;
-    }
-
     if (!_agreeToTerms) {
       _showWarningSnackBar(
         'Harap setujui Syarat & Ketentuan dan Kebijakan Privasi',
@@ -97,55 +83,14 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final result = await RoleService.instance.register(
-        firstName: namaDepan,
-        lastName: namaBelakang,
-        email: email,
-        password: password,
-      );
-
-      if (!mounted) return;
-
-      if (!result.isSuccess) {
-        setState(() {
-          _isLoading = false;
-        });
-        _showWarningSnackBar(
-          result.errorMessage ?? 'Pendaftaran gagal. Silakan coba lagi.',
-        );
-        return;
-      }
-
-      setState(() {
-        _isLoading = false;
-      });
-
-      // Pendaftaran berhasil, arahkan ke verifikasi email
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => VerifikasiScreen(email: email),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => BuatKataSandiScreen(
+          namaDepan: namaDepan,
+          namaBelakang: namaBelakang,
+          email: email,
+          agreeToTerms: _agreeToTerms,
         ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
-      _showWarningSnackBar('Terjadi kesalahan. Silakan coba lagi nanti.');
-    }
-  }
-
-  void _showWarningSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: _primaryPink,
-        behavior: SnackBarBehavior.floating,
       ),
     );
   }
@@ -154,352 +99,221 @@ class _DaftarScreenState extends State<DaftarScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Background dekoratif motif daun (Full Screen)
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/bg_leaf_pattern.png',
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Image.asset(
-                'assets/images/bg_leaf_pattern.jpeg',
-                width: double.infinity,
-                height: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                    const SizedBox.shrink(),
-              ),
-            ),
-          ),
+      body: PinkBlobBackground(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
 
-          // Konten formulir daftar akun
-          SafeArea(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 110),
-
-                  // Logo kecil B-Care
-                  Image.asset(
-                    'assets/images/logo_bcare.png',
-                    height: 48,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(
-                          Icons.favorite_rounded,
-                          color: _primaryPink,
-                          size: 28,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'B-Care',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: _primaryPink,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Judul Halaman
-                  const Text(
-                    'Daftar Akun',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: _primaryPink,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Field 1: Nama Depan
-                  _buildInputField(
-                    label: 'Nama Depan',
-                    hint: 'Isi Nama Depan',
-                    controller: _namaDepanController,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Field 2: Nama Belakang
-                  _buildInputField(
-                    label: 'Nama Belakang',
-                    hint: 'Isi Nama Belakang',
-                    controller: _namaBelakangController,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Field 3: Email*
-                  _buildInputField(
-                    label: 'Email',
-                    hint: 'Isi Email',
-                    controller: _emailController,
-                    isRequired: true,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Field 4: Kata Sandi*
-                  _buildInputField(
-                    label: 'Kata Sandi',
-                    hint: 'Minimal 6 karakter',
-                    controller: _passwordController,
-                    isRequired: true,
-                    obscureText: _obscurePassword,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        color: _hintColor,
-                        size: 20,
+                // 1. Header: Tombol Back (kiri) & Dekorasi Hati (kanan)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const BackCircleButton(),
+                    Image.asset(
+                      'assets/images/dekor_hati_garis.png',
+                      width: 90,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Image.asset(
+                        'assets/images/dekor_hati_garis.png.png',
+                        width: 90,
+                        fit: BoxFit.contain,
+                        errorBuilder: (ctx, err, stack) => const SizedBox(width: 90),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
                     ),
+                  ],
+                ),
+
+                const SizedBox(height: 28),
+
+                // 2. Judul tebal Crimson & Subtitle
+                Text(
+                  'Daftar Akun',
+                  style: GoogleFonts.poppins(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: _crimson,
+                    letterSpacing: -0.2,
                   ),
-
-                  const SizedBox(height: 16),
-
-                  // Field 5: Konfirmasi Kata Sandi*
-                  _buildInputField(
-                    label: 'Konfirmasi Kata Sandi',
-                    hint: 'Ulangi Kata Sandi',
-                    controller: _confirmPasswordController,
-                    isRequired: true,
-                    obscureText: _obscureConfirmPassword,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirmPassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        color: _hintColor,
-                        size: 20,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscureConfirmPassword = !_obscureConfirmPassword;
-                        });
-                      },
-                    ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Daftar untuk mulai memantau kesehatanmu',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    color: _subtitleGrey,
                   ),
+                ),
 
-                  const SizedBox(height: 20),
+                const SizedBox(height: 28),
 
-                  // Checkbox Persetujuan Syarat & Ketentuan
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: Checkbox(
-                          value: _agreeToTerms,
-                          onChanged: (val) {
-                            setState(() {
-                              _agreeToTerms = val ?? false;
-                            });
-                          },
-                          activeColor: _primaryPink,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          side: const BorderSide(
-                            color: Color(0xFFC0C0C0),
-                            width: 1.5,
-                          ),
+                // 3. Field 1: Nama Depan*
+                AuthTextField(
+                  label: 'Nama Depan',
+                  isRequired: true,
+                  hintText: 'Isi Nama Depan',
+                  controller: _namaDepanController,
+                  prefixIcon: const Icon(
+                    Icons.person_outline_rounded,
+                    color: _crimson,
+                    size: 20,
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // 4. Field 2: Nama Belakang*
+                AuthTextField(
+                  label: 'Nama Belakang',
+                  isRequired: true,
+                  hintText: 'Isi Nama Belakang',
+                  controller: _namaBelakangController,
+                  prefixIcon: const Icon(
+                    Icons.person_outline_rounded,
+                    color: _crimson,
+                    size: 20,
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // 5. Field 3: Email*
+                AuthTextField(
+                  label: 'Email',
+                  isRequired: true,
+                  hintText: 'Isi Email',
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  prefixIcon: const Icon(
+                    Icons.mail_outline_rounded,
+                    color: _crimson,
+                    size: 20,
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // 6. Checkbox S&K
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Checkbox(
+                        value: _agreeToTerms,
+                        onChanged: (val) {
+                          setState(() {
+                            _agreeToTerms = val ?? false;
+                          });
+                        },
+                        activeColor: _crimson,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        side: const BorderSide(
+                          color: Color(0xFFC0C0C0),
+                          width: 1.5,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _agreeToTerms = !_agreeToTerms;
-                            });
-                          },
-                          child: RichText(
-                            text: const TextSpan(
-                              text: 'Dengan mendaftar akun, saya menyetujui ',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Color(0xFF666666),
-                                height: 1.45,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: 'Syarat & Ketentuan',
-                                  style: TextStyle(
-                                    color: Color(0xFF2D2D2D),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: '  ',
-                                ),
-                                TextSpan(
-                                  text: 'Kebijakan Privasi',
-                                  style: TextStyle(
-                                    color: Color(0xFF2D2D2D),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _agreeToTerms = !_agreeToTerms;
+                          });
+                        },
+                        child: RichText(
+                          text: TextSpan(
+                            text: 'Dengan mendaftar akun, saya menyetujui ',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              color: const Color(0xFF666666),
+                              height: 1.45,
                             ),
+                            children: const [
+                              TextSpan(
+                                text: 'Syarat & Ketentuan',
+                                style: TextStyle(
+                                  color: _crimson,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              TextSpan(
+                                text: ' dan ',
+                              ),
+                              TextSpan(
+                                text: 'Kebijakan Privasi',
+                                style: TextStyle(
+                                  color: _crimson,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 28),
+
+                // 7. Tombol Lanjut (PrimaryPillButton)
+                PrimaryPillButton(
+                  text: 'Lanjut',
+                  onPressed: _handleLanjut,
+                ),
+
+                const SizedBox(height: 24),
+
+                // 8. Sudah punya akun? Masuk
+                Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Sudah punya akun? ',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          color: _subtitleGrey,
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (context) => const MasukScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Masuk',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: _crimson,
                           ),
                         ),
                       ),
                     ],
                   ),
+                ),
 
-                  const SizedBox(height: 32),
-
-                  // Tombol Submit "Daftar"
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _handleDaftar,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _charcoalGrey,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: _charcoalGrey.withAlpha(150),
-                        disabledForegroundColor: Colors.white70,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : const Text(
-                              'Daftar',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-                ],
-              ),
+                const SizedBox(height: 32),
+              ],
             ),
           ),
-
-          // Gelombang gradasi pink di bagian atas dengan tombol kembali
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: WaveHeader(
-              height: 180,
-              showBackButton: true,
-              onBackPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
-        ],
+        ),
       ),
-    );
-  }
-
-  /// Helper untuk merender label dan input TextField
-  Widget _buildInputField({
-    required String label,
-    required String hint,
-    required TextEditingController controller,
-    bool isRequired = false,
-    bool obscureText = false,
-    Widget? suffixIcon,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        RichText(
-          text: TextSpan(
-            text: label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: _labelColor,
-            ),
-            children: isRequired
-                ? const [
-                    TextSpan(
-                      text: '*',
-                      style: TextStyle(
-                        color: _primaryPink,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ]
-                : null,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          keyboardType: keyboardType,
-          obscureText: obscureText,
-          style: const TextStyle(fontSize: 14, color: Colors.black87),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(
-              fontSize: 14,
-              color: _hintColor,
-            ),
-            suffixIcon: suffixIcon,
-            filled: true,
-            fillColor: _inputFillColor,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: _inputBorderColor),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: _inputBorderColor),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: _primaryPink, width: 1.5),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

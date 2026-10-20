@@ -184,8 +184,15 @@ void main() {
       // Stat card should NOT be shown in Dilaporkan tab
       expect(find.text('Total Postingan'), findsNothing);
 
-      // "Dilaporkan" badges should be displayed on each card
-      expect(find.text('Dilaporkan'), findsNWidgets(1 + reportedCount)); // 1 for tab, N for badges
+      // Tab header text
+      expect(find.text('Dilaporkan'), findsOneWidget);
+      // Headings "Dilaporkan N kali" above cards
+      expect(find.textContaining('Dilaporkan '), findsNWidgets(reportedCount));
+      // "Alasan laporan" boxes inside cards
+      expect(find.text('Alasan laporan'), findsNWidgets(reportedCount));
+      // Action buttons
+      expect(find.text('Abaikan Laporan'), findsNWidgets(reportedCount));
+      expect(find.text('Hapus Postingan'), findsNWidgets(reportedCount));
     });
 
     testWidgets('Hapus confirmation dialog and deletion flow', (tester) async {
@@ -202,12 +209,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap first "Hapus" button
+      // Tap first "Hapus" button in Semua tab
       await tester.tap(find.text('Hapus').first);
       await tester.pumpAndSettle();
 
-      // Dialog appears
-      expect(find.text('Hapus postingan ini?'), findsOneWidget);
+      // Dialog appears with Figma title
+      expect(find.text('Yakin menghapus postingan ini?'), findsOneWidget);
       expect(find.text('Batal'), findsOneWidget);
 
       // Tap "Batal"
@@ -219,9 +226,9 @@ void main() {
       await tester.tap(find.text('Hapus').first);
       await tester.pumpAndSettle();
 
-      // Tap dialog confirm "Hapus" (there are multiple "Hapus" widgets now: list item + dialog action)
+      // Tap dialog confirm "Hapus"
       final dialogHapus = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(Dialog),
         matching: find.text('Hapus'),
       );
       await tester.tap(dialogHapus);

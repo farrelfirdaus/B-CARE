@@ -11,4 +11,17 @@ class AppColors {
   static const dangerRed = Color(0xFFC94F4F);           // Teks tombol "Keluar", "Hapus Akun"
   static const dividerGrey = Color(0xFFEDEDED);
   static const bodyWhite = Color(0xFFFFFFFF);
+
+  // Redesign Rose-Crimson Palette (#BE4561)
+  /// Primary Crimson-Rose (#BE4561) untuk button fill, judul, link, dan label
+  static const primaryRose = Color(0xFFBE4561);
+
+  /// Soft Pink (#F48FB1) untuk lingkaran tombol kembali
+  static const softPinkCircle = Color(0xFFF48FB1);
+
+  /// Light Pink (#F4C6D0) untuk border field unfocused
+  static const fieldBorderUnfocused = Color(0xFFF4C6D0);
+
+  /// Shadow pink pada card (~20% alpha)
+  static final pinkCardShadow = const Color(0xFFBE4561).withAlpha(51);
 }

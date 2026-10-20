@@ -34,20 +34,20 @@ class PostProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengabaikan laporan (mengosongkan alasanLaporan postingan)
+  /// Mengabaikan laporan (menandai laporan aktif sebagai dismissed)
   void abaikanLaporan(String id) {
     final post = getPostById(id);
     if (post != null) {
-      post.alasanLaporan.clear();
+      post.dismissAllReports();
       notifyListeners();
     }
   }
 
-  /// Melaporkan postingan dengan menambahkan alasan ke alasanLaporan
+  /// Melaporkan postingan dengan menambahkan alasan laporan baru
   void laporkanPostingan(String id, String alasan) {
     final post = getPostById(id);
     if (post != null) {
-      post.alasanLaporan.add(alasan);
+      post.addReport(alasan);
       notifyListeners();
     }
   }

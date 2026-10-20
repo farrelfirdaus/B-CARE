@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/post_model.dart';
 import '../services/community_service.dart';
+import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/reported_post_card.dart';
 import 'laporan_detail_screen.dart';
 import 'post_detail_screen.dart';
 
@@ -45,72 +47,63 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
     return clean[0].toUpperCase();
   }
 
-  /// Dialog konfirmasi hapus postingan
-  void _confirmDelete(BuildContext context, PostModel post) {
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: Text(
-          'Hapus Postingan',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: _textDark,
-          ),
-        ),
-        content: Text(
-          'Hapus postingan ini?',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            color: const Color(0xFF444444),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text(
-              'Batal',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                color: _textGrey,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(dialogCtx).pop();
-              Provider.of<CommunityService>(context, listen: false)
-                  .hapusPostingan(post.id);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Postingan dihapus'),
-                  backgroundColor: Color(0xFFD32F2F),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD32F2F),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: Text(
-              'Hapus',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
+  /// Menghapus postingan menggunakan ConfirmDeleteDialog terpusat
+  Future<void> _handleHapusPostingan(PostModel post) async {
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      onConfirm: () async {
+        try {
+          Provider.of<CommunityService>(context, listen: false)
+              .hapusPostingan(post.id);
+        } catch (e) {
+          rethrow;
+        }
+      },
     );
+
+    if (confirmed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Postingan dihapus'),
+          backgroundColor: Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  /// Mengabaikan laporan postingan
+  Future<void> _handleAbaikanLaporan(PostModel post) async {
+    try {
+      Provider.of<CommunityService>(context, listen: false)
+          .abaikanLaporan(post.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Laporan berhasil diabaikan'),
+            backgroundColor: Color(0xFF2E7D32),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengabaikan laporan: $e'),
+            backgroundColor: const Color(0xFFD32F2F),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+  }
+
+  void _confirmDelete(BuildContext context, PostModel post) {
+    _handleHapusPostingan(post);
   }
 
   @override
@@ -118,9 +111,6 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
     final service = Provider.of<CommunityService>(context);
     final allPosts = service.posts;
     final reportedPosts = service.postinganDilaporkan;
-
-    final displayedPosts =
-        _selectedTab == _CommunityTab.semua ? allPosts : reportedPosts;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -166,10 +156,24 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
                   const SizedBox(height: 12),
 
                   // 5. Daftar postingan atau teks kosong jika tab dilaporkan kosong
-                  if (displayedPosts.isEmpty)
-                    _buildEmptyReportedState()
-                  else
-                    ...displayedPosts.map((post) => _buildPostCard(context, post)),
+                  if (_selectedTab == _CommunityTab.dilaporkan) ...[
+                    if (reportedPosts.isEmpty)
+                      _buildEmptyReportedState()
+                    else
+                      ...reportedPosts.map(
+                        (post) => ReportedPostCard(
+                          key: ValueKey(post.id),
+                          post: post,
+                          onAbaikan: _handleAbaikanLaporan,
+                          onHapus: _handleHapusPostingan,
+                        ),
+                      ),
+                  ] else ...[
+                    if (allPosts.isEmpty)
+                      _buildEmptyReportedState()
+                    else
+                      ...allPosts.map((post) => _buildPostCard(context, post)),
+                  ],
 
                   const SizedBox(height: 24),
                 ],

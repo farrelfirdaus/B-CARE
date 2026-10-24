@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(authorId) {
+      return isAuthenticated() && request.auth.uid == authorId;
+    }
+
+    // Koleksi postingan komunitas
+    match /community_posts/{postId} {
+      // Siapapun yang terautentikasi (atau tamu jika read-only) dapat membaca post aktif
+      allow read: if true;
+
+      // Hanya user yang login yang dapat membuat postingan dengan authorId mereka sendiri
+      allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
+
+      // Update diizinkan untuk:
+      // 1. Pemilik yang melakukan soft delete (mengubah deletedAt)
+      // 2. Transaksi like/unlike (update likeCount)
+      // 3. User yang menambahkan laporan (update reports)
+      allow update: if isAuthenticated();
+
+      // Hard delete dilarang (hanya soft delete lewat deletedAt)
+      allow delete: if false;
+    }
+
+    // Koleksi komentar komunitas
+    match /community_comments/{commentId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAuthenticated();
+      allow delete: if false;
+    }
+
+    // Koleksi pelacak like pada postingan ({postId}_{userId})
+    match /post_likes/{likeId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // Koleksi pelacak like pada komentar ({commentId}_{userId})
+    match /comment_likes/{likeId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // Koleksi profil pengguna
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+  }
+}

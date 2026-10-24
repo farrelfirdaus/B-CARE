@@ -48,7 +48,22 @@
                     android:pathPrefix="/post" />
             </intent-filter>
 
-            <!-- Deep linking intent filter untuk Android App Links: https://bcare.app/community/post/{postId} -->
+            <!-- Deep linking intent filter untuk Android App Links: https://b-care-4c41d.web.app/community/post/{postId} -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="b-care-4c41d.web.app"
+                    android:pathPrefix="/community/post" />
+                <data
+                    android:scheme="http"
+                    android:host="b-care-4c41d.web.app"
+                    android:pathPrefix="/community/post" />
+            </intent-filter>
+
+            <!-- Deep linking intent filter untuk custom domain legacy: https://bcare.app/community/post/{postId} -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

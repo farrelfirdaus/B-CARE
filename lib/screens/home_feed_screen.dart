@@ -12,7 +12,6 @@ class HomeFeedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final postProvider = context.watch<PostProvider>();
-    final posts = postProvider.posts;
     final canPop = Navigator.canPop(context);
 
     return Scaffold(
@@ -45,28 +44,116 @@ class HomeFeedScreen extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: ListView.builder(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.only(
-            left: 16.0,
-            right: 16.0,
-            top: 16.0,
-            bottom: 84.0, // Memberikan ruang di atas FloatingActionButton
-          ),
-          itemCount: posts.length + 1, // +1 untuk Header Sambutan
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              // Widget Sambutan di Bagian Atas ListView
-              return _buildWelcomeBanner(context);
-            }
+        child: _buildBody(context, postProvider),
+      ),
+    );
+  }
 
-            final post = posts[index - 1];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14.0),
-              child: PostCard(post: post),
-            );
-          },
+  Widget _buildBody(BuildContext context, PostProvider provider) {
+    // Loading state
+    if (provider.isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(
+              color: AppTheme.primaryPink,
+              strokeWidth: 2.5,
+            ),
+            SizedBox(height: 16),
+            Text(
+              'Memuat komunitas...',
+              style: TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 13.5,
+              ),
+            ),
+          ],
         ),
+      );
+    }
+
+    // Error state
+    if (provider.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 52,
+                color: AppTheme.headerPink,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Gagal memuat komunitas',
+                style: TextStyle(
+                  color: AppTheme.textDark,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                provider.errorMessage,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12.5,
+                ),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: () => provider.refreshUser(),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Coba Lagi'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryPink,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Feed
+    final posts = provider.posts;
+    return RefreshIndicator(
+      color: AppTheme.primaryPink,
+      onRefresh: () async {
+        await provider.refreshUser();
+      },
+      child: ListView.builder(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        padding: const EdgeInsets.only(
+          left: 16.0,
+          right: 16.0,
+          top: 16.0,
+          bottom: 84.0,
+        ),
+        itemCount: posts.length + 1, // +1 untuk Header Sambutan
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return _buildWelcomeBanner(context);
+          }
+
+          final post = posts[index - 1];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14.0),
+            child: PostCard(post: post),
+          );
+        },
       ),
     );
   }

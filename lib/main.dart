@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'data/mock_data.dart';
 import 'firebase_options.dart';
 import 'providers/post_provider.dart';
 import 'screens/jadwal_kemo_screen.dart';
@@ -26,6 +27,13 @@ void main() async {
   // Inisialisasi locale formatting bahasa Indonesia
   await initializeDateFormatting('id_ID', null);
 
+  // Seed mock data ke Firestore sekali saat pertama install
+  try {
+    await seedMockPostsToFirestore();
+  } catch (_) {
+    // Gagal seed tidak kritis — app tetap lanjut
+  }
+
   // Inisialisasi NotifikasiKemoService (termasuk deteksi timezone dinamis)
   final notifikasiService = NotifikasiKemoService();
   await notifikasiService.init();
@@ -36,7 +44,8 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ArtikelService()),
         ChangeNotifierProvider(create: (_) => SkriningService()),
         ChangeNotifierProvider(
-          create: (_) => JadwalKemoService(notifikasiService: notifikasiService),
+          create: (_) =>
+              JadwalKemoService(notifikasiService: notifikasiService),
         ),
         ChangeNotifierProvider(create: (_) => PostProvider()),
       ],
@@ -63,7 +72,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
 
     // Cek deep link awal saat cold start dari platformDispatcher
-    final defaultRoute = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    final defaultRoute =
+        WidgetsBinding.instance.platformDispatcher.defaultRouteName;
     final initialPostId = DeepLinkHelper.extractPostId(defaultRoute);
     if (initialPostId != null) {
       _pendingDeepLinkPostId = initialPostId;

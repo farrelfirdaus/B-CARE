@@ -1,0 +1,359 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../models/app_user.dart';
+import '../models/comment.dart';
+import '../models/post.dart';
+
+/// Service layer untuk semua operasi Cloud Firestore pada B-Care Community.
+/// Menyediakan CRUD Firestore, real-time streams, per-user likes, dan soft delete.
+class CommunityFirestoreService {
+  static final FirebaseFirestore _db = FirebaseFirestore.instance;
+  static final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  // ─── Koleksi ──────────────────────────────────────────────────────────────
+  static const _posts = 'community_posts';
+  static const _comments = 'community_comments';
+  static const _postLikes = 'post_likes';
+  static const _commentLikes = 'comment_likes';
+
+  // ─── Getter user saat ini ─────────────────────────────────────────────────
+  static User? get currentFirebaseUser => _auth.currentUser;
+
+  static String get currentUserId => _auth.currentUser?.uid ?? '';
+
+  /// Membuat AppUser dari data profil Firebase Auth + Firestore (jika ada)
+  static Future<AppUser> getCurrentAppUser() async {
+    final fbUser = _auth.currentUser;
+    if (fbUser == null) {
+      return AppUser(id: 'anonymous', name: 'Pengguna', avatarUrl: '');
+    }
+
+    // Coba ambil data tambahan dari koleksi 'users'
+    try {
+      final doc = await _db.collection('users').doc(fbUser.uid).get();
+      if (doc.exists) {
+        final data = doc.data()!;
+        final firstName = (data['firstName'] as String?) ?? '';
+        final lastName = (data['lastName'] as String?) ?? '';
+        final fullName =
+            '$firstName $lastName'.trim().isEmpty ? 'Pengguna' : '$firstName $lastName'.trim();
+        return AppUser(
+          id: fbUser.uid,
+          name: fullName,
+          avatarUrl: (data['avatarUrl'] as String?) ?? '',
+        );
+      }
+    } catch (_) {}
+
+    // Fallback ke displayName Firebase Auth
+    return AppUser(
+      id: fbUser.uid,
+      name: fbUser.displayName ?? fbUser.email?.split('@').first ?? 'Pengguna',
+      avatarUrl: fbUser.photoURL ?? '',
+    );
+  }
+
+  // ─── POSTS ────────────────────────────────────────────────────────────────
+
+  /// Stream daftar post aktif, urut terbaru dulu (tanpa deleted)
+  static Stream<List<Post>> postsStream() {
+    return _db
+        .collection(_posts)
+        .where('deletedAt', isNull: true)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .asyncMap((snapshot) async {
+      final uid = currentUserId;
+      final futures = snapshot.docs.map((doc) async {
+        final post = Post.fromFirestore(doc);
+        if (uid.isNotEmpty) {
+          final likeDoc =
+              await _db.collection(_postLikes).doc('${doc.id}_$uid').get();
+          post.isLiked = likeDoc.exists;
+        }
+        return post;
+      });
+      return Future.wait(futures);
+    });
+  }
+
+  /// Ambil satu post berdasarkan ID (termasuk yang dihapus untuk audit)
+  static Future<Post?> getPostById(String postId) async {
+    try {
+      final doc = await _db.collection(_posts).doc(postId).get();
+      if (!doc.exists) return null;
+      final post = Post.fromFirestore(doc);
+      final uid = currentUserId;
+      if (uid.isNotEmpty) {
+        final likeDoc =
+            await _db.collection(_postLikes).doc('${postId}_$uid').get();
+        post.isLiked = likeDoc.exists;
+      }
+      return post;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Membuat postingan baru
+  static Future<String> createPost({
+    required AppUser author,
+    required String text,
+  }) async {
+    final docRef = _db.collection(_posts).doc();
+    final now = DateTime.now();
+    await docRef.set({
+      'authorId': author.id,
+      'authorName': author.name,
+      'authorAvatarUrl': author.avatarUrl,
+      'text': text.trim(),
+      'likeCount': 0,
+      'commentCount': 0,
+      'createdAt': Timestamp.fromDate(now),
+      'deletedAt': null,
+      'reports': [],
+    });
+    return docRef.id;
+  }
+
+  /// Soft delete post (hanya oleh pemilik)
+  static Future<void> softDeletePost(String postId) async {
+    final uid = currentUserId;
+    if (uid.isEmpty) throw Exception('Tidak terautentikasi');
+
+    final doc = await _db.collection(_posts).doc(postId).get();
+    if (!doc.exists) throw Exception('Post tidak ditemukan');
+
+    final data = doc.data()!;
+    if (data['authorId'] != uid) {
+      throw Exception('Tidak diizinkan: bukan milik Anda');
+    }
+
+    await _db.collection(_posts).doc(postId).update({
+      'deletedAt': Timestamp.fromDate(DateTime.now()),
+    });
+  }
+
+  /// Batalkan soft delete post (restore)
+  static Future<void> restorePost(String postId) async {
+    final uid = currentUserId;
+    if (uid.isEmpty) throw Exception('Tidak terautentikasi');
+
+    final doc = await _db.collection(_posts).doc(postId).get();
+    if (!doc.exists) throw Exception('Post tidak ditemukan');
+
+    final data = doc.data()!;
+    if (data['authorId'] != uid) {
+      throw Exception('Tidak diizinkan: bukan milik Anda');
+    }
+
+    await _db.collection(_posts).doc(postId).update({'deletedAt': null});
+  }
+
+  /// Toggle like/unlike pada post (per user, tidak bisa like dua kali)
+  static Future<void> toggleLikePost(String postId) async {
+    final uid = currentUserId;
+    if (uid.isEmpty) return;
+
+    final likeDocId = '${postId}_$uid';
+    final likeRef = _db.collection(_postLikes).doc(likeDocId);
+    final postRef = _db.collection(_posts).doc(postId);
+
+    await _db.runTransaction((tx) async {
+      final likeDoc = await tx.get(likeRef);
+      if (likeDoc.exists) {
+        // Unlike
+        tx.delete(likeRef);
+        tx.update(postRef, {'likeCount': FieldValue.increment(-1)});
+      } else {
+        // Like
+        tx.set(likeRef, {
+          'postId': postId,
+          'userId': uid,
+          'createdAt': Timestamp.fromDate(DateTime.now()),
+        });
+        tx.update(postRef, {'likeCount': FieldValue.increment(1)});
+      }
+    });
+  }
+
+  /// Laporkan postingan
+  static Future<void> reportPost(String postId, String reason) async {
+    final uid = currentUserId;
+    await _db.collection(_posts).doc(postId).update({
+      'reports': FieldValue.arrayUnion([
+        {
+          'reason': reason,
+          'createdAt': Timestamp.fromDate(DateTime.now()),
+          'isDismissed': false,
+          'reportedBy': uid,
+        }
+      ]),
+    });
+  }
+
+  // ─── COMMENTS ─────────────────────────────────────────────────────────────
+
+  /// Stream komentar aktif untuk satu post, urut terlama dulu
+  static Stream<List<Comment>> commentsStream(String postId) {
+    return _db
+        .collection(_comments)
+        .where('postId', isEqualTo: postId)
+        .where('deletedAt', isNull: true)
+        .orderBy('createdAt', descending: false)
+        .snapshots()
+        .asyncMap((snapshot) async {
+      final uid = currentUserId;
+      final futures = snapshot.docs.map((doc) async {
+        final comment = Comment.fromFirestore(doc);
+        if (uid.isNotEmpty) {
+          final likeDoc = await _db
+              .collection(_commentLikes)
+              .doc('${doc.id}_$uid')
+              .get();
+          comment.isLiked = likeDoc.exists;
+        }
+        return comment;
+      });
+      return Future.wait(futures);
+    });
+  }
+
+  /// Menambahkan komentar atau reply baru
+  static Future<String> addComment({
+    required String postId,
+    required AppUser author,
+    required String text,
+    String? parentCommentId,
+  }) async {
+    final docRef = _db.collection(_comments).doc();
+    final now = DateTime.now();
+
+    final batch = _db.batch();
+    batch.set(docRef, {
+      'postId': postId,
+      'authorId': author.id,
+      'authorName': author.name,
+      'authorAvatarUrl': author.avatarUrl,
+      'text': text.trim(),
+      'likeCount': 0,
+      'parentCommentId': parentCommentId,
+      'createdAt': Timestamp.fromDate(now),
+      'deletedAt': null,
+    });
+    // Increment commentCount pada post
+    batch.update(_db.collection(_posts).doc(postId), {
+      'commentCount': FieldValue.increment(1),
+    });
+    await batch.commit();
+
+    return docRef.id;
+  }
+
+  /// Soft delete komentar (hanya oleh pemilik)
+  static Future<void> softDeleteComment(String commentId) async {
+    final uid = currentUserId;
+    if (uid.isEmpty) throw Exception('Tidak terautentikasi');
+
+    final doc = await _db.collection(_comments).doc(commentId).get();
+    if (!doc.exists) throw Exception('Komentar tidak ditemukan');
+
+    final data = doc.data()!;
+    if (data['authorId'] != uid) {
+      throw Exception('Tidak diizinkan: bukan milik Anda');
+    }
+
+    final batch = _db.batch();
+    batch.update(_db.collection(_comments).doc(commentId), {
+      'deletedAt': Timestamp.fromDate(DateTime.now()),
+    });
+    // Decrement commentCount pada post
+    final postId = data['postId'] as String? ?? '';
+    if (postId.isNotEmpty) {
+      batch.update(_db.collection(_posts).doc(postId), {
+        'commentCount': FieldValue.increment(-1),
+      });
+    }
+    await batch.commit();
+  }
+
+  /// Batalkan soft delete komentar (restore)
+  static Future<void> restoreComment(String commentId) async {
+    final uid = currentUserId;
+    if (uid.isEmpty) throw Exception('Tidak terautentikasi');
+
+    final doc = await _db.collection(_comments).doc(commentId).get();
+    if (!doc.exists) throw Exception('Komentar tidak ditemukan');
+
+    final data = doc.data()!;
+    if (data['authorId'] != uid) {
+      throw Exception('Tidak diizinkan: bukan milik Anda');
+    }
+
+    final batch = _db.batch();
+    batch.update(_db.collection(_comments).doc(commentId), {
+      'deletedAt': null,
+    });
+    // Increment commentCount kembali
+    final postId = data['postId'] as String? ?? '';
+    if (postId.isNotEmpty) {
+      batch.update(_db.collection(_posts).doc(postId), {
+        'commentCount': FieldValue.increment(1),
+      });
+    }
+    await batch.commit();
+  }
+
+  /// Toggle like/unlike pada komentar (per user)
+  static Future<void> toggleLikeComment(String commentId) async {
+    final uid = currentUserId;
+    if (uid.isEmpty) return;
+
+    final likeDocId = '${commentId}_$uid';
+    final likeRef = _db.collection(_commentLikes).doc(likeDocId);
+    final commentRef = _db.collection(_comments).doc(commentId);
+
+    await _db.runTransaction((tx) async {
+      final likeDoc = await tx.get(likeRef);
+      if (likeDoc.exists) {
+        tx.delete(likeRef);
+        tx.update(commentRef, {'likeCount': FieldValue.increment(-1)});
+      } else {
+        tx.set(likeRef, {
+          'commentId': commentId,
+          'userId': uid,
+          'createdAt': Timestamp.fromDate(DateTime.now()),
+        });
+        tx.update(commentRef, {'likeCount': FieldValue.increment(1)});
+      }
+    });
+  }
+
+  // ─── SEED DATA ────────────────────────────────────────────────────────────
+
+  /// Cek apakah Firestore sudah memiliki data komunitas
+  static Future<bool> hasExistingData() async {
+    final snap = await _db
+        .collection(_posts)
+        .limit(1)
+        .get();
+    return snap.docs.isNotEmpty;
+  }
+
+  /// Seed mock data ke Firestore (jalankan sekali saat pertama install)
+  static Future<void> seedMockData(List<Map<String, dynamic>> posts,
+      List<Map<String, dynamic>> comments) async {
+    final batch = _db.batch();
+
+    for (final post in posts) {
+      final ref = _db.collection(_posts).doc(post['id'] as String);
+      batch.set(ref, post..remove('id'));
+    }
+    for (final comment in comments) {
+      final ref = _db.collection(_comments).doc(comment['id'] as String);
+      batch.set(ref, comment..remove('id'));
+    }
+
+    await batch.commit();
+  }
+}

@@ -5,7 +5,7 @@ import '../screens/post_detail_screen.dart';
 
 /// Helper dan Parser untuk Deep Linking B-Care Community
 class DeepLinkHelper {
-  static const String appDomain = 'bcare.app';
+  static const String appDomain = 'b-care-4c41d.web.app';
   static const String customScheme = 'bcare';
 
   /// Format link share resmi (Universal Link / Android App Link)
@@ -34,8 +34,11 @@ class DeepLinkHelper {
         }
       }
 
-      // 2. Universal / App Link: https://bcare.app/community/post/{postId}
-      if (uri.host == appDomain || uri.host == 'www.$appDomain') {
+      // 2. Universal / App Link: https://b-care-4c41d.web.app/community/post/{postId}
+      if (uri.host == appDomain ||
+          uri.host == 'www.$appDomain' ||
+          uri.host == 'bcare.app' ||
+          uri.host == 'www.bcare.app') {
         final segments = uri.pathSegments;
         if (segments.length >= 3 &&
             segments[0] == 'community' &&

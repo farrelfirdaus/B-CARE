@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'app_user.dart';
 import 'comment.dart';
 
@@ -24,6 +25,24 @@ class PostReport {
       isDismissed: isDismissed ?? this.isDismissed,
     );
   }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'reason': reason,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'isDismissed': isDismissed,
+    };
+  }
+
+  factory PostReport.fromMap(Map<String, dynamic> map) {
+    return PostReport(
+      reason: (map['reason'] as String?) ?? '',
+      createdAt: map['createdAt'] is Timestamp
+          ? (map['createdAt'] as Timestamp).toDate()
+          : DateTime.now(),
+      isDismissed: (map['isDismissed'] as bool?) ?? false,
+    );
+  }
 }
 
 /// Data Model untuk Postingan Cerita & Dukungan di B-Care Community
@@ -36,6 +55,7 @@ class Post {
   final List<Comment> comments;
   final DateTime createdAt;
   final List<PostReport> reports;
+  final DateTime? deletedAt; // null = aktif; non-null = soft-deleted
 
   Post({
     required this.id,
@@ -49,6 +69,7 @@ class Post {
     DateTime? createdAt,
     List<String>? alasanLaporan,
     List<PostReport>? reports,
+    this.deletedAt,
   })  : author = author ??
             AppUser(
               id: 'user_$id',
@@ -89,7 +110,7 @@ class Post {
   String get namaPengguna => author.name;
   String get isiCerita => text;
 
-  /// Jumlah seluruh komentar (termasuk reply)
+  /// Jumlah seluruh komentar (termasuk reply) — dari Firestore menggunakan commentCount
   int get commentCount => comments.length;
 
   /// Getter apakah postingan dilaporkan aktif
@@ -97,6 +118,50 @@ class Post {
 
   /// Jumlah laporan aktif
   int get jumlahLaporan => alasanLaporan.length;
+
+  /// Apakah postingan sudah dihapus (soft delete)
+  bool get isDeleted => deletedAt != null;
+
+  /// Membuat Post dari dokumen Firestore
+  factory Post.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Post(
+      id: doc.id,
+      author: AppUser(
+        id: (data['authorId'] as String?) ?? doc.id,
+        name: (data['authorName'] as String?) ?? 'Pengguna',
+        avatarUrl: (data['authorAvatarUrl'] as String?) ?? '',
+      ),
+      text: (data['text'] as String?) ?? '',
+      likeCount: (data['likeCount'] as num?)?.toInt() ?? 0,
+      isLiked: false, // ditentukan setelah query post_likes
+      createdAt: data['createdAt'] is Timestamp
+          ? (data['createdAt'] as Timestamp).toDate()
+          : DateTime.now(),
+      deletedAt: data['deletedAt'] is Timestamp
+          ? (data['deletedAt'] as Timestamp).toDate()
+          : null,
+      reports: (data['reports'] as List<dynamic>?)
+              ?.map((r) => PostReport.fromMap(r as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+  }
+
+  /// Mengonversi Post ke Map untuk disimpan ke Cloud Firestore
+  Map<String, dynamic> toMap() {
+    return {
+      'authorId': author.id,
+      'authorName': author.name,
+      'authorAvatarUrl': author.avatarUrl,
+      'text': text,
+      'likeCount': likeCount,
+      'commentCount': commentCount,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'deletedAt': deletedAt != null ? Timestamp.fromDate(deletedAt!) : null,
+      'reports': reports.map((r) => r.toMap()).toList(),
+    };
+  }
 
   Post copyWith({
     String? id,
@@ -108,6 +173,8 @@ class Post {
     DateTime? createdAt,
     List<String>? alasanLaporan,
     List<PostReport>? reports,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
   }) {
     return Post(
       id: id ?? this.id,
@@ -121,6 +188,7 @@ class Post {
           (alasanLaporan != null
               ? alasanLaporan.map((r) => PostReport(reason: r)).toList()
               : this.reports.map((r) => r.copyWith()).toList()),
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
   }
 }

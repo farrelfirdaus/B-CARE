@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.example.b_care",
+      "sha256_cert_fingerprints": [
+        "AD:48:E1:E4:A5:C7:F0:EB:3B:58:47:F7:59:F2:F3:31:95:76:B3:AD:66:7A:9B:D4:77:C2:AD:59:C5:67:75:DC"
+      ]
+    }
+  }
+]

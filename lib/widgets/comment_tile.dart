@@ -8,12 +8,16 @@ import 'bounce_like_button.dart';
 /// Widget untuk menampilkan baris komentar dan balasan (reply)
 class CommentTile extends StatelessWidget {
   final Comment comment;
+  final String currentUserId;
   final VoidCallback? onReplyTap;
+  final VoidCallback? onDeleteTap;
 
   const CommentTile({
     super.key,
     required this.comment,
+    this.currentUserId = '',
     this.onReplyTap,
+    this.onDeleteTap,
   });
 
   String _formatTimeAgo(DateTime dateTime) {
@@ -29,6 +33,9 @@ class CommentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final postProvider = context.read<PostProvider>();
     final isReply = comment.isReply;
+    final isOwner = currentUserId.isNotEmpty &&
+        comment.author.id == currentUserId &&
+        onDeleteTap != null;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -40,12 +47,14 @@ class CommentTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // CircleAvatar Penulis Komentar (Tanpa garis konektor di sebelah kiri pada balasan)
+          // CircleAvatar Penulis Komentar
           CircleAvatar(
             radius: isReply ? 15 : 18,
             backgroundColor: AppTheme.softPinkBg,
             backgroundImage: comment.author.avatarUrl.isNotEmpty
-                ? AssetImage(comment.author.avatarUrl)
+                ? (comment.author.avatarUrl.startsWith('http')
+                    ? NetworkImage(comment.author.avatarUrl)
+                    : AssetImage(comment.author.avatarUrl) as ImageProvider)
                 : null,
             onBackgroundImageError: (_, _) {},
             child: comment.author.avatarUrl.isEmpty
@@ -73,7 +82,9 @@ class CommentTile extends StatelessWidget {
                     vertical: 10.0,
                   ),
                   decoration: BoxDecoration(
-                    color: isReply ? AppTheme.softPinkBg : const Color(0xFFF7F7F8),
+                    color: isReply
+                        ? AppTheme.softPinkBg
+                        : const Color(0xFFF7F7F8),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: isReply
@@ -85,7 +96,7 @@ class CommentTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Nama Penulis & Timestamp
+                      // Nama Penulis & Timestamp & Menu Hapus
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -108,6 +119,18 @@ class CommentTile extends StatelessWidget {
                               fontSize: 11,
                             ),
                           ),
+                          // Menu hapus (hanya jika milik user sendiri)
+                          if (isOwner) ...[
+                            const SizedBox(width: 2),
+                            GestureDetector(
+                              onTap: onDeleteTap,
+                              child: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 15,
+                                color: Colors.redAccent,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
 

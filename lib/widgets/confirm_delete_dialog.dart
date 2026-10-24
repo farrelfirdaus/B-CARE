@@ -1,25 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Dialog konfirmasi hapus postingan sesuai desain Figma
+/// Dialog konfirmasi hapus postingan atau komentar sesuai desain Figma
 class ConfirmDeleteDialog extends StatefulWidget {
   final Future<void> Function()? onConfirm;
+  final bool isComment;
 
   const ConfirmDeleteDialog({
     super.key,
     this.onConfirm,
+    this.isComment = false,
   });
 
   /// Helper statis untuk menampilkan ConfirmDeleteDialog
+  /// [isComment] = true untuk komentar, false untuk postingan
   /// Mengembalikan `true` jika penghapusan berhasil dikonfirmasi
   static Future<bool?> show(
     BuildContext context, {
     Future<void> Function()? onConfirm,
+    bool isComment = false,
   }) {
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => ConfirmDeleteDialog(onConfirm: onConfirm),
+      builder: (ctx) => ConfirmDeleteDialog(
+        onConfirm: onConfirm,
+        isComment: isComment,
+      ),
     );
   }
 
@@ -91,9 +98,11 @@ class _ConfirmDeleteDialogState extends State<ConfirmDeleteDialog> {
 
               const SizedBox(height: 20),
 
-              // 2. Judul di tengah persis: "Yakin menghapus postingan ini?"
+              // 2. Judul di tengah persis
               Text(
-                'Yakin menghapus postingan ini?',
+                widget.isComment
+                    ? 'Yakin menghapus komentar ini?'
+                    : 'Yakin menghapus postingan ini?',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
                   fontSize: 16,

@@ -14,6 +14,7 @@ class CreatePostScreen extends StatefulWidget {
 class _CreatePostScreenState extends State<CreatePostScreen> {
   final TextEditingController _textController = TextEditingController();
   bool _isPostButtonEnabled = false;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -37,23 +38,39 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     super.dispose();
   }
 
-  void _submitPost() {
+  Future<void> _submitPost() async {
     final text = _textController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isSubmitting) return;
 
-    final postProvider = context.read<PostProvider>();
-    postProvider.addPost(text);
+    setState(() => _isSubmitting = true);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Cerita Anda berhasil dibagikan! ❤️🎗️'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppTheme.primaryPinkDark,
-      ),
-    );
+    try {
+      final postProvider = context.read<PostProvider>();
+      await postProvider.addPost(text);
 
-    Navigator.pop(context);
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cerita Anda berhasil dibagikan! ❤️🎗️'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppTheme.primaryPinkDark,
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memposting: $e'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -67,7 +84,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         title: const Text('Postingan Baru'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => Navigator.pop(context),
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
           tooltip: 'Kembali',
         ),
       ),
@@ -177,6 +194,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   autofocus: true,
                   maxLines: null,
                   expands: true,
+                  enabled: !_isSubmitting,
                   textAlignVertical: TextAlignVertical.top,
                   style: const TextStyle(
                     color: AppTheme.textDark,
@@ -201,7 +219,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8.0, bottom: 4.0),
                   child: ElevatedButton(
-                    onPressed: _isPostButtonEnabled ? _submitPost : null,
+                    onPressed: (_isPostButtonEnabled && !_isSubmitting)
+                        ? _submitPost
+                        : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryPink,
                       disabledBackgroundColor:
@@ -214,25 +234,34 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         borderRadius: BorderRadius.circular(24),
                       ),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Posting',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Posting',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              SizedBox(width: 6),
+                              Icon(
+                                Icons.send_rounded,
+                                color: Colors.white,
+                                size: 17,
+                              ),
+                            ],
                           ),
-                        ),
-                        SizedBox(width: 6),
-                        Icon(
-                          Icons.send_rounded,
-                          color: Colors.white,
-                          size: 17,
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),

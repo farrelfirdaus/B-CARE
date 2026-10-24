@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/post.dart';
 import '../providers/post_provider.dart';
 import '../screens/post_detail_screen.dart';
 import '../services/deep_link_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import 'bounce_like_button.dart';
 
 /// Widget Card untuk menampilkan postingan komunitas
 class PostCard extends StatelessWidget {
   final Post post;
   final bool isDetail;
+  final String currentUserId;
 
   const PostCard({
     super.key,
     required this.post,
     this.isDetail = false,
+    this.currentUserId = '',
   });
 
   String _formatTimeAgo(DateTime dateTime) {
@@ -29,42 +33,117 @@ class PostCard extends StatelessWidget {
     return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
   }
 
-  void _sharePost(BuildContext context) async {
+  Future<void> _sharePost(BuildContext context) async {
     final postUrl = DeepLinkHelper.buildPostUrl(post.id);
-    await Clipboard.setData(ClipboardData(text: postUrl));
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(
-            children: [
-              Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Link disalin',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppTheme.primaryPinkDark,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+    try {
+      await Share.share(
+        '${post.text}\n\nBaca lebih lanjut di B-Care Community:\n$postUrl',
+        subject: 'Postingan B-Care Community',
       );
+    } catch (_) {
+      // Fallback: salin ke clipboard
+      await Clipboard.setData(ClipboardData(text: postUrl));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'Link disalin ke clipboard',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: AppTheme.primaryPinkDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
     }
   }
+
+  Future<void> _deletePost(BuildContext context) async {
+    final confirmed = await ConfirmDeleteDialog.show(context, isComment: false);
+    if (confirmed != true || !context.mounted) return;
+
+    final postProvider = context.read<PostProvider>();
+
+    try {
+      await postProvider.softDeletePost(post.id);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menghapus: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!context.mounted) return;
+
+    final snackBar = SnackBar(
+      content: const Text(
+        'Postingan telah dihapus',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+      ),
+      duration: const Duration(seconds: 6),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF323232),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      action: SnackBarAction(
+        label: 'Batalkan',
+        textColor: AppTheme.headerPink,
+        onPressed: () async {
+          try {
+            await postProvider.restorePost(post.id);
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Gagal memulihkan: $e'),
+                  backgroundColor: Colors.redAccent,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          }
+        },
+      ),
+    );
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(snackBar);
+
+    // Jika ini di halaman detail, kembali ke feed
+    if (isDetail && context.mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  bool get _isOwner =>
+      currentUserId.isNotEmpty && post.author.id == currentUserId;
 
   @override
   Widget build(BuildContext context) {
     final postProvider = context.read<PostProvider>();
+    final effectiveUserId =
+        currentUserId.isNotEmpty ? currentUserId : postProvider.currentUser.id;
 
     return Card(
       color: AppTheme.cardWhite,
@@ -90,7 +169,7 @@ class PostCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Post: Avatar + Nama Pengguna + Timestamp
+              // Header Post: Avatar + Nama Pengguna + Timestamp + Menu (jika milik sendiri)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -98,7 +177,9 @@ class PostCard extends StatelessWidget {
                     radius: 20,
                     backgroundColor: AppTheme.softPinkBg,
                     backgroundImage: post.author.avatarUrl.isNotEmpty
-                        ? AssetImage(post.author.avatarUrl)
+                        ? (post.author.avatarUrl.startsWith('http')
+                            ? NetworkImage(post.author.avatarUrl)
+                            : AssetImage(post.author.avatarUrl) as ImageProvider)
                         : null,
                     onBackgroundImageError: (_, _) {},
                     child: post.author.avatarUrl.isEmpty
@@ -136,22 +217,58 @@ class PostCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  // Badge Pita Peduli
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.softPinkBg,
-                      borderRadius: BorderRadius.circular(12),
+
+                  // Menu titik tiga jika milik user sendiri
+                  if (effectiveUserId.isNotEmpty &&
+                      post.author.id == effectiveUserId) ...[
+                    PopupMenuButton<String>(
+                      icon: const Icon(
+                        Icons.more_vert_rounded,
+                        size: 20,
+                        color: AppTheme.textSecondary,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      onSelected: (value) {
+                        if (value == 'delete') _deletePost(context);
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline_rounded,
+                                  color: Colors.redAccent, size: 18),
+                              SizedBox(width: 8),
+                              Text(
+                                'Hapus',
+                                style: TextStyle(color: Colors.redAccent),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    child: const Text(
-                      '🎗️ B-Care',
-                      style: TextStyle(
-                        color: AppTheme.primaryPinkDark,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                  ] else ...[
+                    // Badge Pita Peduli (tampil jika bukan milik sendiri)
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.softPinkBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        '🎗️ B-Care',
+                        style: TextStyle(
+                          color: AppTheme.primaryPinkDark,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
 
@@ -224,7 +341,7 @@ class PostCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '${post.commentCount}',
+                            '${post.likeCount >= 0 ? post.commentCount : 0}',
                             style: const TextStyle(
                               color: AppTheme.textSecondary,
                               fontWeight: FontWeight.w500,
@@ -238,7 +355,7 @@ class PostCard extends StatelessWidget {
 
                   const Spacer(),
 
-                  // Icon Berbagi (Share Link)
+                  // Icon Berbagi (Share Link) — Share Sheet native
                   IconButton(
                     icon: const Icon(
                       Icons.share_outlined,

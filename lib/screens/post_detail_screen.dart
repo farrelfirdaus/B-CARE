@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/comment.dart';
+import '../models/post.dart';
 import '../providers/post_provider.dart';
+import '../services/community_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/comment_tile.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/post_card.dart';
 
 /// Halaman Detail Postingan dengan Thread Komentar Bertingkat (Nested)
@@ -26,6 +29,42 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Comment? _replyingToComment;
 
+  // Stream comments dari Firestore
+  List<Comment> _comments = [];
+  bool _commentsLoading = true;
+  String? _commentsError;
+
+  // Snackbar undo tracking
+  String? _pendingDeleteCommentId;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenComments();
+  }
+
+  void _listenComments() {
+    CommunityFirestoreService.commentsStream(widget.postId).listen(
+      (comments) {
+        if (mounted) {
+          setState(() {
+            _comments = comments;
+            _commentsLoading = false;
+            _commentsError = null;
+          });
+        }
+      },
+      onError: (e) {
+        if (mounted) {
+          setState(() {
+            _commentsError = e.toString();
+            _commentsLoading = false;
+          });
+        }
+      },
+    );
+  }
+
   @override
   void dispose() {
     _commentController.dispose();
@@ -47,7 +86,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     });
   }
 
-  void _submitComment() {
+  Future<void> _submitComment() async {
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
@@ -56,54 +95,210 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         ? (_replyingToComment!.parentCommentId ?? _replyingToComment!.id)
         : null;
 
-    postProvider.addComment(
-      widget.postId,
-      text,
-      parentCommentId: parentId,
-    );
-
     _commentController.clear();
     setState(() {
       _replyingToComment = null;
     });
 
-    // Auto-scroll ke bawah agar komentar baru terlihat
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent + 80,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+    try {
+      await postProvider.addComment(
+        widget.postId,
+        text,
+        parentCommentId: parentId,
+      );
+
+      // Auto-scroll ke bawah agar komentar baru terlihat
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent + 80,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengirim komentar: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
-    });
+    }
   }
+
+  /// Soft delete komentar dengan snackbar "Batalkan"
+  Future<void> _deleteComment(Comment comment) async {
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      isComment: true,
+    );
+    if (confirmed != true || !mounted) return;
+
+    final postProvider = context.read<PostProvider>();
+    _pendingDeleteCommentId = comment.id;
+
+    try {
+      await postProvider.softDeleteComment(widget.postId, comment.id);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menghapus: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+
+    final snackBar = SnackBar(
+      content: const Text(
+        'Komentar telah dihapus',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+      ),
+      duration: const Duration(seconds: 6),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF323232),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      action: SnackBarAction(
+        label: 'Batalkan',
+        textColor: AppTheme.headerPink,
+        onPressed: () async {
+          if (_pendingDeleteCommentId == null) return;
+          final commentId = _pendingDeleteCommentId!;
+          _pendingDeleteCommentId = null;
+          try {
+            await postProvider.restoreComment(widget.postId, commentId);
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Gagal memulihkan: $e'),
+                  backgroundColor: Colors.redAccent,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          }
+        },
+      ),
+    );
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(snackBar);
+  }
+
+  List<Comment> get _rootComments =>
+      _comments.where((c) => c.parentCommentId == null || c.parentCommentId!.isEmpty).toList();
+
+  List<Comment> _repliesFor(String parentId) =>
+      _comments.where((c) => c.parentCommentId == parentId).toList();
 
   @override
   Widget build(BuildContext context) {
     final postProvider = context.watch<PostProvider>();
-    final post = postProvider.getPostById(widget.postId);
 
-    if (post == null) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('B-Care Community'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded),
-            onPressed: () => Navigator.pop(context),
+    return FutureBuilder<Post?>(
+      // Cek dulu di cache lokal, lalu fallback ke Firestore
+      future: _resolvePost(postProvider),
+      builder: (context, snapshot) {
+        final post = snapshot.data ?? postProvider.getPostById(widget.postId);
+
+        if (snapshot.connectionState == ConnectionState.waiting && post == null) {
+          return _buildLoadingScaffold();
+        }
+
+        if (post == null || post.isDeleted) {
+          return _buildNotFoundScaffold();
+        }
+
+        return _buildMainScaffold(post);
+      },
+    );
+  }
+
+  Future<Post?> _resolvePost(PostProvider provider) async {
+    final cached = provider.getPostById(widget.postId);
+    if (cached != null) return cached;
+    return CommunityFirestoreService.getPostById(widget.postId);
+  }
+
+  Widget _buildLoadingScaffold() {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('B-Care Community'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: const Center(child: CircularProgressIndicator(color: AppTheme.primaryPink)),
+    );
+  }
+
+  Widget _buildNotFoundScaffold() {
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundLight,
+      appBar: AppBar(
+        title: const Text('B-Care Community'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.broken_image_outlined,
+                  size: 52, color: AppTheme.headerPink),
+              const SizedBox(height: 16),
+              const Text(
+                'Postingan tidak tersedia',
+                style: TextStyle(
+                  color: AppTheme.textDark,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Postingan ini mungkin sudah dihapus atau tidak dapat ditemukan.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                label: const Text('Kembali ke Komunitas'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primaryPink,
+                  side: const BorderSide(color: AppTheme.primaryPink),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20)),
+                ),
+              ),
+            ],
           ),
         ),
-        body: const Center(
-          child: Text(
-            'Postingan tidak ditemukan.',
-            style: TextStyle(color: AppTheme.textSecondary),
-          ),
-        ),
-      );
-    }
+      ),
+    );
+  }
 
-    // Mengambil root comments dan merangkai struktur tampilan bertingkat
-    final rootComments = postProvider.getRootComments(post.id);
+  Widget _buildMainScaffold(Post post) {
+    final currentUserId = CommunityFirestoreService.currentUserId;
+    final totalComments = _comments.length;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -122,10 +317,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             Expanded(
               child: ListView(
                 controller: _scrollController,
-                padding: const EdgeInsets.only(
-                  top: 14.0,
-                  bottom: 24.0,
-                ),
+                padding: const EdgeInsets.only(top: 14.0, bottom: 24.0),
                 children: [
                   // Kartu Postingan Lengkap di Bagian Atas
                   Padding(
@@ -133,6 +325,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     child: PostCard(
                       post: post,
                       isDetail: true,
+                      currentUserId: currentUserId,
                     ),
                   ),
 
@@ -144,7 +337,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     child: Row(
                       children: [
                         Text(
-                          '${post.commentCount} Komentar',
+                          '$totalComments Komentar',
                           style: const TextStyle(
                             color: AppTheme.textDark,
                             fontSize: 16,
@@ -165,7 +358,27 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   const SizedBox(height: 8),
 
                   // Komentar Bertingkat (Root + Nested Replies)
-                  if (post.comments.isEmpty) ...[
+                  if (_commentsLoading) ...[
+                    const Padding(
+                      padding: EdgeInsets.all(24.0),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: AppTheme.primaryPink,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    ),
+                  ] else if (_commentsError != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Center(
+                        child: Text(
+                          'Gagal memuat komentar',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                        ),
+                      ),
+                    ),
+                  ] else if (_comments.isEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.all(32.0),
                       child: Center(
@@ -190,21 +403,26 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       ),
                     ),
                   ] else ...[
-                    for (final root in rootComments) ...[
+                    for (final root in _rootComments) ...[
                       // Komentar Induk (Root)
                       CommentTile(
                         comment: root,
+                        currentUserId: currentUserId,
                         onReplyTap: () => _startReply(root),
+                        onDeleteTap: currentUserId == root.author.id
+                            ? () => _deleteComment(root)
+                            : null,
                       ),
 
                       // Daftar Balasan (Nested Replies)
-                      for (final reply in postProvider.getRepliesForComment(
-                        post.id,
-                        root.id,
-                      )) ...[
+                      for (final reply in _repliesFor(root.id)) ...[
                         CommentTile(
                           comment: reply,
+                          currentUserId: currentUserId,
                           onReplyTap: () => _startReply(reply),
+                          onDeleteTap: currentUserId == reply.author.id
+                              ? () => _deleteComment(reply)
+                              : null,
                         ),
                       ],
 

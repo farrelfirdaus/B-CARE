@@ -11,6 +11,7 @@ import '../models/skrining_model.dart';
 import '../providers/post_provider.dart';
 import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_avatar.dart';
 import '../widgets/pink_blob_background.dart';
 import 'artikel_detail_screen.dart';
 import 'artikel_screen.dart';
@@ -1006,24 +1007,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
                           const SizedBox(height: 5),
                           Row(
                             children: [
-                              CircleAvatar(
-                                radius: 9, // diameter 18 dp
-                                backgroundColor: const Color(0xFFFFF0F3),
-                                backgroundImage: post.author.avatarUrl.isNotEmpty
-                                    ? (post.author.avatarUrl.startsWith('http')
-                                        ? NetworkImage(post.author.avatarUrl) as ImageProvider
-                                        : AssetImage(post.author.avatarUrl))
-                                    : null,
-                                child: post.author.avatarUrl.isEmpty
-                                    ? Text(
-                                        post.author.initials,
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.bold,
-                                          color: _primary,
-                                        ),
-                                      )
-                                    : null,
+                              AppAvatar(
+                                user: post.author,
+                                radius: 9,
+                                fontSize: 9,
+                                textColor: _primary,
                               ),
                               const SizedBox(width: 6),
                               Expanded(

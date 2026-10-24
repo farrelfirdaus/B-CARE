@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/post_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_avatar.dart';
 
 /// Halaman untuk membuat postingan baru di B-Care Community
 class CreatePostScreen extends StatefulWidget {
@@ -97,25 +98,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               // Info Pengguna yang Sedang Login
               Row(
                 children: [
-                  CircleAvatar(
+                  AppAvatar(
+                    user: currentUser,
                     radius: 24,
-                    backgroundColor: AppTheme.softPinkBg,
-                    backgroundImage: currentUser.avatarUrl.isNotEmpty
-                        ? (currentUser.avatarUrl.startsWith('http')
-                            ? NetworkImage(currentUser.avatarUrl)
-                            : AssetImage(currentUser.avatarUrl) as ImageProvider)
-                        : null,
-                    onBackgroundImageError: (_, _) {},
-                    child: currentUser.avatarUrl.isEmpty
-                        ? Text(
-                            currentUser.initials,
-                            style: const TextStyle(
-                              color: AppTheme.primaryPinkDark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          )
-                        : null,
+                    fontSize: 16,
                   ),
                   const SizedBox(width: 12),
                   Column(

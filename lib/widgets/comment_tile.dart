@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/comment.dart';
 import '../providers/post_provider.dart';
 import '../theme/app_theme.dart';
+import 'app_avatar.dart';
 import 'bounce_like_button.dart';
 
 /// Widget untuk menampilkan baris komentar dan balasan (reply)
@@ -47,26 +48,11 @@ class CommentTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // CircleAvatar Penulis Komentar
-          CircleAvatar(
+          // Avatar Penulis Komentar
+          AppAvatar(
+            user: comment.author,
             radius: isReply ? 15 : 18,
-            backgroundColor: AppTheme.softPinkBg,
-            backgroundImage: comment.author.avatarUrl.isNotEmpty
-                ? (comment.author.avatarUrl.startsWith('http')
-                    ? NetworkImage(comment.author.avatarUrl)
-                    : AssetImage(comment.author.avatarUrl) as ImageProvider)
-                : null,
-            onBackgroundImageError: (_, _) {},
-            child: comment.author.avatarUrl.isEmpty
-                ? Text(
-                    comment.author.initials,
-                    style: TextStyle(
-                      color: AppTheme.primaryPinkDark,
-                      fontWeight: FontWeight.bold,
-                      fontSize: isReply ? 11 : 12,
-                    ),
-                  )
-                : null,
+            fontSize: isReply ? 11 : 12,
           ),
 
           const SizedBox(width: 10),

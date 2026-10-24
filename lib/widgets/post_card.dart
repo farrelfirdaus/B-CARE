@@ -8,6 +8,7 @@ import '../screens/post_detail_screen.dart';
 import '../services/deep_link_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import 'app_avatar.dart';
 import 'bounce_like_button.dart';
 
 /// Widget Card untuk menampilkan postingan komunitas
@@ -173,25 +174,9 @@ class PostCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  CircleAvatar(
+                  AppAvatar(
+                    user: post.author,
                     radius: 20,
-                    backgroundColor: AppTheme.softPinkBg,
-                    backgroundImage: post.author.avatarUrl.isNotEmpty
-                        ? (post.author.avatarUrl.startsWith('http')
-                            ? NetworkImage(post.author.avatarUrl)
-                            : AssetImage(post.author.avatarUrl) as ImageProvider)
-                        : null,
-                    onBackgroundImageError: (_, _) {},
-                    child: post.author.avatarUrl.isEmpty
-                        ? Text(
-                            post.author.initials,
-                            style: const TextStyle(
-                              color: AppTheme.primaryPinkDark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          )
-                        : null,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

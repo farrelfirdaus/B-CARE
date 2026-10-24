@@ -177,7 +177,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
     try {
       postProvider = Provider.of<PostProvider>(context);
     } catch (_) {}
-    final forumPosts = postProvider?.posts.take(3).toList() ?? getInitialMockPosts().take(3).toList();
+    final forumPosts = postProvider != null
+        ? postProvider.posts.where((p) => !p.isDeleted).take(3).toList()
+        : getInitialMockPosts().take(3).toList();
     final articles = artikelList.take(4).toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -937,123 +939,207 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        ...forumPosts.map((post) {
-          return Container(
-            height: 88,
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        if (forumPosts.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: _primary.withValues(alpha: 0.7),
+                color: _primary.withValues(alpha: 0.3),
                 width: 1,
               ),
             ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PostDetailScreen(postId: post.id),
-                    ),
-                  );
-                },
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Kiri: ikon gelembung chat solid warna primer 36 dp dengan hati putih kecil di tengahnya
-                    SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: const [
-                          Icon(
-                            Icons.chat_bubble_rounded,
-                            color: _primary,
-                            size: 36,
-                          ),
-                          Padding(
-                            padding: EdgeInsets.only(bottom: 3),
-                            child: Icon(
-                              Icons.favorite_rounded,
-                              color: Colors.white,
-                              size: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // Tengah: cuplikan teks 2-3 baris, lalu avatar bulat 18 dp + nama
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            post.text,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
-                              color: const Color(0xFF777777),
-                              height: 1.35,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Row(
-                            children: [
-                              AppAvatar(
-                                user: post.author,
-                                radius: 9,
-                                fontSize: 9,
-                                textColor: _primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  post.author.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF333333),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Kanan: tombol panah bulat 22 dp primer
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: const BoxDecoration(
-                        color: _primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 11,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+            child: Column(
+              children: [
+                Icon(
+                  Icons.forum_outlined,
+                  size: 32,
+                  color: _primary.withValues(alpha: 0.7),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Belum ada cerita di forum',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF444444),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Jadilah yang pertama berbagi cerita dan saling menguatkan!',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: const Color(0xFF777777),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ...forumPosts.map((post) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _primary.withValues(alpha: 0.7),
+                  width: 1,
                 ),
               ),
-            ),
-          );
-        }),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PostDetailScreen(postId: post.id),
+                      ),
+                    );
+                  },
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Kiri: ikon gelembung chat solid warna primer 36 dp dengan hati putih kecil di tengahnya
+                      SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: const [
+                            Icon(
+                              Icons.chat_bubble_rounded,
+                              color: _primary,
+                              size: 36,
+                            ),
+                            Padding(
+                              padding: EdgeInsets.only(bottom: 3),
+                              child: Icon(
+                                Icons.favorite_rounded,
+                                color: Colors.white,
+                                size: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // Tengah: cuplikan teks 2 baris, lalu avatar bulat + nama + jumlah like/komentar
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              post.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                color: const Color(0xFF666666),
+                                height: 1.35,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                AppAvatar(
+                                  user: post.author,
+                                  radius: 9,
+                                  fontSize: 9,
+                                  textColor: _primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    post.author.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF333333),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                // Jumlah like
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      post.isLiked
+                                          ? Icons.favorite_rounded
+                                          : Icons.favorite_border_rounded,
+                                      size: 12,
+                                      color: post.isLiked
+                                          ? _primary
+                                          : const Color(0xFF888888),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      '${post.likeCount}',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10,
+                                        color: const Color(0xFF777777),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(width: 8),
+                                // Jumlah komentar
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 11,
+                                      color: Color(0xFF888888),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      '${post.commentCount}',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10,
+                                        color: const Color(0xFF777777),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Kanan: tombol panah bulat 22 dp primer
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: const BoxDecoration(
+                          color: _primary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
       ],
     );
   }

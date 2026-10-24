@@ -67,7 +67,8 @@ class PostProvider extends ChangeNotifier {
           _status = FeedStatus.loaded;
           notifyListeners();
         },
-        onError: (e) {
+        onError: (e, stack) {
+          debugPrint('[PostProvider] postsStream onError: $e\n$stack');
           _errorMessage = e.toString();
           if (_posts.isEmpty) {
             _status = FeedStatus.error;
@@ -75,7 +76,8 @@ class PostProvider extends ChangeNotifier {
           notifyListeners();
         },
       );
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[PostProvider] listen postsStream catch: $e\n$stack');
       _errorMessage = e.toString();
     }
   }
@@ -207,13 +209,49 @@ class PostProvider extends ChangeNotifier {
   /// Membuat postingan baru dan menyimpan ke Firestore
   Future<void> addPost(String text) async {
     if (text.trim().isEmpty) return;
+
+    bool hasFirebase = false;
     try {
-      await CommunityFirestoreService.createPost(
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (!hasFirebase) {
+      final newPost = Post(
+        id: 'post_${DateTime.now().millisecondsSinceEpoch}',
+        author: _currentUser,
+        text: text.trim(),
+        likeCount: 0,
+        isLiked: false,
+        createdAt: DateTime.now(),
+        comments: [],
+      );
+      _posts.insert(0, newPost);
+      notifyListeners();
+      return;
+    }
+
+    try {
+      final docId = await CommunityFirestoreService.createPost(
         author: _currentUser,
         text: text.trim(),
       );
-    } catch (_) {
-      // Fallback local jika offline / test
+      // Buat post lokal optimistik di posisi paling atas jika belum masuk dari stream
+      if (!_posts.any((p) => p.id == docId)) {
+        final newPost = Post(
+          id: docId,
+          author: _currentUser,
+          text: text.trim(),
+          likeCount: 0,
+          isLiked: false,
+          createdAt: DateTime.now(),
+          comments: [],
+        );
+        _posts.insert(0, newPost);
+        notifyListeners();
+      }
+    } catch (e, stack) {
+      debugPrint('[PostProvider] addPost failed: $e\n$stack');
+      // Fallback local jika offline / error
       final newPost = Post(
         id: 'post_${DateTime.now().millisecondsSinceEpoch}',
         author: _currentUser,
@@ -232,6 +270,31 @@ class PostProvider extends ChangeNotifier {
   Future<void> addComment(String postId, String text,
       {String? parentCommentId}) async {
     if (text.trim().isEmpty) return;
+
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (!hasFirebase) {
+      final post = getPostById(postId);
+      if (post != null) {
+        final newComment = Comment(
+          id: 'comm_${DateTime.now().millisecondsSinceEpoch}',
+          postId: postId,
+          author: _currentUser,
+          text: text.trim(),
+          likeCount: 0,
+          isLiked: false,
+          parentCommentId: parentCommentId,
+          createdAt: DateTime.now(),
+        );
+        post.comments.add(newComment);
+        notifyListeners();
+      }
+      return;
+    }
+
     try {
       await CommunityFirestoreService.addComment(
         postId: postId,
@@ -239,8 +302,9 @@ class PostProvider extends ChangeNotifier {
         text: text.trim(),
         parentCommentId: parentCommentId,
       );
-    } catch (_) {
-      // Fallback local jika offline / test
+    } catch (e, stack) {
+      debugPrint('[PostProvider] addComment failed: $e\n$stack');
+      // Fallback local jika offline / error
       final post = getPostById(postId);
       if (post != null) {
         final newComment = Comment(

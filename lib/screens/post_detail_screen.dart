@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/comment.dart';
@@ -44,6 +45,20 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   void _listenComments() {
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (!hasFirebase) {
+      final post = context.read<PostProvider>().getPostById(widget.postId);
+      if (post != null) {
+        _comments = List.from(post.comments);
+      }
+      _commentsLoading = false;
+      return;
+    }
+
     CommunityFirestoreService.commentsStream(widget.postId).listen(
       (comments) {
         if (mounted) {
@@ -205,6 +220,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final postProvider = context.watch<PostProvider>();
+
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (!hasFirebase) {
+      final post = postProvider.getPostById(widget.postId);
+      if (post != null) {
+        _comments = post.comments;
+        _commentsLoading = false;
+      }
+    }
 
     return FutureBuilder<Post?>(
       // Cek dulu di cache lokal, lalu fallback ke Firestore

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
@@ -7,8 +9,8 @@ import '../models/post.dart';
 /// Service layer untuk semua operasi Cloud Firestore pada B-Care Community.
 /// Menyediakan CRUD Firestore, real-time streams, per-user likes, dan soft delete.
 class CommunityFirestoreService {
-  static final FirebaseFirestore _db = FirebaseFirestore.instance;
-  static final FirebaseAuth _auth = FirebaseAuth.instance;
+  static FirebaseFirestore get _db => FirebaseFirestore.instance;
+  static FirebaseAuth get _auth => FirebaseAuth.instance;
 
   // ─── Koleksi ──────────────────────────────────────────────────────────────
   static const _posts = 'community_posts';
@@ -17,13 +19,27 @@ class CommunityFirestoreService {
   static const _commentLikes = 'comment_likes';
 
   // ─── Getter user saat ini ─────────────────────────────────────────────────
-  static User? get currentFirebaseUser => _auth.currentUser;
+  static User? get currentFirebaseUser {
+    try {
+      if (Firebase.apps.isEmpty) return null;
+      return _auth.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
 
-  static String get currentUserId => _auth.currentUser?.uid ?? '';
+  static String get currentUserId {
+    try {
+      if (Firebase.apps.isEmpty) return '';
+      return _auth.currentUser?.uid ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
 
   /// Membuat AppUser dari data profil Firebase Auth + Firestore (jika ada)
   static Future<AppUser> getCurrentAppUser() async {
-    final fbUser = _auth.currentUser;
+    final fbUser = currentFirebaseUser;
     if (fbUser == null) {
       return AppUser(id: 'anonymous', name: 'Pengguna', avatarUrl: '');
     }
@@ -56,38 +72,56 @@ class CommunityFirestoreService {
   // ─── POSTS ────────────────────────────────────────────────────────────────
 
   /// Stream daftar post aktif, urut terbaru dulu (tanpa deleted)
+  /// Mengambil semua dokumen dan memfilter deletedAt di sisi klien agar dokumen tanpa field
+  /// deletedAt tetap terambil serta dokumen dengan pending serverTimestamp langsung tampil di atas.
   static Stream<List<Post>> postsStream() {
     return _db
         .collection(_posts)
-        .where('deletedAt', isNull: true)
-        .orderBy('createdAt', descending: true)
-        .snapshots()
+        .snapshots(includeMetadataChanges: true)
         .asyncMap((snapshot) async {
       final uid = currentUserId;
-      final futures = snapshot.docs.map((doc) async {
+      // Filter dokumen aktif: tanpa field deletedAt atau deletedAt == null
+      final activeDocs = snapshot.docs.where((doc) {
+        final data = doc.data();
+        if (!data.containsKey('deletedAt')) return true;
+        return data['deletedAt'] == null;
+      }).toList();
+
+      final futures = activeDocs.map((doc) async {
         final post = Post.fromFirestore(doc);
         if (uid.isNotEmpty) {
-          final likeDoc =
-              await _db.collection(_postLikes).doc('${doc.id}_$uid').get();
-          post.isLiked = likeDoc.exists;
+          try {
+            final likeDoc =
+                await _db.collection(_postLikes).doc('${doc.id}_$uid').get();
+            post.isLiked = likeDoc.exists;
+          } catch (e) {
+            debugPrint('[CommunityFirestoreService] like error: $e');
+          }
         }
         return post;
       });
-      return Future.wait(futures);
+
+      final posts = await Future.wait(futures);
+      // Urutkan postingan terbaru di atas secara aman di sisi klien
+      posts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return posts;
     });
   }
 
   /// Ambil satu post berdasarkan ID (termasuk yang dihapus untuk audit)
   static Future<Post?> getPostById(String postId) async {
     try {
+      if (Firebase.apps.isEmpty) return null;
       final doc = await _db.collection(_posts).doc(postId).get();
       if (!doc.exists) return null;
       final post = Post.fromFirestore(doc);
       final uid = currentUserId;
       if (uid.isNotEmpty) {
-        final likeDoc =
-            await _db.collection(_postLikes).doc('${postId}_$uid').get();
-        post.isLiked = likeDoc.exists;
+        try {
+          final likeDoc =
+              await _db.collection(_postLikes).doc('${postId}_$uid').get();
+          post.isLiked = likeDoc.exists;
+        } catch (_) {}
       }
       return post;
     } catch (_) {
@@ -101,7 +135,6 @@ class CommunityFirestoreService {
     required String text,
   }) async {
     final docRef = _db.collection(_posts).doc();
-    final now = DateTime.now();
     await docRef.set({
       'authorId': author.id,
       'authorName': author.name,
@@ -109,7 +142,7 @@ class CommunityFirestoreService {
       'text': text.trim(),
       'likeCount': 0,
       'commentCount': 0,
-      'createdAt': Timestamp.fromDate(now),
+      'createdAt': FieldValue.serverTimestamp(),
       'deletedAt': null,
       'reports': [],
     });

@@ -56,6 +56,7 @@ class Post {
   final DateTime createdAt;
   final List<PostReport> reports;
   final DateTime? deletedAt; // null = aktif; non-null = soft-deleted
+  final int _storedCommentCount;
 
   Post({
     required this.id,
@@ -70,6 +71,7 @@ class Post {
     List<String>? alasanLaporan,
     List<PostReport>? reports,
     this.deletedAt,
+    int? commentCount,
   })  : author = author ??
             AppUser(
               id: 'user_$id',
@@ -82,7 +84,8 @@ class Post {
         reports = reports ??
             (alasanLaporan != null
                 ? alasanLaporan.map((r) => PostReport(reason: r)).toList()
-                : []);
+                : []),
+        _storedCommentCount = commentCount ?? 0;
 
   /// Getter daftar alasan laporan aktif (yang belum diabaikan/dismissed)
   List<String> get alasanLaporan =>
@@ -110,8 +113,9 @@ class Post {
   String get namaPengguna => author.name;
   String get isiCerita => text;
 
-  /// Jumlah seluruh komentar (termasuk reply) — dari Firestore menggunakan commentCount
-  int get commentCount => comments.length;
+  /// Jumlah seluruh komentar (termasuk reply) — fallback ke _storedCommentCount dari Firestore jika comments kosong
+  int get commentCount =>
+      comments.isNotEmpty ? comments.where((c) => !c.isDeleted).length : _storedCommentCount;
 
   /// Getter apakah postingan dilaporkan aktif
   bool get dilaporkan => alasanLaporan.isNotEmpty;
@@ -124,7 +128,7 @@ class Post {
 
   /// Membuat Post dari dokumen Firestore
   factory Post.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = (doc.data() as Map<String, dynamic>?) ?? {};
     return Post(
       id: doc.id,
       author: AppUser(
@@ -134,6 +138,7 @@ class Post {
       ),
       text: (data['text'] as String?) ?? '',
       likeCount: (data['likeCount'] as num?)?.toInt() ?? 0,
+      commentCount: (data['commentCount'] as num?)?.toInt() ?? 0,
       isLiked: false, // ditentukan setelah query post_likes
       createdAt: data['createdAt'] is Timestamp
           ? (data['createdAt'] as Timestamp).toDate()
@@ -175,6 +180,7 @@ class Post {
     List<PostReport>? reports,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
+    int? commentCount,
   }) {
     return Post(
       id: id ?? this.id,
@@ -189,6 +195,7 @@ class Post {
               ? alasanLaporan.map((r) => PostReport(reason: r)).toList()
               : this.reports.map((r) => r.copyWith()).toList()),
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
+      commentCount: commentCount ?? _storedCommentCount,
     );
   }
 }

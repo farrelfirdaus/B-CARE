@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/post_model.dart';
 import '../screens/post_detail_screen.dart';
+import 'app_avatar.dart';
 
 /// Card untuk menampilkan postingan yang dilaporkan pada tab "Dilaporkan"
 class ReportedPostCard extends StatefulWidget {
@@ -141,25 +142,12 @@ class _ReportedPostCardState extends State<ReportedPostCard> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Avatar bulat pink lembut berisi inisial
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: _tintedBoxBg,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: _cardBorderColor),
-                        ),
-                        child: Center(
-                          child: Text(
-                            initials,
-                            style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: _magenta,
-                            ),
-                          ),
-                        ),
+                      // Avatar: foto jika ada, atau inisial 2 huruf jika tidak ada
+                      AppAvatar(
+                        user: post.author,
+                        radius: 21,
+                        backgroundColor: _tintedBoxBg,
+                        textColor: _magenta,
                       ),
 
                       const SizedBox(width: 12),

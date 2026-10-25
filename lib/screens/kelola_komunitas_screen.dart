@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/post_model.dart';
 import '../services/community_service.dart';
+import '../widgets/app_avatar.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/reported_post_card.dart';
 import 'laporan_detail_screen.dart';
@@ -47,38 +48,67 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
     return clean[0].toUpperCase();
   }
 
-  /// Menghapus postingan menggunakan ConfirmDeleteDialog terpusat
+  /// Menghapus postingan menggunakan ConfirmDeleteDialog terpusat (soft delete)
   Future<void> _handleHapusPostingan(PostModel post) async {
-    final confirmed = await ConfirmDeleteDialog.show(
-      context,
-      onConfirm: () async {
-        try {
-          Provider.of<CommunityService>(context, listen: false)
+    try {
+      final confirmed = await ConfirmDeleteDialog.show(
+        context,
+        barrierDismissible: false,
+        title: 'Hapus postingan?',
+        message:
+            'Postingan dari ${post.namaPengguna} akan dihapus dan tidak tampil lagi di komunitas.',
+        confirmText: 'Hapus',
+        cancelText: 'Batal',
+        confirmColor: const Color(0xFFD32F2F),
+        onConfirm: () async {
+          await Provider.of<CommunityService>(context, listen: false)
               .hapusPostingan(post.id);
-        } catch (e) {
-          rethrow;
-        }
-      },
-    );
-
-    if (confirmed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Postingan dihapus'),
-          backgroundColor: Color(0xFFD32F2F),
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 2),
-        ),
+        },
       );
+
+      if (confirmed == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Postingan berhasil dihapus'),
+            backgroundColor: Color(0xFFD32F2F),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menghapus postingan: $e'),
+            backgroundColor: const Color(0xFFD32F2F),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
   }
 
-  /// Mengabaikan laporan postingan
+  /// Mengabaikan laporan postingan dengan dialog konfirmasi
   Future<void> _handleAbaikanLaporan(PostModel post) async {
     try {
-      Provider.of<CommunityService>(context, listen: false)
-          .abaikanLaporan(post.id);
-      if (mounted) {
+      final confirmed = await ConfirmDeleteDialog.show(
+        context,
+        barrierDismissible: false,
+        title: 'Abaikan laporan?',
+        message:
+            'Postingan tetap tampil di komunitas dan laporan ditandai selesai.',
+        confirmText: 'Abaikan',
+        cancelText: 'Batal',
+        confirmColor: _magenta,
+        onConfirm: () async {
+          await Provider.of<CommunityService>(context, listen: false)
+              .abaikanLaporan(post.id);
+        },
+      );
+
+      if (confirmed == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Laporan berhasil diabaikan'),
@@ -95,7 +125,7 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
             content: Text('Gagal mengabaikan laporan: $e'),
             backgroundColor: const Color(0xFFD32F2F),
             behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 2),
+            duration: const Duration(seconds: 3),
           ),
         );
       }
@@ -109,8 +139,10 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
   @override
   Widget build(BuildContext context) {
     final service = Provider.of<CommunityService>(context);
-    final allPosts = service.posts;
-    final reportedPosts = service.postinganDilaporkan;
+    // Saring di sisi klien: post yang tidak dihapus (deletedAt kosong / null)
+    final allPosts = service.posts.where((p) => p.deletedAt == null).toList();
+    final reportedPosts =
+        service.postinganDilaporkan.where((p) => p.deletedAt == null).toList();
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -373,25 +405,12 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Kiri: avatar bulat pink pucat berisi inisial 2 huruf nama pengguna
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF0F3),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: _cardBorderColor),
-                ),
-                child: Center(
-                  child: Text(
-                    initials,
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: _magenta, // warna teks magenta
-                    ),
-                  ),
-                ),
+              // Kiri: avatar berupa foto jika ada, atau lingkaran pink inisial 2 huruf jika tidak ada
+              AppAvatar(
+                user: post.author,
+                radius: 21,
+                backgroundColor: const Color(0xFFFFF0F3),
+                textColor: _magenta,
               ),
 
               const SizedBox(width: 12),

@@ -213,8 +213,9 @@ void main() {
       await tester.tap(find.text('Hapus').first);
       await tester.pumpAndSettle();
 
-      // Dialog appears with Figma title
-      expect(find.text('Yakin menghapus postingan ini?'), findsOneWidget);
+      // Dialog appears with title "Hapus postingan?"
+      expect(find.text('Hapus postingan?'), findsOneWidget);
+      expect(find.textContaining('akan dihapus dan tidak tampil lagi di komunitas.'), findsOneWidget);
       expect(find.text('Batal'), findsOneWidget);
 
       // Tap "Batal"
@@ -235,7 +236,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(service.posts.length, initialCount - 1);
-      expect(find.text('Postingan dihapus'), findsOneWidget);
+      expect(find.text('Postingan berhasil dihapus'), findsOneWidget);
     });
 
     testWidgets('Empty state appears when Dilaporkan tab has no posts', (tester) async {
@@ -316,8 +317,26 @@ void main() {
       await tester.tap(find.text('Abaikan Laporan'));
       await tester.pumpAndSettle();
 
+      // Dialog appears with title "Abaikan laporan?"
+      expect(find.text('Abaikan laporan?'), findsOneWidget);
+      expect(
+        find.text(
+          'Postingan tetap tampil di komunitas dan laporan ditandai selesai.',
+        ),
+        findsOneWidget,
+      );
+
+      // Confirm in dialog
+      final dialogAbaikan = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Abaikan'),
+      );
+      await tester.tap(dialogAbaikan);
+      await tester.pumpAndSettle();
+
       expect(reportedPost.alasanLaporan, isEmpty);
       expect(reportedPost.dilaporkan, isFalse);
+      expect(find.text('Laporan berhasil diabaikan'), findsOneWidget);
     });
   });
 }

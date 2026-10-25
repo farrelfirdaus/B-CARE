@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/post_model.dart';
 import '../services/community_service.dart';
+import '../widgets/app_avatar.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 /// Halaman Detail Postingan Laporan di sisi Petugas (Admin)
 class LaporanDetailScreen extends StatelessWidget {
@@ -34,72 +36,92 @@ class LaporanDetailScreen extends StatelessWidget {
     return clean[0].toUpperCase();
   }
 
-  void _confirmDelete(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: Text(
-          'Hapus Postingan',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: _textDark,
+  Future<void> _confirmDelete(BuildContext context) async {
+    try {
+      final confirmed = await ConfirmDeleteDialog.show(
+        context,
+        barrierDismissible: false,
+        title: 'Hapus postingan?',
+        message:
+            'Postingan dari ${post.namaPengguna} akan dihapus dan tidak tampil lagi di komunitas.',
+        confirmText: 'Hapus',
+        cancelText: 'Batal',
+        confirmColor: const Color(0xFFD32F2F),
+        onConfirm: () async {
+          await Provider.of<CommunityService>(context, listen: false)
+              .hapusPostingan(post.id);
+        },
+      );
+
+      if (confirmed == true && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Postingan berhasil dihapus'),
+            backgroundColor: Color(0xFFD32F2F),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
           ),
-        ),
-        content: Text(
-          'Hapus postingan ini?',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            color: const Color(0xFF444444),
+        );
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menghapus postingan: $e'),
+            backgroundColor: const Color(0xFFD32F2F),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text(
-              'Batal',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                color: _textGrey,
-              ),
-            ),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmAbaikan(BuildContext context) async {
+    try {
+      final confirmed = await ConfirmDeleteDialog.show(
+        context,
+        barrierDismissible: false,
+        title: 'Abaikan laporan?',
+        message:
+            'Postingan tetap tampil di komunitas dan laporan ditandai selesai.',
+        confirmText: 'Abaikan',
+        cancelText: 'Batal',
+        confirmColor: _magenta,
+        onConfirm: () async {
+          await Provider.of<CommunityService>(context, listen: false)
+              .abaikanLaporan(post.id);
+        },
+      );
+
+      if (confirmed == true && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Laporan berhasil diabaikan'),
+            backgroundColor: Color(0xFF2E7D32),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
           ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(dialogCtx).pop();
-              Provider.of<CommunityService>(context, listen: false)
-                  .hapusPostingan(post.id);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Postingan dihapus'),
-                  backgroundColor: Color(0xFFD32F2F),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
-                ),
-              );
-              Navigator.of(context).pop();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD32F2F),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: Text(
-              'Hapus',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+        );
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengabaikan laporan: $e'),
+            backgroundColor: const Color(0xFFD32F2F),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
           ),
-        ],
-      ),
-    );
+        );
+      }
+    }
   }
 
   @override
@@ -148,25 +170,12 @@ class LaporanDetailScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      // Avatar bulat pink pucat berisi inisial
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF0F3),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: _cardBorderColor),
-                        ),
-                        child: Center(
-                          child: Text(
-                            initials,
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: _magenta,
-                            ),
-                          ),
-                        ),
+                      // Avatar: foto jika ada, atau lingkaran pink inisial 2 huruf jika tidak ada
+                      AppAvatar(
+                        user: post.author,
+                        radius: 22,
+                        backgroundColor: const Color(0xFFFFF0F3),
+                        textColor: _magenta,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -245,19 +254,7 @@ class LaporanDetailScreen extends StatelessWidget {
                   child: SizedBox(
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () {
-                        Provider.of<CommunityService>(context, listen: false)
-                            .abaikanLaporan(post.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Laporan diabaikan'),
-                            backgroundColor: Color(0xFF2E7D32),
-                            behavior: SnackBarBehavior.floating,
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                        Navigator.of(context).pop();
-                      },
+                      onPressed: () => _confirmAbaikan(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _pinkPucatButton,
                         foregroundColor: Colors.white,

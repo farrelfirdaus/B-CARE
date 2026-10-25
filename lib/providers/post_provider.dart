@@ -418,25 +418,65 @@ class PostProvider extends ChangeNotifier {
 
   // ─── ADMIN ────────────────────────────────────────────────────────────────
 
-  /// Menghapus postingan berdasarkan ID (admin — tidak memerlukan validasi owner)
-  void hapusPostingan(String id) {
+  /// Menghapus postingan berdasarkan ID (admin — soft delete dengan pengisian deletedAt)
+  Future<void> hapusPostingan(String id) async {
+    final postIndex = _posts.indexWhere((p) =>
+        p.id == id ||
+        p.id == 'post_$id' ||
+        (id.startsWith('post_') && p.id == id.substring(5)));
+    final postBackup = postIndex != -1 ? _posts[postIndex] : null;
+
     _posts.removeWhere((p) =>
         p.id == id ||
         p.id == 'post_$id' ||
         (id.startsWith('post_') && p.id == id.substring(5)));
     notifyListeners();
-    // Untuk admin, langsung set deletedAt di Firestore:
+
+    bool hasFirebase = false;
     try {
-      CommunityFirestoreService.softDeletePost(id).catchError((_) {});
+      hasFirebase = Firebase.apps.isNotEmpty;
     } catch (_) {}
+
+    if (!hasFirebase) {
+      return;
+    }
+
+    try {
+      await CommunityFirestoreService.softDeletePost(id);
+    } catch (e, stack) {
+      debugPrint('[PostProvider] hapusPostingan Firestore error: $e\n$stack');
+      if (postBackup != null && !_posts.any((p) => p.id == id)) {
+        if (postIndex <= _posts.length) {
+          _posts.insert(postIndex, postBackup);
+        } else {
+          _posts.add(postBackup);
+        }
+        notifyListeners();
+      }
+      rethrow;
+    }
   }
 
-  /// Mengabaikan laporan (menandai laporan aktif sebagai dismissed)
-  void abaikanLaporan(String id) {
+  /// Mengabaikan laporan (menandai laporan aktif sebagai dismissed di lokal dan Firestore)
+  Future<void> abaikanLaporan(String id) async {
     final post = getPostById(id);
     if (post != null) {
       post.dismissAllReports();
       notifyListeners();
+    }
+
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (hasFirebase) {
+      try {
+        await CommunityFirestoreService.dismissReports(id);
+      } catch (e, stack) {
+        debugPrint('[PostProvider] abaikanLaporan Firestore error: $e\n$stack');
+        rethrow;
+      }
     }
   }
 

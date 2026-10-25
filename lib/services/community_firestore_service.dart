@@ -167,7 +167,7 @@ class CommunityFirestoreService {
     return docRef.id;
   }
 
-  /// Soft delete post (hanya oleh pemilik)
+  /// Soft delete post (oleh pemilik atau admin)
   static Future<void> softDeletePost(String postId) async {
     var uid = currentUserId;
     if (uid.isEmpty && Firebase.apps.isNotEmpty) {
@@ -181,10 +181,12 @@ class CommunityFirestoreService {
 
     final data = doc.data()!;
     final authorId = data['authorId'];
-    final isAllowed = authorId == uid ||
+    final isAdmin = await RoleService.instance.isAdmin();
+    final isAllowed = isAdmin ||
+        authorId == uid ||
         (uid == '5yFEr30QhLhmhYiAYg3ecJ5636J2' && authorId == 'user_carmenita');
     if (!isAllowed) {
-      throw Exception('Tidak diizinkan: bukan milik Anda');
+      throw Exception('Tidak diizinkan: bukan milik Anda dan bukan admin');
     }
 
     await _db.collection(_posts).doc(postId).update({
@@ -255,6 +257,23 @@ class CommunityFirestoreService {
         }
       ]),
     });
+  }
+
+  /// Tandai semua laporan pada post sebagai diabaikan (isDismissed = true)
+  static Future<void> dismissReports(String postId) async {
+    final doc = await _db.collection(_posts).doc(postId).get();
+    if (!doc.exists) return;
+    final data = doc.data()!;
+    final reports = (data['reports'] as List<dynamic>?) ?? [];
+    final updated = reports.map((r) {
+      if (r is Map<String, dynamic>) {
+        final m = Map<String, dynamic>.from(r);
+        m['isDismissed'] = true;
+        return m;
+      }
+      return r;
+    }).toList();
+    await _db.collection(_posts).doc(postId).update({'reports': updated});
   }
 
   // ─── COMMENTS ─────────────────────────────────────────────────────────────

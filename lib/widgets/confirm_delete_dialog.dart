@@ -5,11 +5,21 @@ import 'package:google_fonts/google_fonts.dart';
 class ConfirmDeleteDialog extends StatefulWidget {
   final Future<void> Function()? onConfirm;
   final bool isComment;
+  final String? title;
+  final String? message;
+  final String confirmText;
+  final String cancelText;
+  final Color? confirmColor;
 
   const ConfirmDeleteDialog({
     super.key,
     this.onConfirm,
     this.isComment = false,
+    this.title,
+    this.message,
+    this.confirmText = 'Hapus',
+    this.cancelText = 'Batal',
+    this.confirmColor,
   });
 
   /// Helper statis untuk menampilkan ConfirmDeleteDialog
@@ -19,13 +29,24 @@ class ConfirmDeleteDialog extends StatefulWidget {
     BuildContext context, {
     Future<void> Function()? onConfirm,
     bool isComment = false,
+    String? title,
+    String? message,
+    String confirmText = 'Hapus',
+    String cancelText = 'Batal',
+    Color? confirmColor,
+    bool barrierDismissible = true,
   }) {
     return showDialog<bool>(
       context: context,
-      barrierDismissible: true,
+      barrierDismissible: barrierDismissible,
       builder: (ctx) => ConfirmDeleteDialog(
         onConfirm: onConfirm,
         isComment: isComment,
+        title: title,
+        message: message,
+        confirmText: confirmText,
+        cancelText: cancelText,
+        confirmColor: confirmColor,
       ),
     );
   }
@@ -87,11 +108,11 @@ class _ConfirmDeleteDialogState extends State<ConfirmDeleteDialog> {
                   color: _softPink,
                   shape: BoxShape.circle,
                 ),
-                child: const Center(
+                child: Center(
                   child: Icon(
                     Icons.priority_high_rounded,
                     size: 32,
-                    color: _crimson,
+                    color: widget.confirmColor ?? _crimson,
                   ),
                 ),
               ),
@@ -100,9 +121,10 @@ class _ConfirmDeleteDialogState extends State<ConfirmDeleteDialog> {
 
               // 2. Judul di tengah persis
               Text(
-                widget.isComment
-                    ? 'Yakin menghapus komentar ini?'
-                    : 'Yakin menghapus postingan ini?',
+                widget.title ??
+                    (widget.isComment
+                        ? 'Yakin menghapus komentar ini?'
+                        : 'Yakin menghapus postingan ini?'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
                   fontSize: 16,
@@ -112,12 +134,25 @@ class _ConfirmDeleteDialogState extends State<ConfirmDeleteDialog> {
                 ),
               ),
 
+              if (widget.message != null && widget.message!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  widget.message!,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: const Color(0xFF666666),
+                    height: 1.4,
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 24),
 
-              // 3. Dua tombol dengan lebar sama (equal-width): "Batal" dan "Hapus"
+              // 3. Dua tombol dengan lebar sama (equal-width)
               Row(
                 children: [
-                  // Tombol "Batal": outlined pink lembut
+                  // Tombol Cancel (Batal)
                   Expanded(
                     child: SizedBox(
                       height: 44,
@@ -134,7 +169,7 @@ class _ConfirmDeleteDialogState extends State<ConfirmDeleteDialog> {
                           elevation: 0,
                         ),
                         child: Text(
-                          'Batal',
+                          widget.cancelText,
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
@@ -147,16 +182,17 @@ class _ConfirmDeleteDialogState extends State<ConfirmDeleteDialog> {
 
                   const SizedBox(width: 12),
 
-                  // Tombol "Hapus": solid crimson, teks putih bold
+                  // Tombol Confirm (Hapus / Abaikan)
                   Expanded(
                     child: SizedBox(
                       height: 44,
                       child: ElevatedButton(
                         onPressed: _isDeleting ? null : _handleDelete,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _crimson,
+                          backgroundColor: widget.confirmColor ?? _crimson,
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor: _crimson.withAlpha(160),
+                          disabledBackgroundColor:
+                              (widget.confirmColor ?? _crimson).withAlpha(160),
                           disabledForegroundColor: Colors.white70,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
@@ -173,7 +209,7 @@ class _ConfirmDeleteDialogState extends State<ConfirmDeleteDialog> {
                                 ),
                               )
                             : Text(
-                                'Hapus',
+                                widget.confirmText,
                                 style: GoogleFonts.poppins(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,

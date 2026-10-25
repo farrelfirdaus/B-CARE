@@ -78,3 +78,24 @@ class SkriningHasilInfo {
     return berisiko ? stadiumLanjut : stadiumAwal;
   }
 }
+
+/// Daftar teks 12 pertanyaan skrining kanker payudara bersama
+const Map<int, String> kDaftarPertanyaanSkrining = {
+  1: '1. Berapa usia Anda saat ini?',
+  2: '2. Apakah Anda memiliki riwayat keluarga (ibu, saudara perempuan) yang pernah menderita kanker payudara?',
+  3: '3. Apakah Anda pernah mengalami penyakit atau kelainan pada payudara sebelumnya?',
+  4: '4. Apakah Anda pernah merasakan nyeri atau rasa tidak nyaman pada payudara?',
+  5: '5. Apakah Anda pernah merasakan adanya benjolan pada payudara?',
+  6: '6. Apakah Anda pernah merasakan adanya benjolan pada area ketiak?',
+  7: '7. Apakah terdapat perubahan bentuk atau ukuran payudara secara tiba-tiba?',
+  8: '8. Apakah terdapat cairan yang keluar dari puting (selain ASI), terutama cairan yang bercampur darah?',
+  9: '9. Apakah terdapat perubahan pada puting, seperti tertarik ke dalam (retraksi)?',
+  10: '10. Apakah terdapat luka atau perubahan tekstur kulit pada payudara seperti kulit jeruk (peau d\'orange)?',
+  11: '11. Apakah terdapat kelainan pada payudara? Jika ya, pada sisi mana kelainan tersebut ditemukan?',
+  12: '12. Apakah terdapat benjolan? Jika ya, seberapa besar ukuran benjolan yang Anda rasakan pada payudara?',
+};
+
+/// Mengambil teks pertanyaan skrining berdasarkan indeks 1-12
+String getQuestionTextSkrining(int index) =>
+    kDaftarPertanyaanSkrining[index] ?? '';
+

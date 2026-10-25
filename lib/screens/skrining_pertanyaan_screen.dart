@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/skrining_model.dart';
 import '../services/skrining_api_service.dart';
+import '../services/skrining_repository.dart';
 import '../services/skrining_service.dart';
 import '../utils/imt_helper.dart';
+import '../utils/skrining_helper.dart';
 import '../widgets/skrining_scaffold.dart';
 import 'skrining_hasil_screen.dart';
 
@@ -273,6 +276,9 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
         tanggal: now,
         berisiko: isBerisiko,
         jawaban: _jawaban.toMap(),
+        beratBadan: widget.beratBadan,
+        tinggiBadan: widget.tinggiBadan,
+        nilaiIMT: widget.nilaiIMT,
       );
 
       if (!mounted) return;
@@ -281,6 +287,13 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
       Provider.of<SkriningService>(context, listen: false)
           .tambahRiwayat(riwayatBaru);
 
+      // Simpan ke Firestore tanpa menunggu konfirmasi server
+      unawaited(
+        SkriningRepository().simpan(riwayatBaru).catchError((e) {
+          debugPrint('Gagal menyimpan skrining ke Firestore: $e');
+        }),
+      );
+
       // Navigasi ke halaman Hasil Skrining
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
@@ -288,6 +301,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
             berisiko: isBerisiko,
             tanggal: now,
             nama: 'Carmenita Lestari',
+            riwayat: riwayatBaru,
           ),
         ),
       );
@@ -338,35 +352,55 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
             height: 1.4,
           ),
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              'Batal',
-              style: GoogleFonts.poppins(
-                color: const Color(0xFF757575),
-                fontWeight: FontWeight.w500,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Tombol "Batal": terisi abu-abu kebiruan (#6B7280), teks putih bold
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6B7280),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: Text(
+                  'Batal',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _selesaikanSkrining();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _optionSelectedRose,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+              const SizedBox(width: 12),
+              // Tombol "Coba Lagi": terisi salmon/rose, teks putih bold
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _selesaikanSkrining();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _optionSelectedRose,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: Text(
+                  'Coba Lagi',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ),
-            ),
-            child: Text(
-              'Coba Lagi',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            ],
           ),
         ],
       ),
@@ -658,35 +692,6 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
     );
   }
 
-  /// Daftar Teks 12 Pertanyaan (Isi teks tetap persis seperti semula)
-  String _getQuestionText(int index) {
-    switch (index) {
-      case 1:
-        return '1. Berapa usia Anda saat ini?';
-      case 2:
-        return '2. Apakah Anda memiliki riwayat keluarga (ibu, saudara perempuan) yang pernah menderita kanker payudara?';
-      case 3:
-        return '3. Apakah Anda pernah mengalami penyakit atau kelainan pada payudara sebelumnya?';
-      case 4:
-        return '4. Apakah Anda pernah merasakan nyeri atau rasa tidak nyaman pada payudara?';
-      case 5:
-        return '5. Apakah Anda pernah merasakan adanya benjolan pada payudara?';
-      case 6:
-        return '6. Apakah Anda pernah merasakan adanya benjolan pada area ketiak?';
-      case 7:
-        return '7. Apakah terdapat perubahan bentuk atau ukuran payudara secara tiba-tiba?';
-      case 8:
-        return '8. Apakah terdapat cairan yang keluar dari puting (selain ASI), terutama cairan yang bercampur darah?';
-      case 9:
-        return '9. Apakah terdapat perubahan pada puting, seperti tertarik ke dalam (retraksi)?';
-      case 10:
-        return '10. Apakah terdapat luka atau perubahan tekstur kulit pada payudara seperti kulit jeruk (peau d\'orange)?';
-      case 11:
-        return '11. Apakah terdapat kelainan pada payudara? Jika ya, pada sisi mana kelainan tersebut ditemukan?';
-      case 12:
-        return '12. Apakah terdapat benjolan? Jika ya, seberapa besar ukuran benjolan yang Anda rasakan pada payudara?';
-      default:
-        return '';
-    }
-  }
+  /// Daftar Teks 12 Pertanyaan (diambil dari konstanta bersama di lib/utils/skrining_helper.dart)
+  String _getQuestionText(int index) => getQuestionTextSkrining(index);
 }

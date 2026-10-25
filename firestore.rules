@@ -70,5 +70,10 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && request.auth.uid == userId;
     }
+
+    // Riwayat skrining mandiri pengguna
+    match /users/{uid}/skrining/{docId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
   }
 }

@@ -13,6 +13,7 @@ import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/pink_blob_background.dart';
+import '../services/skrining_repository.dart';
 import 'artikel_detail_screen.dart';
 import 'artikel_screen.dart';
 import 'edukasi_screen.dart';
@@ -20,11 +21,11 @@ import 'faskes_screen.dart';
 import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
 import 'notifikasi_screen.dart';
+import 'petugas_pasien_detail_screen.dart';
 import 'post_detail_screen.dart';
 import 'profil_screen.dart';
-import 'riwayat_skrining_screen.dart';
 import 'sadari_screen.dart';
-import 'skrining_hasil_screen.dart';
+import 'skrining_riwayat_screen.dart';
 import 'skrining_screen.dart';
 
 /// Data Model untuk Item Menu Utama
@@ -523,227 +524,294 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   /// 5. Riwayat Skrining Section
-  Widget _buildRiwayatSkriningSection(List<SkriningRiwayat> riwayatList) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Riwayat Skrining',
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: _sectionTitle,
-              ),
-            ),
-            if (riwayatList.isNotEmpty)
-              InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const RiwayatSkriningScreen(),
+  Widget _buildRiwayatSkriningSection(List<SkriningRiwayat> fallbackLocalList) {
+    return StreamBuilder<List<SkriningRiwayat>>(
+      stream: SkriningRepository().streamTerbaru(2),
+      builder: (context, snapshot) {
+        List<SkriningRiwayat> items;
+        if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          items = snapshot.data!;
+        } else if (snapshot.connectionState == ConnectionState.waiting &&
+            fallbackLocalList.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildRiwayatHeader(hasItems: false),
+              const SizedBox(height: 10),
+              const SizedBox(
+                height: 50,
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _primary,
                     ),
-                  );
-                },
-                child: Text(
-                  'Lihat semua',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: _accentLink,
                   ),
                 ),
               ),
-          ],
-        ),
-        const SizedBox(height: 10),
+            ],
+          );
+        } else if (snapshot.hasError && fallbackLocalList.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildRiwayatHeader(hasItems: false),
+              const SizedBox(height: 10),
+              Center(
+                child: Text(
+                  'Gagal memuat riwayat skrining',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: const Color(0xFF757575),
+                  ),
+                ),
+              ),
+            ],
+          );
+        } else {
+          items = fallbackLocalList.take(2).toList();
+        }
 
-        // Jika belum ada riwayat, tampilkan banner: tinggi ~81 dp, radius 16, latar banner_daun_pink.png
-        if (riwayatList.isEmpty)
-          Container(
-            width: double.infinity,
-            height: 81,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Stack(
+        final bool hasItems = items.isNotEmpty;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildRiwayatHeader(hasItems: hasItems),
+            const SizedBox(height: 10),
+            if (!hasItems)
+              _buildEmptyRiwayatBanner()
+            else
+              Column(
                 children: [
-                  Positioned.fill(
-                    child: Image.asset(
-                      'assets/images/banner_daun_pink.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (ctx, err, stack) => Image.asset(
-                        'assets/images/banner_daun_pink.png.png',
-                        fit: BoxFit.cover,
-                        errorBuilder: (c, e, s) => Container(
-                          color: const Color(0xFFFFF0F3),
-                        ),
-                      ),
+                  for (int i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    _buildRiwayatCard(items[i]),
+                  ],
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildRiwayatHeader({required bool hasItems}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          'Riwayat Skrining',
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: _sectionTitle,
+          ),
+        ),
+        if (hasItems)
+          InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const SkriningRiwayatScreen(),
+                ),
+              );
+            },
+            child: Text(
+              'Lihat semua',
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _accentLink,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildRiwayatCard(SkriningRiwayat item) {
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PetugasPasienDetailScreen(
+              riwayat: item,
+              kembaliKeBeranda: false,
+            ),
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _primary.withValues(alpha: 0.7),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: item.berisiko
+                    ? const Color(0xFFFFF0F3)
+                    : const Color(0xFFFFF8E1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                item.berisiko
+                    ? Icons.warning_amber_rounded
+                    : Icons.check_circle_outline_rounded,
+                color: item.berisiko
+                    ? const Color(0xFFD93A3A)
+                    : const Color(0xFFF29F05),
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.berisiko ? 'Stadium Lanjut' : 'Stadium Awal',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF222222),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'Belum ada riwayat skrining',
-                                style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: _accentLink,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Mulai skrining sekarang untuk memantau kesehatan payudaramu!',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 10,
-                                  color: const Color(0xFF6F6567),
-                                  height: 1.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        InkWell(
-                          onTap: () {
-                            setState(() {
-                              _selectedNavIndex = 1;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            width: 89,
-                            height: 23,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: _primary, width: 1),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              'Mulai >',
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: _accentLink,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 2),
+                  Text(
+                    'Skrining pada ${item.tanggal.day}/${item.tanggal.month}/${item.tanggal.year}',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      color: const Color(0xFF757575),
                     ),
                   ),
                 ],
               ),
             ),
-          )
-        else
-          Builder(
-            builder: (context) {
-              final item = riwayatList.first;
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
+            Container(
+              width: 22,
+              height: 22,
+              decoration: const BoxDecoration(
+                color: _primary,
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 11,
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: _primary.withValues(alpha: 0.7),
-                    width: 1,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyRiwayatBanner() {
+    return Container(
+      width: double.infinity,
+      height: 81,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/banner_daun_pink.png',
+                fit: BoxFit.cover,
+                errorBuilder: (ctx, err, stack) => Image.asset(
+                  'assets/images/banner_daun_pink.png.png',
+                  fit: BoxFit.cover,
+                  errorBuilder: (c, e, s) => Container(
+                    color: const Color(0xFFFFF0F3),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFFF0F3),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        item.berisiko
-                            ? Icons.warning_amber_rounded
-                            : Icons.check_circle_outline_rounded,
-                        color: item.berisiko ? _primary : Colors.green,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.berisiko
-                                ? 'Perlu Pemeriksaan Lebih Lanjut'
-                                : 'Kondisi Cenderung Normal',
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF222222),
-                            ),
+              ),
+            ),
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Belum ada riwayat skrining',
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: _accentLink,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Skrining pada ${item.tanggal.day}/${item.tanggal.month}/${item.tanggal.year}',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              color: const Color(0xFF757575),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SkriningHasilScreen(
-                              berisiko: item.berisiko,
-                              tanggal: item.tanggal,
-                              nama: item.nama,
-                              isReadOnly: true,
-                            ),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        decoration: const BoxDecoration(
-                          color: _primary,
-                          shape: BoxShape.circle,
                         ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 11,
-                            color: Colors.white,
+                        const SizedBox(height: 3),
+                        Text(
+                          'Mulai skrining sekarang untuk memantau kesehatan payudaramu!',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            color: const Color(0xFF6F6567),
+                            height: 1.3,
                           ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        _selectedNavIndex = 1;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      width: 89,
+                      height: 23,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _primary, width: 1),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Mulai >',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: _accentLink,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              );
-            },
-          ),
-      ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

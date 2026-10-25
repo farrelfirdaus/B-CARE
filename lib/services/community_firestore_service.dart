@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
+import 'preference_service.dart';
 
 /// Service layer untuk semua operasi Cloud Firestore pada B-Care Community.
 /// Menyediakan CRUD Firestore, real-time streams, per-user likes, dan soft delete.
@@ -37,34 +38,45 @@ class CommunityFirestoreService {
     }
   }
 
-  /// Membuat AppUser dari data profil Firebase Auth + Firestore (jika ada)
+  /// Membuat AppUser dari data profil akun yang sedang login (sumber sama dengan halaman Profil: PreferenceService)
   static Future<AppUser> getCurrentAppUser() async {
+    final prefUser = PreferenceService.instance.currentUser;
+    final fallbackName = prefUser.fullName.trim().isNotEmpty
+        ? prefUser.fullName.trim()
+        : 'Carmenita Lestari';
+
     final fbUser = currentFirebaseUser;
     if (fbUser == null) {
-      return AppUser(id: 'anonymous', name: 'Pengguna', avatarUrl: '');
+      return AppUser(
+        id: 'user_carmenita',
+        name: fallbackName,
+        avatarUrl: '', // Inisial CL akan dirender oleh AppAvatar
+      );
     }
 
-    // Coba ambil data tambahan dari koleksi 'users'
+    // Coba ambil data profil tambahan dari koleksi 'users'
     try {
       final doc = await _db.collection('users').doc(fbUser.uid).get();
       if (doc.exists) {
         final data = doc.data()!;
         final firstName = (data['firstName'] as String?) ?? '';
         final lastName = (data['lastName'] as String?) ?? '';
-        final fullName =
-            '$firstName $lastName'.trim().isEmpty ? 'Pengguna' : '$firstName $lastName'.trim();
+        final fullName = '$firstName $lastName'.trim();
         return AppUser(
           id: fbUser.uid,
-          name: fullName,
+          name: fullName.isNotEmpty ? fullName : fallbackName,
           avatarUrl: (data['avatarUrl'] as String?) ?? '',
         );
       }
     } catch (_) {}
 
-    // Fallback ke displayName Firebase Auth
+    // Fallback: nama dari Firebase Auth displayName atau PreferenceService
+    final displayName = fbUser.displayName?.trim() ?? '';
+    final name = displayName.isNotEmpty ? displayName : fallbackName;
+
     return AppUser(
       id: fbUser.uid,
-      name: fbUser.displayName ?? fbUser.email?.split('@').first ?? 'Pengguna',
+      name: name,
       avatarUrl: fbUser.photoURL ?? '',
     );
   }

@@ -57,6 +57,7 @@ class PostProvider extends ChangeNotifier {
     // Muat user saat ini
     try {
       _currentUser = await CommunityFirestoreService.getCurrentAppUser();
+      notifyListeners();
     } catch (_) {}
 
     // Mulai dengarkan stream posts dari Firestore

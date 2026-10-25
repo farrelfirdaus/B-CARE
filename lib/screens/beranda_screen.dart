@@ -1074,69 +1074,55 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Kiri: ikon gelembung chat solid warna primer 36 dp dengan hati putih kecil di tengahnya
-                      SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: const [
-                            Icon(
-                              Icons.chat_bubble_rounded,
-                              color: _primary,
-                              size: 36,
-                            ),
-                            Padding(
-                              padding: EdgeInsets.only(bottom: 3),
-                              child: Icon(
-                                Icons.favorite_rounded,
-                                color: Colors.white,
-                                size: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      // Tengah: cuplikan teks 2 baris, lalu avatar bulat + nama + jumlah like/komentar
+                      // Konten kartu (Avatar + Nama di atas, Teks 2 baris lebar penuh, Suka & Komentar di bawah)
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              post.text,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
-                                fontSize: 10.5,
-                                color: const Color(0xFF666666),
-                                height: 1.35,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
+                            // Baris pertama: Avatar + Nama Penulis
                             Row(
                               children: [
                                 AppAvatar(
                                   user: post.author,
-                                  radius: 9,
+                                  radius: 10,
                                   fontSize: 9,
                                   textColor: _primary,
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 7),
                                 Expanded(
                                   child: Text(
                                     post.author.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
                                       color: const Color(0xFF333333),
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+
+                            // Baris kedua: Teks post terpotong 2 baris (lebar kartu penuh)
+                            Text(
+                              post.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                color: const Color(0xFF666666),
+                                height: 1.35,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+
+                            // Baris ketiga: Jumlah suka dan komentar di bagian bawah
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                                 // Jumlah like
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -1160,7 +1146,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 // Jumlah komentar
                                 Row(
                                   mainAxisSize: MainAxisSize.min,

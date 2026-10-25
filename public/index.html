@@ -24,18 +24,18 @@
   <style>
     :root {
       --primary-pink: #D9536B;
+      --primary-pink-dark: #D36F7C;
       --primary-light: #FF6F91;
       --primary-hover: #C23B54;
       --bg-cream: #FFF5F7;
       --surface-card: #FFFFFF;
       --border-pink: #FCE4EC;
       --border-card: #F8BBD0;
-      --text-main: #1F2937;
-      --text-muted: #6B7280;
+      --text-main: #2B2B2B;
+      --text-secondary: #8A8A8A;
       --text-light: #9CA3AF;
-      --yellow-accent: #EAB308;
-      --yellow-badge-bg: #FEF9C3;
-      --yellow-badge-text: #854D0E;
+      --badge-pink-bg: #FFF0F3;
+      --badge-pink-text: #D36F7C;
     }
 
     * {
@@ -66,7 +66,7 @@
       align-items: center;
     }
 
-    /* Logo Aplikasi */
+    /* 1. Logo Aplikasi */
     .app-logo-wrapper {
       margin-bottom: 16px;
       position: relative;
@@ -82,7 +82,7 @@
       display: block;
     }
 
-    /* Judul Besar */
+    /* 2. Judul Besar */
     .hero-title {
       font-size: 20px;
       font-weight: 800;
@@ -94,7 +94,7 @@
       letter-spacing: -0.01em;
     }
 
-    /* Kartu Utama */
+    /* 3. Kartu Utama */
     .card {
       background: var(--surface-card);
       border-radius: 24px;
@@ -115,31 +115,42 @@
       position: relative;
     }
 
-    .author-row {
+    /* Susunan Header seperti di Aplikasi: Avatar + Nama + Waktu di kiri, Label B-Care di kanan atas */
+    .post-header-row {
       display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: space-between;
+      gap: 10px;
       margin-bottom: 12px;
     }
 
+    .author-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
     .author-avatar {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
       object-fit: cover;
       flex-shrink: 0;
+      border: 1px solid #FCE4EC;
     }
 
     .avatar-fallback {
-      background: linear-gradient(135deg, var(--primary-light), var(--primary-pink));
-      color: #FFFFFF;
+      background-color: var(--badge-pink-bg);
+      color: var(--primary-pink-dark);
       font-weight: 700;
-      font-size: 15px;
+      font-size: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
       text-transform: uppercase;
-      box-shadow: 0 4px 10px rgba(217, 83, 107, 0.25);
+      letter-spacing: 0.5px;
     }
 
     .author-meta {
@@ -151,7 +162,7 @@
     .author-name {
       font-size: 15px;
       font-weight: 700;
-      color: #2D151D;
+      color: #2B2B2B;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -159,15 +170,40 @@
 
     .post-time {
       font-size: 12px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       margin-top: 2px;
+    }
+
+    /* Label B-Care persis seperti widget di aplikasi (pill pink muda, pita kuning, tulisan B-Care pink) */
+    .bcare-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background-color: var(--badge-pink-bg);
+      color: var(--primary-pink-dark);
+      padding: 4px 9px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+      line-height: 1.2;
+    }
+
+    .bcare-pill-badge .ribbon-icon {
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .bcare-pill-badge .badge-text {
+      color: var(--primary-pink-dark);
+      font-weight: 600;
     }
 
     /* Isi post dipotong 5-6 baris dengan ... */
     .post-content {
-      font-size: 14px;
-      line-height: 1.55;
-      color: #374151;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: #2B2B2B;
       margin-bottom: 14px;
       display: -webkit-box;
       -webkit-line-clamp: 5;
@@ -178,57 +214,34 @@
       white-space: pre-line;
     }
 
-    /* Stats & Badge Bar */
-    .post-footer-bar {
+    /* Baris Suka dan Komentar: Satu baris, ikon SVG outline tipis modern ~20px + angka tanpa kata suka/komentar/emoji */
+    .post-stats-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 20px;
       padding-top: 10px;
-      border-top: 1px dashed #FCE4EC;
-    }
-
-    .post-stats {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #4B5563;
+      border-top: 1px solid #F0E4E6;
     }
 
     .stat-item {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
     }
 
     .stat-icon {
-      width: 14px;
-      height: 14px;
-      vertical-align: middle;
-      display: inline-block;
+      width: 20px;
+      height: 20px;
+      stroke: #8A8A8A;
+      flex-shrink: 0;
+      display: block;
     }
 
-    /* Label Komunitas di pojok kanan bawah */
-    .community-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--yellow-badge-bg);
-      color: var(--yellow-badge-text);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 999px;
-      border: 1px solid #FEF08A;
-      flex-shrink: 0;
-    }
-
-    .ribbon-svg {
-      width: 13px;
-      height: 13px;
-      fill: var(--yellow-accent);
-      flex-shrink: 0;
+    .stat-count {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #777777;
+      line-height: 1;
     }
 
     /* Tombol Utama: Instal B-Care */
@@ -326,8 +339,8 @@
     }
 
     .sk-avatar {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
     }
 
@@ -340,6 +353,12 @@
     .sk-time {
       height: 10px;
       width: 70px;
+    }
+
+    .sk-badge {
+      width: 64px;
+      height: 22px;
+      border-radius: 12px;
     }
 
     .sk-line {
@@ -384,7 +403,7 @@
 
     .unavailable-desc {
       font-size: 13px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       line-height: 1.5;
     }
 
@@ -412,12 +431,15 @@
       <div id="postPreviewContainer">
         <!-- Skeleton Loading Awal -->
         <div class="post-box" id="skeletonCard">
-          <div class="author-row">
-            <div class="skeleton sk-avatar"></div>
-            <div class="author-meta">
-              <div class="skeleton sk-title"></div>
-              <div class="skeleton sk-time"></div>
+          <div class="post-header-row">
+            <div class="author-info">
+              <div class="skeleton sk-avatar"></div>
+              <div class="author-meta">
+                <div class="skeleton sk-title"></div>
+                <div class="skeleton sk-time"></div>
+              </div>
             </div>
+            <div class="skeleton sk-badge"></div>
           </div>
           <div style="margin-top: 14px;">
             <div class="skeleton sk-line"></div>
@@ -482,13 +504,28 @@
         .replace(/'/g, '&#039;');
     }
 
+    // Ekstraksi 2 huruf inisial nama (seperti Carmenita Lestari -> CL)
     function getInitials(name) {
-      if (!name) return 'B';
+      if (!name) return 'BC';
       const parts = name.trim().split(/\s+/);
+      if (parts.length === 0 || !parts[0]) return 'BC';
       if (parts.length === 1) {
-        return parts[0].substring(0, 2).toUpperCase();
+        return parts[0].substring(0, Math.min(2, parts[0].length)).toUpperCase();
       }
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+
+    // Pemetaan avatar lokal aplikasi ke URL hosting publik
+    function resolveAvatarUrl(url) {
+      if (!url) return '';
+      const clean = url.trim();
+      if (!clean) return '';
+      if (clean.startsWith('http://') || clean.startsWith('https://')) {
+        return clean;
+      }
+      // Hapus leading slash jika ada
+      const pathOnly = clean.replace(/^\/+/, '');
+      return '/' + pathOnly;
     }
 
     function formatRelativeTime(createdAt) {
@@ -514,8 +551,9 @@
       const diffDay = Math.floor(diffHour / 24);
 
       if (diffMin < 1) return 'Baru saja';
-      if (diffMin < 60) return `${diffMin} menit lalu`;
+      if (diffMin < 60) return `${diffMin} mnt lalu`;
       if (diffHour < 24) return `${diffHour} jam lalu`;
+      if (diffDay === 1) return 'Kemarin';
       if (diffDay < 7) return `${diffDay} hari lalu`;
       if (diffDay < 30) return `${Math.floor(diffDay / 7)} minggu lalu`;
       return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -529,46 +567,47 @@
       const likes = typeof likeCount === 'number' ? likeCount : 0;
       const comments = typeof commentCount === 'number' ? commentCount : 0;
 
-      const isWebUrl = avatarUrl && (avatarUrl.startsWith('http://') || avatarUrl.startsWith('https://'));
-      const avatarHtml = isWebUrl
-        ? `<img src="${escapeHtml(avatarUrl)}" alt="${safeName}" class="author-avatar" onerror="this.outerHTML='<div class=\\'author-avatar avatar-fallback\\'>${initials}</div>'">`
+      const resolvedAvatar = resolveAvatarUrl(avatarUrl);
+      const avatarHtml = resolvedAvatar
+        ? `<img src="${escapeHtml(resolvedAvatar)}" alt="${safeName}" class="author-avatar" onerror="this.outerHTML='<div class=\\'author-avatar avatar-fallback\\'>${initials}</div>'">`
         : `<div class="author-avatar avatar-fallback">${initials}</div>`;
 
       return `
         <div class="post-box">
-          <div class="author-row">
-            ${avatarHtml}
-            <div class="author-meta">
-              <span class="author-name">${safeName}</span>
-              <span class="post-time">${timeStr}</span>
+          <!-- Header: Avatar + Nama + Waktu di Kiri, Label B-Care di Kanan Atas -->
+          <div class="post-header-row">
+            <div class="author-info">
+              ${avatarHtml}
+              <div class="author-meta">
+                <span class="author-name">${safeName}</span>
+                <span class="post-time">${timeStr}</span>
+              </div>
+            </div>
+
+            <!-- Label B-Care (Pill pink muda, pita kuning di kiri, tulisan B-Care pink) -->
+            <div class="bcare-pill-badge">
+              <span class="ribbon-icon">🎗️</span>
+              <span class="badge-text">B-Care</span>
             </div>
           </div>
 
+          <!-- Konten Teks Postingan (dipotong 5 baris dengan ...) -->
           <div class="post-content">${safeText}</div>
 
-          <div class="post-footer-bar">
-            <div class="post-stats">
-              <span class="stat-item">
-                <svg class="stat-icon" viewBox="0 0 24 24" fill="#D9536B">
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                </svg>
-                ${likes} suka
-              </span>
-              <span>&bull;</span>
-              <span class="stat-item">
-                <svg class="stat-icon" viewBox="0 0 24 24" fill="#6B7280">
-                  <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>
-                </svg>
-                ${comments} komentar
-              </span>
+          <!-- Baris Suka & Komentar (Satu baris, ikon SVG outline tipis modern ~20px + angka tanpa kata suka/komentar) -->
+          <div class="post-stats-row">
+            <div class="stat-item">
+              <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="#8A8A8A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+              <span class="stat-count">${likes}</span>
             </div>
 
-            <!-- Label Pojok Kanan Bawah: B-Care Community dengan Pita Kuning -->
-            <div class="community-badge">
-              <svg class="ribbon-svg" viewBox="0 0 24 24">
-                <path d="M12 2C9.24 2 7 4.24 7 7c0 3.2 2.7 6.4 4.14 8.04L7.5 21.5l4.5-2 4.5 2-3.64-6.46C14.3 13.4 17 10.2 17 7c0-2.76-2.24-5-5-5zm0 2.5c1.38 0 2.5 1.12 2.5 2.5 0 1.9-1.6 4.3-2.5 5.5-0.9-1.2-2.5-3.6-2.5-5.5 0-1.38 1.12-2.5 2.5-2.5z"/>
+            <div class="stat-item">
+              <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="#8A8A8A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
               </svg>
-              <span>B-Care Community</span>
+              <span class="stat-count">${comments}</span>
             </div>
           </div>
         </div>

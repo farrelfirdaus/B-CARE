@@ -206,61 +206,70 @@ class PostCard extends StatelessWidget {
                     ),
                   ),
 
-                  // Menu titik tiga jika milik user sendiri
-                  if (effectiveUserId.isNotEmpty &&
-                      (post.author.id == effectiveUserId ||
-                          (effectiveUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
-                              post.author.id == 'user_carmenita') ||
-                          (effectiveUserId == 'user_carmenita' &&
-                              post.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2'))) ...[
-                    PopupMenuButton<String>(
-                      icon: const Icon(
-                        Icons.more_vert_rounded,
-                        size: 20,
-                        color: AppTheme.textSecondary,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      onSelected: (value) {
-                        if (value == 'delete') _deletePost(context);
-                      },
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(Icons.delete_outline_rounded,
-                                  color: Colors.redAccent, size: 18),
-                              SizedBox(width: 8),
-                              Text(
-                                'Hapus',
-                                style: TextStyle(color: Colors.redAccent),
-                              ),
-                            ],
+                  // Kanan atas: Badge Pita Peduli untuk semua post + Menu titik tiga (jika pemilik post)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Badge Pita Peduli (selalu tampil untuk semua post)
+                      Container(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.softPinkBg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          '🎗️ B-Care',
+                          style: TextStyle(
+                            color: AppTheme.primaryPinkDark,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
-                  ] else ...[
-                    // Badge Pita Peduli (tampil jika bukan milik sendiri)
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.softPinkBg,
-                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Text(
-                        '🎗️ B-Care',
-                        style: TextStyle(
-                          color: AppTheme.primaryPinkDark,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+
+                      // Menu titik tiga jika milik user sendiri (di sebelah kanan label)
+                      if (effectiveUserId.isNotEmpty &&
+                          (post.author.id == effectiveUserId ||
+                              (effectiveUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
+                                  post.author.id == 'user_carmenita') ||
+                              (effectiveUserId == 'user_carmenita' &&
+                                  post.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2'))) ...[
+                        const SizedBox(width: 2),
+                        PopupMenuButton<String>(
+                          icon: const Icon(
+                            Icons.more_vert_rounded,
+                            size: 20,
+                            color: AppTheme.textSecondary,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          onSelected: (value) {
+                            if (value == 'delete') _deletePost(context);
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_outline_rounded,
+                                      color: Colors.redAccent, size: 18),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Hapus',
+                                    style: TextStyle(color: Colors.redAccent),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ),
-                  ],
+                      ],
+                    ],
+                  ),
                 ],
               ),
 

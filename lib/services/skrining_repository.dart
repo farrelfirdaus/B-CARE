@@ -1,22 +1,24 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/skrining_model.dart';
 
 /// Repository untuk mengelola persistensi dan sinkronisasi data skrining ke Firebase Firestore
 class SkriningRepository {
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
+  final FirebaseFirestore? _firestore;
+  final FirebaseAuth? _auth;
 
   SkriningRepository({
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance;
+  })  : _firestore = firestore ?? (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null),
+        _auth = auth ?? (Firebase.apps.isNotEmpty ? FirebaseAuth.instance : null);
 
   /// Mengambil UID pengguna aktif atau melakukan login anonim bila belum login
   Future<String?> _resolveUserId() async {
+    if (_auth == null) return null;
     final user = _auth.currentUser;
     if (user != null) {
       return user.uid;
@@ -39,6 +41,7 @@ class SkriningRepository {
 
   /// Menyimpan hasil skrining ke subkoleksi Firestore: users/{uid}/skrining/{riwayat.id}
   Future<void> simpan(SkriningRiwayat riwayat) async {
+    if (_firestore == null) return;
     try {
       final uid = await _resolveUserId();
       if (uid == null || uid.isEmpty) {
@@ -67,6 +70,9 @@ class SkriningRepository {
   /// Stream daftar riwayat skrining terbaru dengan batasan limit dokumen
   /// Diurutkan berdasarkan tanggal terbaru (satu field tunggal tanpa indeks komposit)
   Stream<List<SkriningRiwayat>> streamTerbaru(int limit) {
+    if (_auth == null || _firestore == null) {
+      return Stream.value(<SkriningRiwayat>[]);
+    }
     final currentUid = _auth.currentUser?.uid;
     if (currentUid != null && currentUid.isNotEmpty) {
       return _firestore
@@ -101,6 +107,9 @@ class SkriningRepository {
   /// Stream seluruh daftar riwayat skrining dari dokumen terbaru
   /// Diurutkan berdasarkan tanggal terbaru (satu field tunggal tanpa indeks komposit)
   Stream<List<SkriningRiwayat>> streamSemua() {
+    if (_auth == null || _firestore == null) {
+      return Stream.value(<SkriningRiwayat>[]);
+    }
     final currentUid = _auth.currentUser?.uid;
     if (currentUid != null && currentUid.isNotEmpty) {
       return _firestore

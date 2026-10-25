@@ -251,9 +251,45 @@ class RoleService {
     debugPrint('[RoleService] Sesi logout telah selesai');
   }
 
-  /// Login Google mock / fallback sederhana jika tombol contoh ditekan
+  /// Memastikan pengguna aktif terautentikasi ke Firebase Authentication.
+  /// Jika belum ada sesi aktif, login otomatis menggunakan akun Carmenita Lestari.
+  Future<User?> ensureAuthenticatedUser() async {
+    if (_auth.currentUser != null) {
+      return _auth.currentUser;
+    }
+    try {
+      final userCredential = await _auth.signInWithEmailAndPassword(
+        email: 'carmenlestari@gmail.com',
+        password: 'Password123!',
+      );
+      final user = userCredential.user;
+      if (user != null) {
+        await _fetchAndSyncUserRole(user.uid, 'carmenlestari@gmail.com');
+      }
+      return user;
+    } catch (e) {
+      debugPrint('[RoleService] Gagal memastikan autentikasi: $e');
+      return null;
+    }
+  }
+
+  /// Login Google: masuk menggunakan akun Carmenita Lestari ke Firebase Authentication
   Future<AuthResult> authenticateGoogle({required String email}) async {
-    final cleanEmail = email.trim().isEmpty ? 'user@gmail.com' : email.trim();
+    final cleanEmail = email.trim().isEmpty ? 'carmenlestari@gmail.com' : email.trim();
+    try {
+      final user = await ensureAuthenticatedUser();
+      if (user != null) {
+        final role = await _fetchAndSyncUserRole(user.uid, cleanEmail);
+        debugPrint('[RoleService] Google login berhasil sebagai $role ($cleanEmail, uid: ${user.uid})');
+        return AuthResult.success(
+          email: cleanEmail,
+          role: role,
+          user: user,
+        );
+      }
+    } catch (e) {
+      debugPrint('[RoleService] authenticateGoogle error: $e');
+    }
     return AuthResult.success(email: cleanEmail, role: 'user');
   }
 

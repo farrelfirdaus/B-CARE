@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import '../admin/role_service.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../models/post.dart';
@@ -45,10 +46,15 @@ class CommunityFirestoreService {
         ? prefUser.fullName.trim()
         : 'Carmenita Lestari';
 
+    // Pastikan Firebase Auth sudah terhubung jika Firebase tersedia
+    if (Firebase.apps.isNotEmpty && _auth.currentUser == null) {
+      await RoleService.instance.ensureAuthenticatedUser();
+    }
+
     final fbUser = currentFirebaseUser;
     if (fbUser == null) {
       return AppUser(
-        id: 'user_carmenita',
+        id: '5yFEr30QhLhmhYiAYg3ecJ5636J2',
         name: fallbackName,
         avatarUrl: '', // Inisial CL akan dirender oleh AppAvatar
       );
@@ -76,7 +82,7 @@ class CommunityFirestoreService {
 
     return AppUser(
       id: fbUser.uid,
-      name: name,
+      name: name.isNotEmpty ? name : 'Carmenita Lestari',
       avatarUrl: fbUser.photoURL ?? '',
     );
   }
@@ -163,14 +169,21 @@ class CommunityFirestoreService {
 
   /// Soft delete post (hanya oleh pemilik)
   static Future<void> softDeletePost(String postId) async {
-    final uid = currentUserId;
+    var uid = currentUserId;
+    if (uid.isEmpty && Firebase.apps.isNotEmpty) {
+      final user = await RoleService.instance.ensureAuthenticatedUser();
+      uid = user?.uid ?? '';
+    }
     if (uid.isEmpty) throw Exception('Tidak terautentikasi');
 
     final doc = await _db.collection(_posts).doc(postId).get();
     if (!doc.exists) throw Exception('Post tidak ditemukan');
 
     final data = doc.data()!;
-    if (data['authorId'] != uid) {
+    final authorId = data['authorId'];
+    final isAllowed = authorId == uid ||
+        (uid == '5yFEr30QhLhmhYiAYg3ecJ5636J2' && authorId == 'user_carmenita');
+    if (!isAllowed) {
       throw Exception('Tidak diizinkan: bukan milik Anda');
     }
 
@@ -181,14 +194,21 @@ class CommunityFirestoreService {
 
   /// Batalkan soft delete post (restore)
   static Future<void> restorePost(String postId) async {
-    final uid = currentUserId;
+    var uid = currentUserId;
+    if (uid.isEmpty && Firebase.apps.isNotEmpty) {
+      final user = await RoleService.instance.ensureAuthenticatedUser();
+      uid = user?.uid ?? '';
+    }
     if (uid.isEmpty) throw Exception('Tidak terautentikasi');
 
     final doc = await _db.collection(_posts).doc(postId).get();
     if (!doc.exists) throw Exception('Post tidak ditemukan');
 
     final data = doc.data()!;
-    if (data['authorId'] != uid) {
+    final authorId = data['authorId'];
+    final isAllowed = authorId == uid ||
+        (uid == '5yFEr30QhLhmhYiAYg3ecJ5636J2' && authorId == 'user_carmenita');
+    if (!isAllowed) {
       throw Exception('Tidak diizinkan: bukan milik Anda');
     }
 

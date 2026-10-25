@@ -116,6 +116,9 @@ class PostProvider extends ChangeNotifier {
   /// Pesan error
   String get errorMessage => _errorMessage;
 
+  /// ID postingan terakhir yang dihapus untuk pembatalan (undo)
+  String? get lastDeletedPostId => _lastDeletedPostId;
+
   // ─── Refresh ──────────────────────────────────────────────────────────────
 
   /// Refresh paksa user data (misalnya setelah login)
@@ -232,11 +235,13 @@ class PostProvider extends ChangeNotifier {
     }
 
     try {
+      _currentUser = await CommunityFirestoreService.getCurrentAppUser();
+
       final docId = await CommunityFirestoreService.createPost(
         author: _currentUser,
         text: text.trim(),
       );
-      // Buat post lokal optimistik di posisi paling atas jika belum masuk dari stream
+      // Buat post lokal di posisi paling atas jika belum masuk dari stream
       if (!_posts.any((p) => p.id == docId)) {
         final newPost = Post(
           id: docId,
@@ -252,18 +257,8 @@ class PostProvider extends ChangeNotifier {
       }
     } catch (e, stack) {
       debugPrint('[PostProvider] addPost failed: $e\n$stack');
-      // Fallback local jika offline / error
-      final newPost = Post(
-        id: 'post_${DateTime.now().millisecondsSinceEpoch}',
-        author: _currentUser,
-        text: text.trim(),
-        likeCount: 0,
-        isLiked: false,
-        createdAt: DateTime.now(),
-        comments: [],
-      );
-      _posts.insert(0, newPost);
-      notifyListeners();
+      // JANGAN tampilkan post palsu jika Firebase aktif dan penulisan gagal
+      rethrow;
     }
   }
 
@@ -331,30 +326,58 @@ class PostProvider extends ChangeNotifier {
     _lastDeletedPostId = postId;
     _lastDeletedCommentId = null;
 
+    final postIndex = _posts.indexWhere((p) => p.id == postId);
+    final postBackup = postIndex != -1 ? _posts[postIndex] : null;
+
     // Optimistic: hapus dari list lokal segera
     _posts.removeWhere((p) => p.id == postId);
     notifyListeners();
 
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (!hasFirebase) {
+      // Di lingkungan unit test tanpa Firebase, operasi in-memory berhasil
+      return;
+    }
+
     try {
       await CommunityFirestoreService.softDeletePost(postId);
-    } catch (e) {
-      // Jika di lingkungan test/offline, tidak rethrow jika gagal koneksi
-      if (Firebase.apps.isNotEmpty) {
-        _lastDeletedPostId = null;
-        rethrow;
+    } catch (e, stack) {
+      debugPrint('[PostProvider] softDeletePost failed: $e\n$stack');
+      // Rollback jika gagal
+      if (postBackup != null && !_posts.any((p) => p.id == postId)) {
+        if (postIndex <= _posts.length) {
+          _posts.insert(postIndex, postBackup);
+        } else {
+          _posts.add(postBackup);
+        }
+        notifyListeners();
       }
+      _lastDeletedPostId = null;
+      rethrow;
     }
   }
 
   /// Batalkan soft delete postingan (restore)
   Future<void> restorePost(String postId) async {
+    _lastDeletedPostId = null;
+
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (!hasFirebase) {
+      return;
+    }
+
     try {
       await CommunityFirestoreService.restorePost(postId);
-      _lastDeletedPostId = null;
-      // Stream akan mengembalikan post ke list
     } catch (e) {
-      _lastDeletedPostId = null;
-      if (Firebase.apps.isNotEmpty) rethrow;
+      rethrow;
     }
   }
 

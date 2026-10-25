@@ -10,6 +10,12 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == authorId;
     }
 
+    function isAdmin() {
+      return isAuthenticated() && 
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+    }
+
     // Koleksi postingan komunitas
     match /community_posts/{postId} {
       // Siapapun yang terautentikasi (atau tamu jika read-only) dapat membaca post aktif
@@ -19,10 +25,14 @@ service cloud.firestore {
       allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
 
       // Update diizinkan untuk:
-      // 1. Pemilik yang melakukan soft delete (mengubah deletedAt)
-      // 2. Transaksi like/unlike (update likeCount)
-      // 3. User yang menambahkan laporan (update reports)
-      allow update: if isAuthenticated();
+      // 1. Pemilik atau Admin jika mengubah status deletedAt (soft delete / restore)
+      // 2. Operasi likeCount, commentCount, atau reports jika deletedAt tidak berubah
+      allow update: if isAuthenticated() && 
+        (
+          request.resource.data.deletedAt == resource.data.deletedAt ||
+          isOwner(resource.data.authorId) ||
+          isAdmin()
+        );
 
       // Hard delete dilarang (hanya soft delete lewat deletedAt)
       allow delete: if false;
@@ -32,20 +42,27 @@ service cloud.firestore {
     match /community_comments/{commentId} {
       allow read: if true;
       allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
-      allow update: if isAuthenticated();
+      allow update: if isAuthenticated() && 
+        (
+          request.resource.data.deletedAt == resource.data.deletedAt ||
+          isOwner(resource.data.authorId) ||
+          isAdmin()
+        );
       allow delete: if false;
     }
 
     // Koleksi pelacak like pada postingan ({postId}_{userId})
     match /post_likes/{likeId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow create, update: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated();
     }
 
     // Koleksi pelacak like pada komentar ({commentId}_{userId})
     match /comment_likes/{likeId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow create, update: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated();
     }
 
     // Koleksi profil pengguna

@@ -5,7 +5,7 @@ import '../models/post.dart';
 
 /// Data Pengguna Tiruan (Mock Users)
 final AppUser mockCurrentUser = AppUser(
-  id: 'user_carmenita',
+  id: '5yFEr30QhLhmhYiAYg3ecJ5636J2',
   name: 'Carmenita Lestari',
   avatarUrl: 'assets/images/profiles/carmenita_lestari.png',
 );

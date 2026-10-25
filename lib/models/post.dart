@@ -56,6 +56,7 @@ class Post {
   final DateTime createdAt;
   final List<PostReport> reports;
   final DateTime? deletedAt; // null = aktif; non-null = soft-deleted
+  final String moderationStatus; // 'visible' atau 'held' (default 'visible')
   final int _storedCommentCount;
 
   Post({
@@ -71,6 +72,7 @@ class Post {
     List<String>? alasanLaporan,
     List<PostReport>? reports,
     this.deletedAt,
+    this.moderationStatus = 'visible',
     int? commentCount,
   })  : author = author ??
             AppUser(
@@ -126,6 +128,12 @@ class Post {
   /// Apakah postingan sudah dihapus (soft delete)
   bool get isDeleted => deletedAt != null;
 
+  /// Apakah postingan ditahan oleh sistem moderasi ("held")
+  bool get isHeld => moderationStatus == 'held';
+
+  /// Apakah postingan dapat tampil di publik ("visible" atau dokumen lama tanpa field ini)
+  bool get isVisible => moderationStatus != 'held';
+
   /// Membuat Post dari dokumen Firestore
   factory Post.fromFirestore(DocumentSnapshot doc) {
     final data = (doc.data() as Map<String, dynamic>?) ?? {};
@@ -146,6 +154,7 @@ class Post {
       deletedAt: data['deletedAt'] is Timestamp
           ? (data['deletedAt'] as Timestamp).toDate()
           : null,
+      moderationStatus: (data['moderationStatus'] as String?) ?? 'visible',
       reports: (data['reports'] as List<dynamic>?)
               ?.map((r) => PostReport.fromMap(r as Map<String, dynamic>))
               .toList() ??
@@ -164,6 +173,7 @@ class Post {
       'commentCount': commentCount,
       'createdAt': Timestamp.fromDate(createdAt),
       'deletedAt': deletedAt != null ? Timestamp.fromDate(deletedAt!) : null,
+      'moderationStatus': moderationStatus,
       'reports': reports.map((r) => r.toMap()).toList(),
     };
   }
@@ -180,6 +190,7 @@ class Post {
     List<PostReport>? reports,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
+    String? moderationStatus,
     int? commentCount,
   }) {
     return Post(
@@ -195,6 +206,7 @@ class Post {
               ? alasanLaporan.map((r) => PostReport(reason: r)).toList()
               : this.reports.map((r) => r.copyWith()).toList()),
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
+      moderationStatus: moderationStatus ?? this.moderationStatus,
       commentCount: commentCount ?? _storedCommentCount,
     );
   }

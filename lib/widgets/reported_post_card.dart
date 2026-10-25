@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../models/post_model.dart';
 import '../screens/post_detail_screen.dart';
+import '../services/community_service.dart';
 import 'app_avatar.dart';
 
 /// Card untuk menampilkan postingan yang dilaporkan pada tab "Dilaporkan"
@@ -90,23 +92,60 @@ class _ReportedPostCardState extends State<ReportedPostCard> {
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
-    final initials = _getInitials(post.namaPengguna);
-    final count = post.jumlahLaporan;
-    final displayReason = _formatReportReason(post.alasanLaporan);
+    int count = post.jumlahLaporan;
+    List<String> reasons = post.alasanLaporan;
+    try {
+      final service = Provider.of<CommunityService>(context, listen: false);
+      count = service.getReportCountForPost(post);
+      reasons = service.getReportReasonsForPost(post);
+    } catch (_) {}
+    final displayReason = _formatReportReason(reasons);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. Di atas card: heading merah tebal "Dilaporkan N kali"
+        // 1. Di atas card: heading merah tebal "Dilaporkan N kali" + badge "Ditahan" jika post held
         Padding(
           padding: const EdgeInsets.only(left: 4.0, bottom: 8.0),
-          child: Text(
-            'Dilaporkan $count kali',
-            style: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: _crimson,
-            ),
+          child: Row(
+            children: [
+              Text(
+                'Dilaporkan $count kali',
+                style: GoogleFonts.poppins(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: _crimson,
+                ),
+              ),
+              if (post.isHeld) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.pause_circle_outline_rounded,
+                          size: 13, color: Color(0xFFD97706)),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Ditahan',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFFB45309),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
 

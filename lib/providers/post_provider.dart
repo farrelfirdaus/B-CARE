@@ -4,22 +4,27 @@ import 'package:flutter/foundation.dart';
 import '../data/mock_data.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
+import '../models/community_report.dart';
 import '../models/post.dart';
 import '../services/community_firestore_service.dart';
+import '../services/community_notification_service.dart';
+import '../services/moderation_rules.dart';
 
 /// Status loading untuk feed komunitas
 enum FeedStatus { initial, loading, loaded, error }
 
 /// State Management Provider untuk B-Care Community
 /// Mengelola daftar postingan, komentar bertingkat, interaksi like/unlike,
-/// dan soft delete dengan fitur undo (Batalkan).
+/// moderasi otomatis, pelaporan user, dan soft delete dengan fitur undo (Batalkan).
 class PostProvider extends ChangeNotifier {
   late List<Post> _posts;
   late AppUser _currentUser;
+  List<CommunityReport> _pendingReports = [];
   FeedStatus _status = FeedStatus.initial;
   String _errorMessage = '';
 
   StreamSubscription<List<Post>>? _postsSub;
+  StreamSubscription<List<CommunityReport>>? _reportsSub;
 
   // ─── Antrean soft-delete untuk undo ───────────────────────────────────────
   // Menyimpan ID terakhir yang dihapus (post atau comment) untuk fitur "Batalkan"
@@ -81,11 +86,27 @@ class PostProvider extends ChangeNotifier {
       debugPrint('[PostProvider] listen postsStream catch: $e\n$stack');
       _errorMessage = e.toString();
     }
+
+    // Mulai dengarkan stream laporan pending dari Firestore
+    try {
+      _reportsSub = CommunityFirestoreService.pendingReportsStream().listen(
+        (reports) {
+          _pendingReports = reports;
+          notifyListeners();
+        },
+        onError: (e) {
+          debugPrint('[PostProvider] pendingReportsStream onError: $e');
+        },
+      );
+    } catch (e) {
+      debugPrint('[PostProvider] listen pendingReportsStream error: $e');
+    }
   }
 
   @override
   void dispose() {
     _postsSub?.cancel();
+    _reportsSub?.cancel();
     super.dispose();
   }
 
@@ -97,9 +118,32 @@ class PostProvider extends ChangeNotifier {
   /// Alias postingan untuk admin (termasuk yang dilaporkan)
   List<Post> get postingan => _posts;
 
-  /// Daftar postingan yang dilaporkan
-  List<Post> get postinganDilaporkan =>
-      _posts.where((p) => p.dilaporkan).toList();
+  /// Daftar laporan pending dari koleksi community_reports
+  List<CommunityReport> get pendingReports => _pendingReports;
+
+  /// Mendapatkan daftar laporan pending untuk postingan tertentu
+  List<CommunityReport> getReportsForPost(String postId) {
+    return _pendingReports.where((r) => r.postId == postId).toList();
+  }
+
+  /// Total laporan pending untuk postingan tertentu
+  int getReportCountForPost(Post post) {
+    final reports = getReportsForPost(post.id);
+    return reports.length;
+  }
+
+  /// Daftar teks alasan laporan pending untuk postingan tertentu
+  List<String> getReportReasonsForPost(Post post) {
+    final reports = getReportsForPost(post.id);
+    return reports.map((r) => r.reason).toList();
+  }
+
+  /// Daftar postingan yang dilaporkan (hanya bersumber asli dari community_reports berstatus pending)
+  List<Post> get postinganDilaporkan {
+    if (_pendingReports.isEmpty) return [];
+    final reportedIds = _pendingReports.map((r) => r.postId).toSet();
+    return _posts.where((p) => reportedIds.contains(p.id) && !p.isDeleted).toList();
+  }
 
   /// Pengguna aktif saat ini
   AppUser get currentUser => _currentUser;
@@ -210,9 +254,14 @@ class PostProvider extends ChangeNotifier {
 
   // ─── CREATE ───────────────────────────────────────────────────────────────
 
-  /// Membuat postingan baru dan menyimpan ke Firestore
-  Future<void> addPost(String text) async {
-    if (text.trim().isEmpty) return;
+  /// Membuat postingan baru dan memeriksa moderasi konten otomatis
+  Future<ModerationResult> addPost(String text) async {
+    final cleanText = text.trim();
+    if (cleanText.isEmpty) return ModerationResult.safe;
+
+    final modResult = ModerationRules.checkContent(cleanText);
+    final isBlocked = modResult.isBlocked;
+    final modStatus = isBlocked ? 'held' : 'visible';
 
     bool hasFirebase = false;
     try {
@@ -223,15 +272,37 @@ class PostProvider extends ChangeNotifier {
       final newPost = Post(
         id: 'post_${DateTime.now().millisecondsSinceEpoch}',
         author: _currentUser,
-        text: text.trim(),
+        text: cleanText,
         likeCount: 0,
         isLiked: false,
         createdAt: DateTime.now(),
+        moderationStatus: modStatus,
         comments: [],
       );
       _posts.insert(0, newPost);
+      if (modResult.isFlagged) {
+        final report = CommunityReport(
+          id: '${newPost.id}_auto',
+          postId: newPost.id,
+          source: 'auto',
+          reportedBy: 'system',
+          category: modResult.category ?? 'lainnya',
+          reason: modResult.reason ?? 'Moderasi otomatis',
+          severity: modResult.severity ?? 'review',
+        );
+        _pendingReports.add(report);
+        newPost.addReport(modResult.reason ?? 'Moderasi otomatis');
+        notifyCommunityEvent(
+          _currentUser.id,
+          isBlocked ? 'post_held' : 'post_review',
+          newPost.id,
+          isBlocked
+              ? 'Postingan ditahan menunggu tinjauan admin'
+              : 'Postingan sedang ditinjau admin',
+        );
+      }
       notifyListeners();
-      return;
+      return modResult;
     }
 
     try {
@@ -239,25 +310,57 @@ class PostProvider extends ChangeNotifier {
 
       final docId = await CommunityFirestoreService.createPost(
         author: _currentUser,
-        text: text.trim(),
+        text: cleanText,
+        moderationStatus: modStatus,
       );
+
+      // Buat laporan otomatis jika terdeteksi oleh aturan moderasi
+      if (modResult.isFlagged) {
+        try {
+          await CommunityFirestoreService.createReport(
+            postId: docId,
+            source: 'auto',
+            reportedBy: 'system',
+            category: modResult.category ?? 'lainnya',
+            reason: modResult.reason ?? 'Moderasi otomatis',
+            severity: modResult.severity ?? 'review',
+          );
+        } catch (e) {
+          debugPrint('[PostProvider] auto report creation error: $e');
+        }
+
+        notifyCommunityEvent(
+          _currentUser.id,
+          isBlocked ? 'post_held' : 'post_review',
+          docId,
+          isBlocked
+              ? 'Postingan ditahan menunggu tinjauan admin'
+              : 'Postingan sedang ditinjau admin',
+        );
+      }
+
       // Buat post lokal di posisi paling atas jika belum masuk dari stream
       if (!_posts.any((p) => p.id == docId)) {
         final newPost = Post(
           id: docId,
           author: _currentUser,
-          text: text.trim(),
+          text: cleanText,
           likeCount: 0,
           isLiked: false,
           createdAt: DateTime.now(),
+          moderationStatus: modStatus,
           comments: [],
         );
+        if (modResult.isFlagged) {
+          newPost.addReport(modResult.reason ?? 'Moderasi otomatis');
+        }
         _posts.insert(0, newPost);
         notifyListeners();
       }
+
+      return modResult;
     } catch (e, stack) {
       debugPrint('[PostProvider] addPost failed: $e\n$stack');
-      // JANGAN tampilkan post palsu jika Firebase aktif dan penulisan gagal
       rethrow;
     }
   }
@@ -425,12 +528,22 @@ class PostProvider extends ChangeNotifier {
         p.id == 'post_$id' ||
         (id.startsWith('post_') && p.id == id.substring(5)));
     final postBackup = postIndex != -1 ? _posts[postIndex] : null;
+    final authorId = postBackup?.author.id ?? '';
 
     _posts.removeWhere((p) =>
         p.id == id ||
         p.id == 'post_$id' ||
         (id.startsWith('post_') && p.id == id.substring(5)));
+    _pendingReports.removeWhere((r) => r.postId == id);
     notifyListeners();
+
+    // Trigger notifikasi komunitas
+    notifyCommunityEvent(
+      authorId,
+      'post_deleted',
+      id,
+      'Postingan dihapus oleh admin',
+    );
 
     bool hasFirebase = false;
     try {
@@ -458,11 +571,38 @@ class PostProvider extends ChangeNotifier {
   }
 
   /// Mengabaikan laporan (menandai laporan aktif sebagai dismissed di lokal dan Firestore)
+  /// Khusus post "held", ini berarti admin menyetujui penayangan post (moderationStatus = "visible")
   Future<void> abaikanLaporan(String id) async {
     final post = getPostById(id);
+    final wasHeld = post?.isHeld ?? false;
+    final authorId = post?.author.id ?? '';
+
     if (post != null) {
+      if (wasHeld) {
+        final idx = _posts.indexOf(post);
+        if (idx != -1) {
+          _posts[idx] = post.copyWith(moderationStatus: 'visible');
+        }
+      }
       post.dismissAllReports();
+      _pendingReports.removeWhere((r) => r.postId == id);
       notifyListeners();
+    }
+
+    if (wasHeld) {
+      notifyCommunityEvent(
+        authorId,
+        'post_approved',
+        id,
+        'Postingan disetujui dan kini tayang di komunitas',
+      );
+    } else {
+      notifyCommunityEvent(
+        authorId,
+        'report_ignored',
+        id,
+        'Laporan pada postingan diabaikan',
+      );
     }
 
     bool hasFirebase = false;
@@ -480,15 +620,71 @@ class PostProvider extends ChangeNotifier {
     }
   }
 
-  /// Melaporkan postingan dengan menambahkan alasan laporan baru
+  /// Melaporkan postingan dengan menambahkan alasan laporan baru (legacy compatibility)
   Future<void> laporkanPostingan(String id, String alasan) async {
     final post = getPostById(id);
     if (post != null) {
       post.addReport(alasan);
+      _pendingReports.add(CommunityReport(
+        id: '${id}_${_currentUser.id}',
+        postId: id,
+        source: 'user',
+        reportedBy: _currentUser.id,
+        category: 'lainnya',
+        reason: alasan,
+        severity: 'review',
+      ));
       notifyListeners();
     }
     try {
       await CommunityFirestoreService.reportPost(id, alasan);
     } catch (_) {}
+  }
+
+  /// Melaporkan postingan oleh pengguna (Tahap 2 alur moderasi)
+  /// Mencegah pelaporan berulang per user per post
+  Future<void> reportPostAsUser({
+    required String postId,
+    required String category,
+    required String reason,
+  }) async {
+    final uid = _currentUser.id;
+    final post = getPostById(postId);
+    if (post != null) {
+      post.addReport(reason);
+      _pendingReports.add(CommunityReport(
+        id: '${postId}_$uid',
+        postId: postId,
+        source: 'user',
+        reportedBy: uid,
+        category: category,
+        reason: reason,
+        severity: 'review',
+      ));
+      notifyListeners();
+    }
+
+    notifyCommunityEvent(
+      post?.author.id ?? '',
+      'post_reported_by_user',
+      postId,
+      'Postingan dilaporkan oleh pengguna',
+    );
+
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    if (hasFirebase) {
+      await CommunityFirestoreService.createReport(
+        postId: postId,
+        source: 'user',
+        reportedBy: uid,
+        category: category,
+        reason: reason,
+        severity: 'review',
+      );
+    }
   }
 }

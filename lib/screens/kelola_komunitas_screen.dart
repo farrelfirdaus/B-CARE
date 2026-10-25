@@ -93,13 +93,15 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
   /// Mengabaikan laporan postingan dengan dialog konfirmasi
   Future<void> _handleAbaikanLaporan(PostModel post) async {
     try {
+      final isHeld = post.isHeld;
       final confirmed = await ConfirmDeleteDialog.show(
         context,
         barrierDismissible: false,
-        title: 'Abaikan laporan?',
-        message:
-            'Postingan tetap tampil di komunitas dan laporan ditandai selesai.',
-        confirmText: 'Abaikan',
+        title: isHeld ? 'Setujui postingan?' : 'Abaikan laporan?',
+        message: isHeld
+            ? 'Postingan akan ditayangkan di komunitas dan laporan ditandai selesai.'
+            : 'Postingan tetap tampil di komunitas dan laporan ditandai selesai.',
+        confirmText: isHeld ? 'Setujui' : 'Abaikan',
         cancelText: 'Batal',
         confirmColor: _magenta,
         onConfirm: () async {
@@ -110,11 +112,13 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
 
       if (confirmed == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Laporan berhasil diabaikan'),
-            backgroundColor: Color(0xFF2E7D32),
+          SnackBar(
+            content: Text(isHeld
+                ? 'Postingan berhasil disetujui dan ditayangkan'
+                : 'Laporan berhasil diabaikan'),
+            backgroundColor: const Color(0xFF2E7D32),
             behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
+            duration: const Duration(seconds: 2),
           ),
         );
       }

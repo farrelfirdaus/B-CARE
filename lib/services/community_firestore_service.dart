@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../admin/role_service.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
+import '../models/community_report.dart';
 import '../models/post.dart';
 import 'preference_service.dart';
 
@@ -19,6 +20,7 @@ class CommunityFirestoreService {
   static const _comments = 'community_comments';
   static const _postLikes = 'post_likes';
   static const _commentLikes = 'comment_likes';
+  static const _reports = 'community_reports';
 
   // ─── Getter user saat ini ─────────────────────────────────────────────────
   static User? get currentFirebaseUser {
@@ -151,6 +153,7 @@ class CommunityFirestoreService {
   static Future<String> createPost({
     required AppUser author,
     required String text,
+    String moderationStatus = 'visible',
   }) async {
     final docRef = _db.collection(_posts).doc();
     await docRef.set({
@@ -162,6 +165,7 @@ class CommunityFirestoreService {
       'commentCount': 0,
       'createdAt': FieldValue.serverTimestamp(),
       'deletedAt': null,
+      'moderationStatus': moderationStatus,
       'reports': [],
     });
     return docRef.id;
@@ -192,6 +196,13 @@ class CommunityFirestoreService {
     await _db.collection(_posts).doc(postId).update({
       'deletedAt': Timestamp.fromDate(DateTime.now()),
     });
+
+    // Tandai seluruh laporan aktif pada postingan ini menjadi 'removed'
+    try {
+      await resolveReportsForPost(postId, status: 'removed');
+    } catch (e) {
+      debugPrint('[CommunityFirestoreService] resolveReportsForPost error: $e');
+    }
   }
 
   /// Batalkan soft delete post (restore)
@@ -244,7 +255,7 @@ class CommunityFirestoreService {
     });
   }
 
-  /// Laporkan postingan
+  /// Laporkan postingan (legacy post document embed)
   static Future<void> reportPost(String postId, String reason) async {
     final uid = currentUserId;
     await _db.collection(_posts).doc(postId).update({
@@ -259,21 +270,111 @@ class CommunityFirestoreService {
     });
   }
 
+  /// Membuat laporan moderasi di koleksi `community_reports`
+  /// Mencegah user melapor lebih dari 1 kali per post via docId: ${postId}_${reportedBy}
+  static Future<void> createReport({
+    required String postId,
+    required String source, // "auto" atau "user"
+    required String reportedBy, // uid atau "system"
+    required String category,
+    required String reason,
+    required String severity, // "blocked" atau "review"
+  }) async {
+    final docId = source == 'user'
+        ? '${postId}_$reportedBy'
+        : '${postId}_auto';
+    final ref = _db.collection(_reports).doc(docId);
+    final existing = await ref.get();
+    if (existing.exists && source == 'user') {
+      throw Exception('Anda sudah pernah melaporkan postingan ini.');
+    }
+
+    await ref.set({
+      'postId': postId,
+      'source': source,
+      'reportedBy': reportedBy,
+      'category': category,
+      'reason': reason,
+      'severity': severity,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+      'resolvedAt': null,
+      'resolvedBy': null,
+    });
+  }
+
+  /// Stream laporan berstatus "pending" dari `community_reports`
+  static Stream<List<CommunityReport>> pendingReportsStream() {
+    return _db
+        .collection(_reports)
+        .where('status', isEqualTo: 'pending')
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((doc) => CommunityReport.fromFirestore(doc))
+            .toList());
+  }
+
+  /// Menyelesaikan laporan pada post tertentu (status 'ignored' atau 'removed')
+  static Future<void> resolveReportsForPost(
+    String postId, {
+    required String status,
+  }) async {
+    final uid = currentUserId;
+    final query = await _db
+        .collection(_reports)
+        .where('postId', isEqualTo: postId)
+        .where('status', isEqualTo: 'pending')
+        .get();
+
+    if (query.docs.isEmpty) return;
+
+    final batch = _db.batch();
+    for (final doc in query.docs) {
+      batch.update(doc.reference, {
+        'status': status,
+        'resolvedAt': FieldValue.serverTimestamp(),
+        'resolvedBy': uid.isNotEmpty ? uid : 'admin',
+      });
+    }
+    await batch.commit();
+  }
+
+  /// Mengubah status post "held" menjadi "visible" (disetujui admin)
+  static Future<void> approveHeldPost(String postId) async {
+    await _db.collection(_posts).doc(postId).update({
+      'moderationStatus': 'visible',
+    });
+  }
+
   /// Tandai semua laporan pada post sebagai diabaikan (isDismissed = true)
+  /// Khusus post "held", tindakan ini sekaligus menyetujui penayangan post (moderationStatus = "visible")
   static Future<void> dismissReports(String postId) async {
     final doc = await _db.collection(_posts).doc(postId).get();
-    if (!doc.exists) return;
-    final data = doc.data()!;
-    final reports = (data['reports'] as List<dynamic>?) ?? [];
-    final updated = reports.map((r) {
-      if (r is Map<String, dynamic>) {
-        final m = Map<String, dynamic>.from(r);
-        m['isDismissed'] = true;
-        return m;
+    if (doc.exists) {
+      final data = doc.data()!;
+      final updates = <String, dynamic>{};
+      if (data['moderationStatus'] == 'held') {
+        updates['moderationStatus'] = 'visible';
       }
-      return r;
-    }).toList();
-    await _db.collection(_posts).doc(postId).update({'reports': updated});
+      final reports = (data['reports'] as List<dynamic>?) ?? [];
+      final updated = reports.map((r) {
+        if (r is Map<String, dynamic>) {
+          final m = Map<String, dynamic>.from(r);
+          m['isDismissed'] = true;
+          return m;
+        }
+        return r;
+      }).toList();
+      updates['reports'] = updated;
+      await _db.collection(_posts).doc(postId).update(updates);
+    }
+
+    // Update status di community_reports menjadi 'ignored'
+    try {
+      await resolveReportsForPost(postId, status: 'ignored');
+    } catch (e) {
+      debugPrint('[CommunityFirestoreService] dismiss community_reports error: $e');
+    }
   }
 
   // ─── COMMENTS ─────────────────────────────────────────────────────────────

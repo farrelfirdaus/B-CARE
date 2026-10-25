@@ -638,8 +638,8 @@
 
         if (docSnap.exists()) {
           const data = docSnap.data();
-          // Cek apakah postingan aktif (deletedAt harus null)
-          if (data.deletedAt != null) {
+          // Cek apakah postingan aktif (deletedAt harus null dan tidak berstatus held)
+          if (data.deletedAt != null || data.moderationStatus === 'held') {
             container.innerHTML = renderUnavailableCard();
           } else {
             // Privasi: Hanya tampilkan authorName, text, createdAt, likeCount, commentCount, avatarUrl

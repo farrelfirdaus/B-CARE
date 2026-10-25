@@ -111,10 +111,7 @@ List<Post> getInitialMockPosts() {
       text: carmenitaStory,
       likeCount: 15,
       createdAt: now.subtract(const Duration(minutes: 30)),
-      alasanLaporan: [
-        'Berpotensi menyesatkan terkait saran medis',
-        'Berpotensi menyesatkan terkait saran medis',
-      ],
+      alasanLaporan: [],
     ),
     Post(
       id: 'post_carmenita_2',
@@ -122,10 +119,7 @@ List<Post> getInitialMockPosts() {
       text: carmenitaStory,
       likeCount: 8,
       createdAt: now.subtract(const Duration(hours: 1)),
-      alasanLaporan: [
-        'Berpotensi menyesatkan terkait saran medis',
-        'Berpotensi menyesatkan terkait saran medis',
-      ],
+      alasanLaporan: [],
     ),
     Post(
       id: 'post_carmenita_3',

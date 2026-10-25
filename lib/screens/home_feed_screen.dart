@@ -125,8 +125,18 @@ class HomeFeedScreen extends StatelessWidget {
       );
     }
 
-    // Feed
-    final posts = provider.posts;
+    // Feed: hanya tampilkan post yang visible, atau post held milik penulis sendiri
+    final currentUserId = provider.currentUser.id;
+    final posts = provider.posts.where((p) {
+      if (p.isDeleted) return false;
+      if (p.isVisible) return true;
+      final isOwner = p.author.id == currentUserId ||
+          (currentUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
+              p.author.id == 'user_carmenita') ||
+          (currentUserId == 'user_carmenita' &&
+              p.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2');
+      return isOwner;
+    }).toList();
     return RefreshIndicator(
       color: AppTheme.primaryPink,
       onRefresh: () async {

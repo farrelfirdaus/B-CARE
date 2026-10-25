@@ -179,8 +179,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
       postProvider = Provider.of<PostProvider>(context);
     } catch (_) {}
     final forumPosts = postProvider != null
-        ? postProvider.posts.where((p) => !p.isDeleted).take(3).toList()
-        : getInitialMockPosts().take(3).toList();
+        ? postProvider.posts.where((p) => !p.isDeleted && p.isVisible).take(3).toList()
+        : getInitialMockPosts().where((p) => !p.isDeleted && p.isVisible).take(3).toList();
     final articles = artikelList.take(4).toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

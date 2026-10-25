@@ -137,6 +137,145 @@ class PostCard extends StatelessWidget {
     }
   }
 
+  Future<void> _reportPost(BuildContext context) async {
+    final reasons = [
+      {'category': 'promosi', 'label': 'Promosi atau penjualan'},
+      {'category': 'kata_kasar', 'label': 'Kata kasar, SARA, atau ujaran kebencian'},
+      {'category': 'klaim_medis', 'label': 'Informasi medis menyesatkan'},
+      {'category': 'lainnya', 'label': 'Lainnya'},
+    ];
+
+    // 1. Pilih alasan singkat
+    final selected = await showModalBottomSheet<Map<String, String>>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      backgroundColor: Colors.white,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 18.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Laporkan Postingan',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Pilih alasan yang paling sesuai mengapa postingan ini perlu ditinjau admin:',
+                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              ...reasons.map((r) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      r['label']!,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppTheme.textDark,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                        size: 14, color: AppTheme.textSecondary),
+                    onTap: () => Navigator.pop(ctx, r),
+                  )),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (selected == null || !context.mounted) return;
+
+    // 2. Dialog konfirmasi
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Konfirmasi Laporan',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        content: Text(
+          'Laporkan postingan ini dengan alasan "${selected['label']}"?',
+          style: const TextStyle(fontSize: 14, color: Color(0xFF444444)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD97706),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Laporkan',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    // 3. Kirim laporan ke provider / Firestore
+    final postProvider = context.read<PostProvider>();
+    try {
+      await postProvider.reportPostAsUser(
+        postId: post.id,
+        category: selected['category']!,
+        reason: selected['label']!,
+      );
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Laporan terkirim'),
+            backgroundColor: Color(0xFF2E7D32),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        final isDuplicate = e.toString().contains('sudah pernah');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isDuplicate
+                ? 'Anda sudah melaporkan postingan ini sebelumnya'
+                : 'Gagal mengirim laporan: $e'),
+            backgroundColor: isDuplicate ? const Color(0xFFD97706) : Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
   bool get _isOwner =>
       currentUserId.isNotEmpty &&
       (post.author.id == currentUserId ||
@@ -228,13 +367,8 @@ class PostCard extends StatelessWidget {
                         ),
                       ),
 
-                      // Menu titik tiga jika milik user sendiri (di sebelah kanan label)
-                      if (effectiveUserId.isNotEmpty &&
-                          (post.author.id == effectiveUserId ||
-                              (effectiveUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
-                                  post.author.id == 'user_carmenita') ||
-                              (effectiveUserId == 'user_carmenita' &&
-                                  post.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2'))) ...[
+                      // Menu titik tiga (Hapus untuk pemilik, Laporkan untuk orang lain)
+                      if (effectiveUserId.isNotEmpty) ...[
                         const SizedBox(width: 2),
                         PopupMenuButton<String>(
                           icon: const Icon(
@@ -249,29 +383,87 @@ class PostCard extends StatelessWidget {
                           ),
                           onSelected: (value) {
                             if (value == 'delete') _deletePost(context);
+                            if (value == 'report') _reportPost(context);
                           },
-                          itemBuilder: (_) => [
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.delete_outline_rounded,
-                                      color: Colors.redAccent, size: 18),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Hapus',
-                                    style: TextStyle(color: Colors.redAccent),
+                          itemBuilder: (_) {
+                            final isOwner = post.author.id == effectiveUserId ||
+                                (effectiveUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
+                                    post.author.id == 'user_carmenita') ||
+                                (effectiveUserId == 'user_carmenita' &&
+                                    post.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2');
+                            if (isOwner) {
+                              return [
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.delete_outline_rounded,
+                                          color: Colors.redAccent, size: 18),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Hapus',
+                                        style: TextStyle(color: Colors.redAccent),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
+                                ),
+                              ];
+                            } else {
+                              return [
+                                const PopupMenuItem(
+                                  value: 'report',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.flag_outlined,
+                                          color: Color(0xFFD97706), size: 18),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Laporkan',
+                                        style: TextStyle(color: AppTheme.textDark),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ];
+                            }
+                          },
                         ),
                       ],
                     ],
                   ),
                 ],
               ),
+
+              // Penanda khusus jika postingan ditahan menunggu tinjauan admin
+              if (post.isHeld) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.hourglass_top_rounded,
+                          color: Color(0xFFD97706), size: 16),
+                      SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Ditahan, menunggu tinjauan admin',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFB45309),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 12),
 

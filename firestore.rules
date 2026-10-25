@@ -107,5 +107,41 @@ service cloud.firestore {
     match /users/{uid}/skrining/{docId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+
+    // ─── Notifikasi Komunitas ──────────────────────────────────────────────
+    // Koleksi: community_notifications/{notifId}
+    // Diisi oleh sistem (peristiwa post milik user itu sendiri) atau admin.
+    match /community_notifications/{notifId} {
+      // Pengguna hanya boleh membaca notifikasi miliknya sendiri
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+
+      // Membuat notifikasi diizinkan:
+      //   a. Sistem otomatis — userId sama dengan uid pengguna yang sedang login
+      //      (peristiwa dari post milik user itu sendiri, dipanggil dari kode klien)
+      //   b. Atau oleh admin — untuk mengirim notifikasi ke penulis lain
+      // Field type dibatasi ke daftar yang diizinkan; isRead HARUS false saat dibuat.
+      allow create: if isAuthenticated() &&
+        (
+          request.resource.data.userId == request.auth.uid ||
+          isAdmin()
+        ) &&
+        request.resource.data.type in [
+          'post_held', 'post_under_review', 'post_approved',
+          'report_ignored', 'post_removed'
+        ] &&
+        request.resource.data.isRead == false;
+
+      // Update HANYA untuk menandai terbaca (isRead: false → true)
+      // oleh pemilik notifikasi sendiri; field lain tidak boleh berubah.
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.isRead == true &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.type == resource.data.type &&
+        request.resource.data.postId == resource.data.postId;
+
+      // Hard delete dilarang oleh klien
+      allow delete: if false;
+    }
   }
 }

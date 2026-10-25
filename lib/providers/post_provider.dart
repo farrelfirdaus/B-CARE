@@ -294,13 +294,14 @@ class PostProvider extends ChangeNotifier {
         );
         _pendingReports.add(report);
         newPost.addReport(modResult.reason ?? 'Moderasi otomatis');
-        notifyCommunityEvent(
+        await notifyCommunityEvent(
           _currentUser.id,
-          isBlocked ? 'post_held' : 'post_review',
+          isBlocked ? 'post_held' : 'post_under_review',
           newPost.id,
           isBlocked
               ? 'Postingan ditahan menunggu tinjauan admin'
               : 'Postingan sedang ditinjau admin',
+          reason: modResult.reason,
         );
       }
       notifyListeners();
@@ -331,13 +332,14 @@ class PostProvider extends ChangeNotifier {
           debugPrint('[PostProvider] auto report creation error: $e');
         }
 
-        notifyCommunityEvent(
+        await notifyCommunityEvent(
           _currentUser.id,
-          isBlocked ? 'post_held' : 'post_review',
+          isBlocked ? 'post_held' : 'post_under_review',
           docId,
           isBlocked
               ? 'Postingan ditahan menunggu tinjauan admin'
               : 'Postingan sedang ditinjau admin',
+          reason: modResult.reason,
         );
       }
 
@@ -540,9 +542,9 @@ class PostProvider extends ChangeNotifier {
     notifyListeners();
 
     // Trigger notifikasi komunitas
-    notifyCommunityEvent(
+    await notifyCommunityEvent(
       authorId,
-      'post_deleted',
+      'post_removed',
       id,
       'Postingan dihapus oleh admin',
     );
@@ -592,14 +594,14 @@ class PostProvider extends ChangeNotifier {
     }
 
     if (wasHeld) {
-      notifyCommunityEvent(
+      await notifyCommunityEvent(
         authorId,
         'post_approved',
         id,
         'Postingan disetujui dan kini tayang di komunitas',
       );
     } else {
-      notifyCommunityEvent(
+      await notifyCommunityEvent(
         authorId,
         'report_ignored',
         id,
@@ -666,7 +668,7 @@ class PostProvider extends ChangeNotifier {
       notifyListeners();
     }
 
-    notifyCommunityEvent(
+    await notifyCommunityEvent(
       post?.author.id ?? '',
       'post_reported_by_user',
       postId,

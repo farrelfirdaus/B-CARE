@@ -1,16 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../models/community_notification.dart';
+import '../services/community_notification_firestore_service.dart';
 import 'artikel_screen.dart';
 import 'edukasi_screen.dart';
 import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
+import 'post_detail_screen.dart';
 import 'riwayat_skrining_screen.dart';
 
-/// Jenis kategori notifikasi B-Care
-enum NotificationType { skrining, jadwalKemo, artikel, edukasi, forum }
+/// Jenis kategori notifikasi B-Care (untuk item lama / lokal).
+enum NotificationType { skrining, jadwalKemo, artikel, edukasi, forum, komunitas }
 
-/// Model data item notifikasi
+/// Model data item notifikasi lokal (tipe lama / notifikasi terjadwal/kemo).
+/// Notifikasi komunitas menggunakan [CommunityNotification] dari Firestore.
 class BcareNotificationItem {
   final String id;
   final NotificationType type;
@@ -31,7 +37,8 @@ class BcareNotificationItem {
   });
 }
 
-/// Halaman Notifikasi B-Care
+/// Halaman Notifikasi B-Care — menggabungkan notifikasi lokal (lama) dan
+/// notifikasi komunitas dari Firestore.
 class NotifikasiScreen extends StatefulWidget {
   const NotifikasiScreen({super.key});
 
@@ -50,13 +57,17 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
   // Filter: 0 = Semua, 1 = Belum Dibaca
   int _selectedFilterIndex = 0;
 
-  // Daftar notifikasi
-  late final List<BcareNotificationItem> _notifications;
+  // Notifikasi lokal (lama — kemoterapi, artikel, dll)
+  late final List<BcareNotificationItem> _localNotifications;
+
+  // Notifikasi komunitas dari Firestore
+  List<CommunityNotification> _communityNotifications = [];
+  StreamSubscription<List<CommunityNotification>>? _communityNotifSub;
 
   @override
   void initState() {
     super.initState();
-    _notifications = [
+    _localNotifications = [
       BcareNotificationItem(
         id: '1',
         type: NotificationType.skrining,
@@ -103,15 +114,55 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         isRead: true,
       ),
     ];
+
+    _startCommunityStream();
   }
+
+  void _startCommunityStream() {
+    _communityNotifSub = CommunityNotificationFirestoreService
+        .notificationsStream()
+        .listen(
+      (notifs) {
+        if (mounted) {
+          setState(() {
+            _communityNotifications = notifs;
+          });
+        }
+      },
+      onError: (e) {
+        // Stream error tidak perlu ditampilkan ke pengguna
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _communityNotifSub?.cancel();
+    super.dispose();
+  }
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+
+  /// Jumlah total belum dibaca dari kedua sumber
+  int get _totalUnreadCount {
+    final localUnread = _localNotifications.where((n) => !n.isRead).length;
+    final communityUnread = _communityNotifications.where((n) => !n.isRead).length;
+    return localUnread + communityUnread;
+  }
+
+  /// Total semua notifikasi
+  int get _totalCount =>
+      _localNotifications.length + _communityNotifications.length;
 
   /// Menandai semua notifikasi menjadi sudah dibaca
   void _markAllAsRead() {
     setState(() {
-      for (var n in _notifications) {
+      for (var n in _localNotifications) {
         n.isRead = true;
       }
     });
+    // Tandai notifikasi komunitas di Firestore
+    CommunityNotificationFirestoreService.markAllAsRead();
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -127,8 +178,8 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// Menangani ketukan pada kartu notifikasi
-  void _onNotificationTapped(BcareNotificationItem item) {
+  /// Menangani ketukan pada kartu notifikasi lokal (lama)
+  void _onLocalNotificationTapped(BcareNotificationItem item) {
     setState(() {
       item.isRead = true;
     });
@@ -159,6 +210,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         );
         break;
       case NotificationType.forum:
+      case NotificationType.komunitas:
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
@@ -167,12 +219,58 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     }
   }
 
+  /// Menangani ketukan pada kartu notifikasi komunitas (Firestore)
+  Future<void> _onCommunityNotificationTapped(CommunityNotification notif) async {
+    // Tandai terbaca di Firestore
+    if (!notif.isRead) {
+      await CommunityNotificationFirestoreService.markAsRead(notif.id);
+    }
+
+    if (!mounted) return;
+
+    if (notif.type == 'post_removed') {
+      // Post sudah dihapus — buka komunitas dengan pesan
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Postingan ini tidak lagi tersedia di komunitas.',
+            style: GoogleFonts.poppins(color: Colors.white, fontSize: 12),
+          ),
+          backgroundColor: _primaryPink,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } else {
+      // post_held, post_under_review, post_approved, report_ignored → buka detail post
+      if (notif.postId.isNotEmpty) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PostDetailScreen(postId: notif.postId),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Filter daftar notifikasi
-    final filteredNotifications = _selectedFilterIndex == 1
-        ? _notifications.where((n) => !n.isRead).toList()
-        : _notifications;
+    // Bangun daftar campuran berdasarkan filter
+    // Notifikasi komunitas ditampilkan pertama (terbaru), lalu lokal
+    final filteredCommunity = _selectedFilterIndex == 1
+        ? _communityNotifications.where((n) => !n.isRead).toList()
+        : _communityNotifications;
+
+    final filteredLocal = _selectedFilterIndex == 1
+        ? _localNotifications.where((n) => !n.isRead).toList()
+        : _localNotifications;
+
+    final isEmpty = filteredCommunity.isEmpty && filteredLocal.isEmpty;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -186,7 +284,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
           // 3 & 5. Daftar Notifikasi atau Empty State
           Expanded(
-            child: filteredNotifications.isEmpty
+            child: isEmpty
                 ? _buildEmptyState()
                 : ListView.separated(
                     physics: const BouncingScrollPhysics(),
@@ -194,12 +292,17 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                       horizontal: 16,
                       vertical: 16,
                     ),
-                    itemCount: filteredNotifications.length,
+                    itemCount: filteredCommunity.length + filteredLocal.length,
                     separatorBuilder: (context, index) =>
                         const SizedBox(height: 12),
                     itemBuilder: (context, index) {
-                      final item = filteredNotifications[index];
-                      return _buildNotificationCard(item);
+                      if (index < filteredCommunity.length) {
+                        return _buildCommunityNotificationCard(
+                          filteredCommunity[index],
+                        );
+                      }
+                      final localIndex = index - filteredCommunity.length;
+                      return _buildLocalNotificationCard(filteredLocal[localIndex]);
                     },
                   ),
           ),
@@ -208,7 +311,8 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// 1. Header Halaman Notifikasi
+  // ─── Header ───────────────────────────────────────────────────────────────
+
   PreferredSizeWidget _buildHeader() {
     return AppBar(
       backgroundColor: Colors.white,
@@ -279,45 +383,31 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// 2. Filter Bar "Semua" | "Belum Dibaca"
-  Widget _buildFilterBar() {
-    final int unreadCount = _notifications.where((n) => !n.isRead).length;
+  // ─── Filter Bar ───────────────────────────────────────────────────────────
 
+  Widget _buildFilterBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
       child: Row(
         children: [
-          // Filter 0: Semua
           _buildFilterChip(
             label: 'Semua',
-            count: _notifications.length,
+            count: _totalCount,
             isSelected: _selectedFilterIndex == 0,
-            onTap: () {
-              setState(() {
-                _selectedFilterIndex = 0;
-              });
-            },
+            onTap: () => setState(() => _selectedFilterIndex = 0),
           ),
-
           const SizedBox(width: 10),
-
-          // Filter 1: Belum Dibaca
           _buildFilterChip(
             label: 'Belum Dibaca',
-            count: unreadCount,
+            count: _totalUnreadCount,
             isSelected: _selectedFilterIndex == 1,
-            onTap: () {
-              setState(() {
-                _selectedFilterIndex = 1;
-              });
-            },
+            onTap: () => setState(() => _selectedFilterIndex = 1),
           ),
         ],
       ),
     );
   }
 
-  /// Chip Filter Button
   Widget _buildFilterChip({
     required String label,
     required int count,
@@ -387,10 +477,180 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// 3. Kartu Notifikasi Individual
-  Widget _buildNotificationCard(BcareNotificationItem item) {
+  // ─── Kartu Notifikasi Komunitas (Firestore) ───────────────────────────────
+
+  /// Mengembalikan ikon konsisten sesuai tipe notifikasi komunitas.
+  IconData _communityIcon(String type) {
+    switch (type) {
+      case 'post_held':
+        return Icons.pause_circle_outline_rounded;
+      case 'post_under_review':
+        return Icons.manage_search_rounded;
+      case 'post_approved':
+        return Icons.check_circle_outline_rounded;
+      case 'report_ignored':
+        return Icons.thumb_up_alt_outlined;
+      case 'post_removed':
+        return Icons.delete_outline_rounded;
+      default:
+        return Icons.groups_rounded;
+    }
+  }
+
+  /// Format [DateTime] ke teks waktu relatif sederhana.
+  String _formatTime(DateTime dt) {
+    final now = DateTime.now();
+    final diff = now.difference(dt);
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inHours < 1) return '${diff.inMinutes} menit lalu';
+    if (diff.inDays < 1) return '${diff.inHours} jam lalu';
+    if (diff.inDays == 1) return 'Kemarin';
+    if (diff.inDays < 7) return '${diff.inDays} hari lalu';
+    return '${dt.day}/${dt.month}/${dt.year}';
+  }
+
+  Widget _buildCommunityNotificationCard(CommunityNotification notif) {
     return InkWell(
-      onTap: () => _onNotificationTapped(item),
+      onTap: () => _onCommunityNotificationTapped(notif),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: notif.isRead ? Colors.white : const Color(0xFFFFF9FA),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: notif.isRead ? const Color(0xFFEEEEEE) : _cardBorderColor,
+            width: notif.isRead ? 1 : 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: notif.isRead
+                  ? Colors.black.withValues(alpha: 0.02)
+                  : _primaryPink.withValues(alpha: 0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Ikon komunitas
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: notif.isRead ? const Color(0xFFF7F7F7) : _palePinkBg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                _communityIcon(notif.type),
+                size: 22,
+                color: notif.isRead ? const Color(0xFF9E9E9E) : _primaryPink,
+              ),
+            ),
+
+            const SizedBox(width: 14),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          notif.title,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight: notif.isRead
+                                ? FontWeight.w600
+                                : FontWeight.bold,
+                            color: _textDark,
+                          ),
+                        ),
+                      ),
+                      if (!notif.isRead) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: _primaryPink,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    notif.message,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                      color: const Color(0xFF666666),
+                      height: 1.35,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.access_time_rounded,
+                        size: 12,
+                        color: Color(0xFF9E9E9E),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _formatTime(notif.createdAt),
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.normal,
+                          color: const Color(0xFF9E9E9E),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Badge sumber: "Komunitas"
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _palePinkBg,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Komunitas',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: _primaryPink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── Kartu Notifikasi Lokal (lama) ────────────────────────────────────────
+
+  Widget _buildLocalNotificationCard(BcareNotificationItem item) {
+    return InkWell(
+      onTap: () => _onLocalNotificationTapped(item),
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -414,7 +674,6 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Ikon Notifikasi di dalam lingkaran pink lembut
             Container(
               width: 44,
               height: 44,
@@ -431,12 +690,10 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
             const SizedBox(width: 14),
 
-            // Konten Teks Notifikasi
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Baris Judul & Indikator Belum Dibaca
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -468,7 +725,6 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
                   const SizedBox(height: 4),
 
-                  // Deskripsi Singkat Notifikasi
                   Text(
                     item.description,
                     style: GoogleFonts.poppins(
@@ -481,7 +737,6 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
                   const SizedBox(height: 8),
 
-                  // Waktu Notifikasi
                   Row(
                     children: [
                       const Icon(
@@ -509,7 +764,8 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// 5. Tampilan Empty State Jika Tidak Ada Notifikasi
+  // ─── Empty State ──────────────────────────────────────────────────────────
+
   Widget _buildEmptyState() {
     return Center(
       child: Padding(

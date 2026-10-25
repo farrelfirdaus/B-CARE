@@ -18,8 +18,11 @@ service cloud.firestore {
 
     // Koleksi postingan komunitas
     match /community_posts/{postId} {
-      // Siapapun yang terautentikasi (atau tamu jika read-only) dapat membaca post aktif
-      allow read: if true;
+      // Publik tanpa login hanya diizinkan 'get' satu dokumen aktif (deletedAt == null).
+      // Query/list seluruh koleksi DILARANG untuk publik tanpa login (hanya untuk user login).
+      // Pengguna login dapat get (termasuk post miliknya/admin jika soft-deleted) dan list post.
+      allow get: if resource.data.deletedAt == null || (isAuthenticated() && (isOwner(resource.data.authorId) || isAdmin()));
+      allow list: if isAuthenticated();
 
       // Hanya user yang login yang dapat membuat postingan dengan authorId mereka sendiri
       allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
@@ -40,7 +43,8 @@ service cloud.firestore {
 
     // Koleksi komentar komunitas
     match /community_comments/{commentId} {
-      allow read: if true;
+      // Komentar TIDAK dibuka ke publik; hanya user terautentikasi yang dapat membaca
+      allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
       allow update: if isAuthenticated() && 
         (
@@ -53,14 +57,14 @@ service cloud.firestore {
 
     // Koleksi pelacak like pada postingan ({postId}_{userId})
     match /post_likes/{likeId} {
-      allow read: if true;
+      allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
       allow delete: if isAuthenticated();
     }
 
     // Koleksi pelacak like pada komentar ({commentId}_{userId})
     match /comment_likes/{likeId} {
-      allow read: if true;
+      allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
       allow delete: if isAuthenticated();
     }

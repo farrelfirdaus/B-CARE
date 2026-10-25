@@ -2,149 +2,632 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>B-Care Community</title>
-  <link rel="icon" type="image/png" href="favicon.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>B-Care Community: Dukungan & Cerita Pejuang</title>
+  
+  <!-- Open Graph / WhatsApp Preview Meta Tags -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="B-Care: Komunitas & Edukasi Peduli Kanker Payudara">
+  <meta property="og:description" content="Dapatkan aplikasi B-Care untuk membaca cerita pejuang, saling menguatkan, dan berkonsultasi seputar deteksi dini kanker payudara.">
+  <meta property="og:image" content="https://b-care-4c41d.web.app/app_icon.png">
+  <meta property="og:url" content="https://b-care-4c41d.web.app/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="B-Care: Komunitas & Edukasi Peduli Kanker Payudara">
+  <meta name="twitter:description" content="Dapatkan aplikasi B-Care untuk membaca cerita pejuang, saling menguatkan, dan berkonsultasi seputar deteksi dini kanker payudara.">
+  <meta name="twitter:image" content="https://b-care-4c41d.web.app/app_icon.png">
+
+  <link rel="icon" type="image/png" href="/app_icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
   <style>
+    :root {
+      --primary-pink: #D9536B;
+      --primary-light: #FF6F91;
+      --primary-hover: #C23B54;
+      --bg-cream: #FFF5F7;
+      --surface-card: #FFFFFF;
+      --border-pink: #FCE4EC;
+      --border-card: #F8BBD0;
+      --text-main: #1F2937;
+      --text-muted: #6B7280;
+      --text-light: #9CA3AF;
+      --yellow-accent: #EAB308;
+      --yellow-badge-bg: #FEF9C3;
+      --yellow-badge-text: #854D0E;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
+
     body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #FFF5F7;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-cream);
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 24px;
-      color: #2D2D2D;
+      padding: 20px 16px;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
     }
-    .card {
-      background: #FFFFFF;
-      border-radius: 24px;
-      max-width: 440px;
+
+    .container {
       width: 100%;
-      padding: 36px 28px;
-      text-align: center;
-      box-shadow: 0 12px 36px rgba(217, 83, 107, 0.12);
-      border: 1px solid #FCE4EC;
+      max-width: 420px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
-    .logo-badge {
-      width: 72px;
-      height: 72px;
+
+    /* Logo Aplikasi */
+    .app-logo-wrapper {
+      margin-bottom: 16px;
+      position: relative;
+    }
+
+    .app-logo {
+      width: 76px;
+      height: 76px;
       border-radius: 20px;
-      background: linear-gradient(135deg, #FF6F91, #D9536B);
+      object-fit: cover;
+      box-shadow: 0 10px 24px rgba(217, 83, 107, 0.22);
+      border: 2px solid #FFFFFF;
+      display: block;
+    }
+
+    /* Judul Besar */
+    .hero-title {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: #1F1518;
+      text-align: center;
+      margin-bottom: 20px;
+      padding: 0 8px;
+      letter-spacing: -0.01em;
+    }
+
+    /* Kartu Utama */
+    .card {
+      background: var(--surface-card);
+      border-radius: 24px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 12px 36px rgba(217, 83, 107, 0.10);
+      border: 1px solid var(--border-pink);
+      position: relative;
+    }
+
+    /* Preview Post Read-Only */
+    .post-box {
+      background: #FFF9FA;
+      border: 1px solid #FCE4EC;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .author-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .author-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .avatar-fallback {
+      background: linear-gradient(135deg, var(--primary-light), var(--primary-pink));
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 15px;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 0 auto 20px;
-      box-shadow: 0 8px 20px rgba(217, 83, 107, 0.28);
+      text-transform: uppercase;
+      box-shadow: 0 4px 10px rgba(217, 83, 107, 0.25);
     }
-    .logo-badge svg {
-      width: 38px;
-      height: 38px;
-      fill: #FFFFFF;
+
+    .author-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
-    h1 {
-      font-size: 22px;
+
+    .author-name {
+      font-size: 15px;
       font-weight: 700;
-      color: #1A1A1A;
-      margin-bottom: 8px;
+      color: #2D151D;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .subtitle {
+
+    .post-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Isi post dipotong 5-6 baris dengan ... */
+    .post-content {
       font-size: 14px;
-      color: #757575;
-      line-height: 1.5;
-      margin-bottom: 24px;
+      line-height: 1.55;
+      color: #374151;
+      margin-bottom: 14px;
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      word-break: break-word;
+      white-space: pre-line;
     }
-    .post-preview {
-      background: #FFF9FA;
-      border: 1px dashed #F8BBD0;
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 28px;
-      font-size: 13px;
-      color: #555;
+
+    /* Stats & Badge Bar */
+    .post-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px dashed #FCE4EC;
     }
-    .btn-open {
-      display: block;
+
+    .post-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4B5563;
+    }
+
+    .stat-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stat-icon {
+      width: 14px;
+      height: 14px;
+      vertical-align: middle;
+      display: inline-block;
+    }
+
+    /* Label Komunitas di pojok kanan bawah */
+    .community-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--yellow-badge-bg);
+      color: var(--yellow-badge-text);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid #FEF08A;
+      flex-shrink: 0;
+    }
+
+    .ribbon-svg {
+      width: 13px;
+      height: 13px;
+      fill: var(--yellow-accent);
+      flex-shrink: 0;
+    }
+
+    /* Tombol Utama: Instal B-Care */
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
-      padding: 14px 20px;
-      background: linear-gradient(135deg, #FF6F91, #D9536B);
+      min-height: 48px;
+      padding: 13px 20px;
+      background: linear-gradient(135deg, var(--primary-light), var(--primary-pink));
       color: #FFFFFF;
       text-decoration: none;
       font-weight: 700;
       font-size: 15px;
-      border-radius: 30px;
+      border-radius: 999px;
       border: none;
       cursor: pointer;
-      box-shadow: 0 6px 18px rgba(217, 83, 107, 0.35);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 8px 20px rgba(217, 83, 107, 0.32);
+      transition: all 0.2s ease;
+      text-align: center;
     }
-    .btn-open:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(217, 83, 107, 0.45);
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #FF6085, #C23B54);
+      transform: translateY(-1.5px);
+      box-shadow: 0 10px 24px rgba(217, 83, 107, 0.42);
     }
-    .btn-open:active {
+
+    .btn-primary:active {
       transform: translateY(0);
+      box-shadow: 0 4px 12px rgba(217, 83, 107, 0.28);
     }
-    .footer-note {
-      margin-top: 20px;
+
+    /* Tombol Sekunder: Sudah punya aplikasi? */
+    .btn-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 44px;
+      margin-top: 10px;
+      padding: 11px 20px;
+      background: transparent;
+      color: var(--primary-pink);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      border-radius: 999px;
+      border: 1.5px solid #F8BBD0;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .btn-secondary:hover {
+      background: #FFF0F4;
+      border-color: var(--primary-pink);
+    }
+
+    .btn-secondary:active {
+      background: #FCE4EC;
+    }
+
+    /* Skeleton Loading State */
+    .skeleton {
+      position: relative;
+      overflow: hidden;
+      background-color: #F3E8EC;
+      border-radius: 6px;
+    }
+
+    .skeleton::after {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      transform: translateX(-100%);
+      background-image: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0,
+        rgba(255, 255, 255, 0.5) 20%,
+        rgba(255, 255, 255, 0.5) 60%,
+        rgba(255, 255, 255, 0)
+      );
+      animation: shimmer 1.5s infinite;
+      content: '';
+    }
+
+    @keyframes shimmer {
+      100% {
+        transform: translateX(100%);
+      }
+    }
+
+    .sk-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+    }
+
+    .sk-title {
+      height: 14px;
+      width: 120px;
+      margin-bottom: 6px;
+    }
+
+    .sk-time {
+      height: 10px;
+      width: 70px;
+    }
+
+    .sk-line {
+      height: 12px;
+      margin-bottom: 8px;
+      width: 100%;
+    }
+
+    .sk-line-short {
+      width: 65%;
+    }
+
+    /* Not Found / Unavailable State */
+    .unavailable-box {
+      text-align: center;
+      padding: 24px 16px;
+      background: #FFF9FA;
+      border: 1px dashed #F8BBD0;
+      border-radius: 18px;
+      margin-bottom: 20px;
+    }
+
+    .unavailable-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: #FEE2E2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #EF4444;
+      font-size: 20px;
+    }
+
+    .unavailable-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #1F2937;
+      margin-bottom: 6px;
+    }
+
+    .unavailable-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Footer Brand Tagline */
+    .page-footer {
+      margin-top: 24px;
+      text-align: center;
       font-size: 12px;
-      color: #9E9E9E;
+      color: #9CA3AF;
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="logo-badge">
-      <svg viewBox="0 0 24 24">
-        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-      </svg>
-    </div>
-    <h1>B-Care Community</h1>
-    <p class="subtitle">Dukungan & Cerita Pejuang Kanker Payudara</p>
-
-    <div class="post-preview" id="previewText">
-      Membuka postingan komunitas...
+  <div class="container">
+    <!-- 1. Logo B-Care di Bagian Atas -->
+    <div class="app-logo-wrapper">
+      <img src="/app_icon.png" alt="B-Care Logo" class="app-logo">
     </div>
 
-    <a id="openAppBtn" class="btn-open" href="bcare://community">
-      Buka di Aplikasi B-Care
-    </a>
+    <!-- 2. Judul Besar -->
+    <h1 class="hero-title">Dapatkan aplikasi B-Care untuk melihat postingan ini</h1>
 
-    <p class="footer-note">
-      Belum memasang aplikasi? Unduh B-Care di ponsel Android Anda.
-    </p>
+    <!-- 3. Kartu Preview Post & Action -->
+    <div class="card">
+      <div id="postPreviewContainer">
+        <!-- Skeleton Loading Awal -->
+        <div class="post-box" id="skeletonCard">
+          <div class="author-row">
+            <div class="skeleton sk-avatar"></div>
+            <div class="author-meta">
+              <div class="skeleton sk-title"></div>
+              <div class="skeleton sk-time"></div>
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-line sk-line-short"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Tombol Utama: Instal B-Care (Link sementara '#', menunggu link Play Store/APK) -->
+      <a id="btnInstall" class="btn-primary" href="#">
+        Instal B-Care
+      </a>
+
+      <!-- 6. Tombol Sekunder: Sudah punya aplikasi? Buka di B-Care -->
+      <a id="btnOpenApp" class="btn-secondary" href="bcare://community">
+        Sudah punya aplikasi? Buka di B-Care
+      </a>
+    </div>
+
+    <div class="page-footer">
+      B-Care &bull; Ruang Aman & Dukungan Pejuang Kanker Payudara
+    </div>
   </div>
 
-  <script>
-    // Ekstraksi postId dari URL path
-    const path = window.location.pathname;
-    const match = path.match(/\/community\/post\/([a-zA-Z0-9_\-]+)/);
-    const postId = match ? match[1] : '';
+  <!-- Firebase JS SDK (Modular via CDN) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    const previewEl = document.getElementById('previewText');
-    const openBtn = document.getElementById('openAppBtn');
+    // Konfigurasi resmi Firebase Project b-care-4c41d
+    const firebaseConfig = {
+      apiKey: "AIzaSyDI37GPkznO1PzfKw6soJD7kYqcRJeVMNQ",
+      projectId: "b-care-4c41d",
+      storageBucket: "b-care-4c41d.firebasestorage.app",
+      messagingSenderId: "601751182434",
+      appId: "1:601751182434:android:8363b1111b41204297053b"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Ambil postId dari path /community/post/<id> atau query string ?id=
+    function extractPostId() {
+      const path = window.location.pathname;
+      const match = path.match(/\/community\/post\/([a-zA-Z0-9_\-]+)/);
+      if (match && match[1]) {
+        return match[1];
+      }
+      const params = new URLSearchParams(window.location.search);
+      return params.get('id') || params.get('postId') || '';
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getInitials(name) {
+      if (!name) return 'B';
+      const parts = name.trim().split(/\s+/);
+      if (parts.length === 1) {
+        return parts[0].substring(0, 2).toUpperCase();
+      }
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function formatRelativeTime(createdAt) {
+      if (!createdAt) return 'Baru saja';
+      let date;
+      if (createdAt.toDate && typeof createdAt.toDate === 'function') {
+        date = createdAt.toDate();
+      } else if (createdAt.seconds) {
+        date = new Date(createdAt.seconds * 1000);
+      } else {
+        date = new Date(createdAt);
+      }
+
+      if (isNaN(date.getTime())) return 'Baru saja';
+
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      if (diffMs < 0) return 'Baru saja';
+
+      const diffSec = Math.floor(diffMs / 1000);
+      const diffMin = Math.floor(diffSec / 60);
+      const diffHour = Math.floor(diffMin / 60);
+      const diffDay = Math.floor(diffHour / 24);
+
+      if (diffMin < 1) return 'Baru saja';
+      if (diffMin < 60) return `${diffMin} menit lalu`;
+      if (diffHour < 24) return `${diffHour} jam lalu`;
+      if (diffDay < 7) return `${diffDay} hari lalu`;
+      if (diffDay < 30) return `${Math.floor(diffDay / 7)} minggu lalu`;
+      return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function renderPostCard(authorName, text, createdAt, likeCount, commentCount, avatarUrl) {
+      const safeName = escapeHtml(authorName || 'Pengguna B-Care');
+      const safeText = escapeHtml(text || '');
+      const initials = getInitials(authorName || 'B-Care');
+      const timeStr = formatRelativeTime(createdAt);
+      const likes = typeof likeCount === 'number' ? likeCount : 0;
+      const comments = typeof commentCount === 'number' ? commentCount : 0;
+
+      const isWebUrl = avatarUrl && (avatarUrl.startsWith('http://') || avatarUrl.startsWith('https://'));
+      const avatarHtml = isWebUrl
+        ? `<img src="${escapeHtml(avatarUrl)}" alt="${safeName}" class="author-avatar" onerror="this.outerHTML='<div class=\\'author-avatar avatar-fallback\\'>${initials}</div>'">`
+        : `<div class="author-avatar avatar-fallback">${initials}</div>`;
+
+      return `
+        <div class="post-box">
+          <div class="author-row">
+            ${avatarHtml}
+            <div class="author-meta">
+              <span class="author-name">${safeName}</span>
+              <span class="post-time">${timeStr}</span>
+            </div>
+          </div>
+
+          <div class="post-content">${safeText}</div>
+
+          <div class="post-footer-bar">
+            <div class="post-stats">
+              <span class="stat-item">
+                <svg class="stat-icon" viewBox="0 0 24 24" fill="#D9536B">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+                ${likes} suka
+              </span>
+              <span>&bull;</span>
+              <span class="stat-item">
+                <svg class="stat-icon" viewBox="0 0 24 24" fill="#6B7280">
+                  <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>
+                </svg>
+                ${comments} komentar
+              </span>
+            </div>
+
+            <!-- Label Pojok Kanan Bawah: B-Care Community dengan Pita Kuning -->
+            <div class="community-badge">
+              <svg class="ribbon-svg" viewBox="0 0 24 24">
+                <path d="M12 2C9.24 2 7 4.24 7 7c0 3.2 2.7 6.4 4.14 8.04L7.5 21.5l4.5-2 4.5 2-3.64-6.46C14.3 13.4 17 10.2 17 7c0-2.76-2.24-5-5-5zm0 2.5c1.38 0 2.5 1.12 2.5 2.5 0 1.9-1.6 4.3-2.5 5.5-0.9-1.2-2.5-3.6-2.5-5.5 0-1.38 1.12-2.5 2.5-2.5z"/>
+              </svg>
+              <span>B-Care Community</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUnavailableCard() {
+      return `
+        <div class="unavailable-box">
+          <div class="unavailable-icon">&#9888;</div>
+          <div class="unavailable-title">Postingan tidak tersedia</div>
+          <p class="unavailable-desc">Postingan ini mungkin telah dihapus oleh penulis atau tautan tidak valid. Temukan berbagai cerita dan dukungan lainnya di aplikasi B-Care.</p>
+        </div>
+      `;
+    }
+
+    const postId = extractPostId();
+    const container = document.getElementById('postPreviewContainer');
+    const openAppBtn = document.getElementById('btnOpenApp');
 
     if (postId) {
-      previewEl.textContent = 'Postingan #' + postId;
-      const appUrl = 'bcare://community/post/' + postId;
-      openBtn.href = appUrl;
+      openAppBtn.href = `bcare://community/post/${postId}`;
+      
+      // Ambil dokumen spesifik dari Firestore (hanya 1 'get', tanpa query list)
+      try {
+        const postRef = doc(db, 'community_posts', postId);
+        const docSnap = await getDoc(postRef);
 
-      // Coba redirect otomatis ke custom scheme jika di mobile browser
-      if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-        setTimeout(function() {
-          window.location.href = appUrl;
-        }, 300);
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          // Cek apakah postingan aktif (deletedAt harus null)
+          if (data.deletedAt != null) {
+            container.innerHTML = renderUnavailableCard();
+          } else {
+            // Privasi: Hanya tampilkan authorName, text, createdAt, likeCount, commentCount, avatarUrl
+            container.innerHTML = renderPostCard(
+              data.authorName,
+              data.text,
+              data.createdAt,
+              data.likeCount,
+              data.commentCount,
+              data.authorAvatarUrl
+            );
+          }
+        } else {
+          container.innerHTML = renderUnavailableCard();
+        }
+      } catch (err) {
+        console.error('Error fetching post:', err);
+        container.innerHTML = renderUnavailableCard();
       }
     } else {
-      previewEl.textContent = 'Temukan cerita inspiratif dan dukungan sesama pejuang di komunitas B-Care.';
+      openAppBtn.href = 'bcare://community';
+      container.innerHTML = `
+        <div class="unavailable-box">
+          <div class="unavailable-title" style="color: #2D151D;">Selamat Datang di B-Care Community</div>
+          <p class="unavailable-desc">Dapatkan dukungan, cerita inspiratif sesama pejuang kanker payudara, dan panduan kesehatan terpercaya.</p>
+        </div>
+      `;
     }
   </script>
 </body>

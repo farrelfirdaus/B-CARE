@@ -1,3 +1,4 @@
+import 'package:b_care/models/community_report.dart';
 import 'package:b_care/models/post_model.dart';
 import 'package:b_care/screens/kelola_komunitas_screen.dart';
 import 'package:b_care/screens/laporan_detail_screen.dart';
@@ -51,9 +52,36 @@ void main() {
     });
   });
 
+  /// Helper: buat CommunityService dengan 2 laporan pending untuk post_carmenita_1
+  CommunityService _makeServiceWithReports() {
+    return CommunityService(
+      initialReports: [
+        CommunityReport(
+          id: 'rep_1',
+          postId: 'post_carmenita_1',
+          source: 'user',
+          reportedBy: 'user_test',
+          category: 'medis',
+          reason: 'Berpotensi menyesatkan terkait saran medis',
+          severity: 'review',
+        ),
+        CommunityReport(
+          id: 'rep_2',
+          postId: 'post_carmenita_1',
+          source: 'user',
+          reportedBy: 'user_test2',
+          category: 'medis',
+          reason: 'Berpotensi menyesatkan terkait saran medis',
+          severity: 'review',
+        ),
+      ],
+      listenFirestore: false,
+    );
+  }
+
   group('2. CommunityService Unit Tests & Data Dummy', () {
     test('Initial CommunityService contains 4 carmenitalestari dummy posts with 2 reported', () {
-      final service = CommunityService();
+      final service = _makeServiceWithReports();
 
       final carmenitaPosts = service.posts
           .where((p) => p.namaPengguna == 'carmenitalestari')
@@ -68,16 +96,12 @@ void main() {
       }
 
       final reportedPosts = service.postinganDilaporkan;
-      final carmenitaReported = carmenitaPosts.where((p) => p.dilaporkan).toList();
-      expect(carmenitaReported.length, greaterThanOrEqualTo(2));
+      // Laporan kini datang dari _pendingReports (community_reports), bukan dari post.alasanLaporan
+      expect(reportedPosts.length, greaterThanOrEqualTo(1));
+      expect(reportedPosts.any((p) => p.id == 'post_carmenita_1'), isTrue);
 
-      for (final p in carmenitaReported.take(2)) {
-        expect(p.alasanLaporan, [
-          'Berpotensi menyesatkan terkait saran medis',
-          'Berpotensi menyesatkan terkait saran medis',
-        ]);
-      }
-      expect(reportedPosts.length, greaterThanOrEqualTo(2));
+      final reportReasons = service.getReportReasonsForPost(reportedPosts.first);
+      expect(reportReasons, contains('Berpotensi menyesatkan terkait saran medis'));
     });
 
     test('hapusPostingan removes the post and notifies listeners', () {
@@ -95,10 +119,10 @@ void main() {
       expect(service.getPostById(postToDelete.id), isNull);
     });
 
-    test('abaikanLaporan clears alasanLaporan and notifies listeners', () {
-      final service = CommunityService();
+    test('abaikanLaporan clears reports and notifies listeners', () {
+      final service = _makeServiceWithReports();
       final reportedPost = service.postinganDilaporkan.first;
-      expect(reportedPost.dilaporkan, isTrue);
+      expect(service.postinganDilaporkan.isNotEmpty, isTrue);
 
       bool notified = false;
       service.addListener(() => notified = true);
@@ -106,12 +130,10 @@ void main() {
       service.abaikanLaporan(reportedPost.id);
 
       expect(notified, isTrue);
-      expect(reportedPost.dilaporkan, isFalse);
-      expect(reportedPost.alasanLaporan, isEmpty);
-      // The post should still exist in all posts
-      expect(service.posts.contains(reportedPost), isTrue);
-      // But removed from postinganDilaporkan
+      // Semua laporan pending untuk post ini harus sudah dihapus dari _pendingReports
       expect(service.postinganDilaporkan.contains(reportedPost), isFalse);
+      // Post masih ada di daftar semua postingan
+      expect(service.posts.any((p) => p.id == reportedPost.id), isTrue);
     });
 
     test('laporkanPostingan adds a reason to alasanLaporan and notifies listeners', () {
@@ -260,13 +282,13 @@ void main() {
       await tester.tap(find.text('Dilaporkan'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Tidak ada postingan yang dilaporkan'), findsOneWidget);
+      expect(find.text('Belum ada laporan'), findsOneWidget);
     });
   });
 
   group('4. LaporanDetailScreen Widget Tests', () {
     testWidgets('Renders report details, reasons, and actions correctly', (tester) async {
-      final service = CommunityService();
+      final service = _makeServiceWithReports();
       final reportedPost = service.postinganDilaporkan.first;
 
       await tester.pumpWidget(
@@ -301,7 +323,7 @@ void main() {
     });
 
     testWidgets('Abaikan Laporan button clears reports and shows SnackBar', (tester) async {
-      final service = CommunityService();
+      final service = _makeServiceWithReports();
       final reportedPost = service.postinganDilaporkan.first;
 
       await tester.pumpWidget(

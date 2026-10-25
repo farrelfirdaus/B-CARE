@@ -34,10 +34,12 @@ class PostProvider extends ChangeNotifier {
   PostProvider({
     List<Post>? initialPosts,
     AppUser? currentUser,
+    List<CommunityReport>? initialReports,
     bool listenFirestore = true,
   }) {
     _posts = initialPosts ?? getInitialMockPosts();
     _currentUser = currentUser ?? mockCurrentUser;
+    _pendingReports = initialReports ?? [];
     _status = FeedStatus.loaded;
     if (listenFirestore) {
       _init();

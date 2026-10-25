@@ -582,10 +582,19 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Tidak ada postingan yang dilaporkan',
+              'Belum ada laporan',
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
+                color: _textGrey,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Komunitas B-Care dalam keadaan aman dan tertib.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 12,
                 color: _textGrey,
               ),
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../screens/kelola_artikel_screen.dart';
 import '../screens/kelola_komunitas_screen.dart';
@@ -52,103 +53,167 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
+  /// Fungsi pull-to-refresh: simulasi pemuatan data dan menampilkan SnackBar
+  Future<void> _handleRefresh() async {
+    await Future.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Data diperbarui',
+            style: GoogleFonts.poppins(
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          backgroundColor: const Color(0xFFBD4560),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+  }
+
   /// Konten Utama Dashboard Petugas sesuai desain Figma
   Widget _buildAdminDashboardContent() {
     final double topPadding = MediaQuery.of(context).padding.top;
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
       child: Stack(
         children: [
-          // 1. HEADER: Background gradient pink (pink muda di atas ke dusty rose/pink tua di bawah)
-          Container(
-            width: double.infinity,
-            height: topPadding + 145,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFFE89BA8), // pink muda
-                  Color(0xFFBD4560), // dusty rose/pink tua
-                ],
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Selamat datang di Dashboard Petugas',
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                        color: Colors.white.withAlpha(240),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Ayu Rahma',
-                      style: GoogleFonts.poppins(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
+          // 1. Lapisan pink tetap di belakang scroll (tidak ikut ter-scroll)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              height: 320,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFE89BA8), // pink muda
+                    Color(0xFFBD4560), // dusty rose/pink tua
                   ],
                 ),
               ),
             ),
           ),
 
-          // Body putih di bawahnya dengan sudut atas melengkung (radius sekitar 30) yang menimpa sedikit bagian bawah header
-          Container(
-            margin: EdgeInsets.only(top: topPadding + 105),
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(30),
-                topRight: Radius.circular(30),
+          // 2. Scroll view dengan pull-to-refresh di atasnya
+          RefreshIndicator(
+            color: const Color(0xFFBD4560),
+            backgroundColor: Colors.white,
+            strokeWidth: 3,
+            displacement: 56,
+            edgeOffset: topPadding + 8,
+            onRefresh: _handleRefresh,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
               ),
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 2. KARTU STATISTIK UTAMA (full width)
-                _buildMainStatCard(),
-
-                const SizedBox(height: 14),
-
-                // 3. DUA KARTU STATISTIK KECIL (Row, sama lebar, ada jarak di antaranya)
-                _buildSmallStatCards(),
-
-                const SizedBox(height: 24),
-
-                // 4. MENU (Row 3 item, rata dengan jarak sama)
-                _buildMenuItems(context),
-
-                const SizedBox(height: 28),
-
-                // 5. AKTIVITAS TERBARU
-                Text(
-                  'Aktivitas Terbaru',
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF444444),
+              child: Stack(
+                children: [
+                  // 1. HEADER: Background gradient pink (pink muda di atas ke dusty rose/pink tua di bawah)
+                  Container(
+                    width: double.infinity,
+                    height: topPadding + 145,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xFFE89BA8), // pink muda
+                          Color(0xFFBD4560), // dusty rose/pink tua
+                        ],
+                      ),
+                    ),
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Selamat datang di Dashboard Petugas',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
+                                color: Colors.white.withAlpha(240),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Ayu Rahma',
+                              style: GoogleFonts.poppins(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 12),
+                  // Body putih di bawahnya dengan sudut atas melengkung (radius sekitar 30) yang menimpa sedikit bagian bawah header
+                  Container(
+                    margin: EdgeInsets.only(top: topPadding + 105),
+                    width: double.infinity,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(30),
+                        topRight: Radius.circular(30),
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 2. KARTU STATISTIK UTAMA (full width)
+                        _buildMainStatCard(),
 
-                _buildActivityList(),
-              ],
+                        const SizedBox(height: 14),
+
+                        // 3. DUA KARTU STATISTIK KECIL (Row, sama lebar, ada jarak di antaranya)
+                        _buildSmallStatCards(),
+
+                        const SizedBox(height: 24),
+
+                        // 4. MENU (Row 3 item, rata dengan jarak sama)
+                        _buildMenuItems(context),
+
+                        const SizedBox(height: 28),
+
+                        // 5. AKTIVITAS TERBARU
+                        Text(
+                          'Aktivitas Terbaru',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF444444),
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        _buildActivityList(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -157,61 +222,97 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   }
 
   /// 2. KARTU STATISTIK UTAMA (full width)
-  /// Card putih rounded, border pink tipis, shadow lembut
-  /// Kiri: angka "128" (bold, warna pink tua/maroon, sangat besar) dan di bawahnya "Pasien Skrining Bulan Ini" (bold, abu-abu gelap)
-  /// Kanan: ilustrasi wanita memeluk hati dengan Image.asset('assets/images/onboarding_4.png'), lebar sekitar 110, fit: BoxFit.contain
+  /// Gaya kartu disamakan dengan kartu hero di beranda_screen.dart user:
+  /// - Radius 20, gradasi horizontal (#FEFAFB ke #FFE1E7), border 1 dp #F6DCE3, shadow lembut, tinggi ~150 dp
+  /// - Ilustrasi wanita pita Image.asset('assets/images/ilus_wanita_pita.png'), sisi kanan, setinggi kartu, ClipRRect sama persis
+  /// - Teks tetap di kiri: "128" dan "Pasien Skrining Bulan Ini", kolom teks dibatasi maksimal 165 dp
   Widget _buildMainStatCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      constraints: const BoxConstraints(minHeight: 150),
+      height: 150,
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFFFEFAFB), Color(0xFFFFE1E7)],
+        ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _cardBorderColor, width: 1.2),
+        border: Border.all(color: const Color(0xFFF6DCE3), width: 1),
         boxShadow: [
           BoxShadow(
-            color: _primaryPink.withAlpha(14),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: _primaryPink.withValues(alpha: 0.15),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '128',
-                  style: GoogleFonts.poppins(
-                    fontSize: 38,
-                    fontWeight: FontWeight.bold,
-                    color: _magenta,
-                    height: 1.1,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(
+          children: [
+            // Konten teks di sebelah kiri, lebar maksimal 165 dp
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 165),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '128',
+                        style: GoogleFonts.poppins(
+                          fontSize: 38,
+                          fontWeight: FontWeight.bold,
+                          color: _magenta,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Pasien Skrining Bulan Ini',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF444444),
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Pasien Skrining Bulan Ini',
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF444444),
-                    height: 1.25,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Image.asset(
-            'assets/images/onboarding_4.png',
-            width: 110,
-            height: 95,
-            fit: BoxFit.contain,
-          ),
-        ],
+
+            // Ilustrasi wanita pita di sisi kanan kartu setinggi kartu, ClipRRect dengan radius kartu
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'assets/images/ilus_wanita_pita.png',
+                    height: 150,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.centerRight,
+                    errorBuilder: (context, error, stackTrace) => Image.asset(
+                      'assets/images/ilus_wanita_pita.png.png',
+                      height: 150,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.centerRight,
+                      errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -285,54 +386,44 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// 4. MENU (Row 3 item, rata dengan jarak sama)
-  /// Setiap item berupa kotak persegi (AspectRatio 1:1) dengan border radius rounded dan shadow lembut,
-  /// berisi gambar ilustrasi (fit: BoxFit.cover, dibungkus ClipRRect dengan radius sama),
-  /// dan label di bawahnya (bold, abu-abu gelap, center, maksimal 2 baris)
+  /// 4. MENU (Row 3 item, susunan 3 kartu sejajar seperti di beranda user)
   Widget _buildMenuItems(BuildContext context) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _AdminMenuCard(
-            label: 'Pasien Skrining',
-            imageAsset: 'assets/images/ilustrasi_skrining.png',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const PetugasPasienScreen(),
-                ),
-              );
-            },
-          ),
+        _AdminMenuCard(
+          label: 'Pasien Skrining',
+          imageAsset: 'assets/images/ic_menu_skrining.png',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const PetugasPasienScreen(),
+              ),
+            );
+          },
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _AdminMenuCard(
-            label: 'Tambah Edukasi',
-            imageAsset: 'assets/images/ilustrasi_edukasi.png',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const KelolaArtikelScreen(),
-                ),
-              );
-            },
-          ),
+        _AdminMenuCard(
+          label: 'Tambah Edukasi',
+          imageAsset: 'assets/images/ic_menu_edukasi.png',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const KelolaArtikelScreen(),
+              ),
+            );
+          },
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _AdminMenuCard(
-            label: 'Komunitas',
-            imageAsset: 'assets/images/ilustrasi_komunitas.png',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const KelolaKomunitasScreen(),
-                ),
-              );
-            },
-          ),
+        _AdminMenuCard(
+          label: 'Komunitas',
+          imageAsset: 'assets/images/ic_menu_komunitas.png',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const KelolaKomunitasScreen(),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -488,6 +579,10 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 }
 
 /// Widget Menu Petugas dengan efek scale AnimatedScale (0.95 saat ditekan)
+/// Gaya sama persis dengan kartu menu di beranda_screen.dart user:
+/// - Ukuran 85 x 85 dp, radius 14, gradasi #FFF6F7 ke #FFEAEE, border 1 dp #F6DCE2, shadow lembut
+/// - Ikon BoxFit.contain dengan padding 6 dp
+/// - Label maxLines 2, center, lebar 85 dp, font Poppins 13 w600
 class _AdminMenuCard extends StatefulWidget {
   final String label;
   final String imageAsset;
@@ -538,47 +633,59 @@ class _AdminMenuCardState extends State<_AdminMenuCard> {
       child: AnimatedScale(
         scale: _scale,
         duration: const Duration(milliseconds: 100),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            AspectRatio(
-              aspectRatio: 1.0,
-              child: Container(
+        child: SizedBox(
+          width: 85,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 85,
+                height: 85,
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFF3CBD4), width: 1.0),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFF6F7), Color(0xFFFFEAEE)],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFF6DCE2), width: 1),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFD9536B).withAlpha(16),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
+                      color: const Color(0xFFD9536B).withValues(alpha: 0.12),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: Image.asset(
-                    widget.imageAsset,
-                    fit: BoxFit.cover,
+                padding: const EdgeInsets.all(6),
+                child: Image.asset(
+                  widget.imageAsset,
+                  fit: BoxFit.contain,
+                  errorBuilder: (ctx, err, stack) => const Icon(
+                    Icons.favorite,
+                    color: Color(0xFFD9536B),
+                    size: 40,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF444444),
-                height: 1.25,
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 85,
+                child: Text(
+                  widget.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF4D4D4D),
+                    height: 1.2,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

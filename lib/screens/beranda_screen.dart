@@ -12,6 +12,7 @@ import '../providers/post_provider.dart';
 import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_avatar.dart';
+import '../widgets/auth_guard.dart';
 import '../widgets/pink_blob_background.dart';
 import '../services/skrining_repository.dart';
 import 'artikel_detail_screen.dart';
@@ -95,6 +96,28 @@ class _BerandaScreenState extends State<BerandaScreen> {
     }
   }
 
+  /// Memuat ulang seluruh data halaman beranda (Riwayat Skrining, Artikel, Forum).
+  /// SkriningService dan ArtikelService menggunakan data statis/in-memory;
+  /// PostProvider menggunakan stream Firestore yang sudah live.
+  /// Simulasi jeda 1,5 detik agar spinner terlihat, lalu rebuild via setState.
+  Future<void> _handleRefresh() async {
+    await Future.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    setState(() {});
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Data diperbarui',
+          style: TextStyle(color: Colors.white),
+        ),
+        backgroundColor: Color(0xFFBD4560),
+        duration: Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   void _onMenuItemTapped(String title) {
     if (title == 'Skrining') {
       setState(() {
@@ -141,22 +164,25 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      bottomNavigationBar: _buildBottomNavigationBar(),
-      body: IndexedStack(
-        index: _selectedNavIndex,
-        children: [
-          _buildBerandaContent(),
-          const SkriningScreen(),
-          ProfilScreen(
-            onTabSelected: (index) {
-              setState(() {
-                _selectedNavIndex = index;
-              });
-            },
-          ),
-        ],
+    return AuthGuard(
+      requiredRole: 'user',
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        bottomNavigationBar: _buildBottomNavigationBar(),
+        body: IndexedStack(
+          index: _selectedNavIndex,
+          children: [
+            _buildBerandaContent(),
+            const SkriningScreen(),
+            ProfilScreen(
+              onTabSelected: (index) {
+                setState(() {
+                  _selectedNavIndex = index;
+                });
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -188,64 +214,78 @@ class _BerandaScreenState extends State<BerandaScreen> {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
       ),
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Stack(
-          children: [
-            // 1. Blob atas: 20% tinggi layar, CustomPainter + Path (cubicTo) dan gradasi halus
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: buildSoftBlobWidget(
-                width: screenWidth,
-                height: blobHeight,
-                painter: const BerandaTopBlobPainter(),
+      child: RefreshIndicator(
+        onRefresh: _handleRefresh,
+        color: const Color(0xFFBD4560),
+        backgroundColor: Colors.white,
+        strokeWidth: 3,
+        displacement: 56,
+        edgeOffset: MediaQuery.of(context).padding.top + 8,
+        child: SingleChildScrollView(
+          // ClampingScrollPhysics mencegah konten dan blob bergeser turun saat
+          // ditarik dari posisi paling atas — tidak ada celah putih di atas.
+          // AlwaysScrollableScrollPhysics diperlukan agar RefreshIndicator selalu
+          // bisa dipicu meski konten lebih pendek dari layar.
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: ClampingScrollPhysics(),
+          ),
+          child: Stack(
+            children: [
+              // 1. Blob atas: 20% tinggi layar, CustomPainter + Path (cubicTo) dan gradasi halus
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: buildSoftBlobWidget(
+                  width: screenWidth,
+                  height: blobHeight,
+                  painter: const BerandaTopBlobPainter(),
+                ),
               ),
-            ),
 
-            // 2. Konten halaman
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Spacing dari atas agar "Selamat datang" berpusat di ~71 dp
-                  const SizedBox(height: 56),
+              // 2. Konten halaman
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Spacing dari atas agar "Selamat datang" berpusat di ~71 dp
+                    const SizedBox(height: 56),
 
-                  // Header: Selamat datang & Nama Pengguna (kiri), Lonceng (kanan)
-                  _buildTopGreeting(),
+                    // Header: Selamat datang & Nama Pengguna (kiri), Lonceng (kanan)
+                    _buildTopGreeting(),
 
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 14),
 
-                  // Kartu Hero: atas sekitar 123 dp, tinggi 150 dp
-                  _buildHeroCard(),
+                    // Kartu Hero: atas sekitar 123 dp, tinggi 150 dp
+                    _buildHeroCard(),
 
-                  const SizedBox(height: 26),
+                    const SizedBox(height: 26),
 
-                  // Grid Menu: 2 baris x 3 kolom, kartu 85 x 85 dp
-                  _buildMenuGrid(),
+                    // Grid Menu: 2 baris x 3 kolom, kartu 85 x 85 dp
+                    _buildMenuGrid(),
 
-                  const SizedBox(height: 22),
+                    const SizedBox(height: 22),
 
-                  // Section Riwayat Skrining: judul pusat ~587 dp
-                  _buildRiwayatSkriningSection(riwayatList),
+                    // Section Riwayat Skrining: judul pusat ~587 dp
+                    _buildRiwayatSkriningSection(riwayatList),
 
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                  // Section Artikel: horizontal cards 165 x 165 dp
-                  _buildArtikelSection(articles),
+                    // Section Artikel: horizontal cards 165 x 165 dp
+                    _buildArtikelSection(articles),
 
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                  // Section Forum B-Care: 3 kartu vertikal ~88 dp
-                  _buildForumSection(forumPosts),
+                    // Section Forum B-Care: 3 kartu vertikal ~88 dp
+                    _buildForumSection(forumPosts),
 
-                  const SizedBox(height: 28),
-                ],
+                    const SizedBox(height: 28),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

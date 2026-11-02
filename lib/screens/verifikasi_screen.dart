@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../services/auth_session.dart';
 import '../widgets/wave_header.dart';
 import 'beranda_screen.dart';
 import 'masuk_screen.dart';
@@ -242,6 +243,8 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.of(sheetContext).pop();
+                      // Tandai sesi aktif di in-memory sebelum masuk beranda
+                      AuthSession.instance.login(role: 'user');
                       Navigator.of(context).pushAndRemoveUntil(
                         MaterialPageRoute(
                           builder: (context) => const BerandaScreen(),

@@ -8,7 +8,7 @@ import 'riwayat_skrining_screen.dart';
 import 'notifikasi_screen.dart';
 import 'privasi_keamanan_screen.dart';
 import 'bantuan_screen.dart';
-import '../admin/role_service.dart';
+import '../services/auth_service.dart';
 import 'login_screen.dart';
 
 /// Halaman Utama Profil Saya B-Care (Layar A)
@@ -254,7 +254,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       child: ElevatedButton(
                         onPressed: () async {
                           Navigator.pop(ctx);
-                          await RoleService.instance.logout();
+                          await AuthService.logout();
                           if (!mounted) return;
                           // Navigasi ke Welcome Screen (LoginScreen) dan bersihkan seluruh stack
                           Navigator.pushAndRemoveUntil(

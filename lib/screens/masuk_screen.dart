@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
+import '../services/auth_session.dart';
 import '../widgets/pink_blob_background.dart';
 import 'beranda_screen.dart';
 import 'daftar_screen.dart';
@@ -102,8 +103,17 @@ class _MasukScreenState extends State<MasukScreen> {
         return;
       }
 
-      // Berhasil autentikasi -> Arahkan sesuai role
-      if (result.role == 'admin') {
+      // Berhasil autentikasi -> Catat sesi in-memory
+      final assignedRole = (result.role.toLowerCase() == 'admin' || result.role.toLowerCase() == 'petugas')
+          ? 'petugas'
+          : 'user';
+      AuthSession.instance.login(
+        role: assignedRole,
+        nama: result.user?.displayName,
+      );
+
+      // Arahkan sesuai role
+      if (assignedRole == 'petugas') {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (context) => const AdminBerandaScreen(),
@@ -186,15 +196,30 @@ class _MasukScreenState extends State<MasukScreen> {
                       setState(() {
                         _isLoading = true;
                       });
-                      await RoleService.instance.authenticateGoogle(
+                      final authResult = await RoleService.instance.authenticateGoogle(
                         email: 'hachuuu@gmail.com',
                       );
                       if (!mounted) return;
-                      Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(
-                          builder: (context) => const BerandaScreen(),
-                        ),
+                      final assignedRole = (authResult.role.toLowerCase() == 'admin' || authResult.role.toLowerCase() == 'petugas')
+                          ? 'petugas'
+                          : 'user';
+                      AuthSession.instance.login(
+                        role: assignedRole,
+                        nama: authResult.user?.displayName ?? 'Carmenita Lestari',
                       );
+                      if (assignedRole == 'petugas') {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (context) => const AdminBerandaScreen(),
+                          ),
+                        );
+                      } else {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (context) => const BerandaScreen(),
+                          ),
+                        );
+                      }
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(

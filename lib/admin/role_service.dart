@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
+import '../services/auth_service.dart';
 import '../services/preference_service.dart';
 
 /// Hasil proses autentikasi
@@ -240,44 +241,28 @@ class RoleService {
     return role == 'admin';
   }
 
-  /// Melakukan logout dan membersihkan sesi
+  /// Melakukan logout dan membersihkan sesi terpusat
   Future<void> logout() async {
-    try {
-      await _auth.signOut();
-    } catch (e) {
-      debugPrint('[RoleService] Gagal signOut FirebaseAuth: $e');
-    }
-    await PreferenceService.instance.clearSession();
-    debugPrint('[RoleService] Sesi logout telah selesai');
+    await AuthService.logout();
   }
 
-  /// Memastikan pengguna aktif terautentikasi ke Firebase Authentication.
-  /// Jika belum ada sesi aktif, login otomatis menggunakan akun Carmenita Lestari.
+  /// Mengambil pengguna aktif jika sudah terautentikasi ke Firebase Authentication.
+  /// Tidak melakukan login otomatis jika belum ada sesi.
   Future<User?> ensureAuthenticatedUser() async {
-    if (_auth.currentUser != null) {
-      return _auth.currentUser;
-    }
-    try {
-      final userCredential = await _auth.signInWithEmailAndPassword(
-        email: 'carmenlestari@gmail.com',
-        password: 'Password123!',
-      );
-      final user = userCredential.user;
-      if (user != null) {
-        await _fetchAndSyncUserRole(user.uid, 'carmenlestari@gmail.com');
-      }
-      return user;
-    } catch (e) {
-      debugPrint('[RoleService] Gagal memastikan autentikasi: $e');
-      return null;
-    }
+    return _auth.currentUser;
   }
 
-  /// Login Google: masuk menggunakan akun Carmenita Lestari ke Firebase Authentication
+  /// Login Google: masuk menggunakan akun ke Firebase Authentication saat dipilih eksplisit
   Future<AuthResult> authenticateGoogle({required String email}) async {
     final cleanEmail = email.trim().isEmpty ? 'carmenlestari@gmail.com' : email.trim();
     try {
-      final user = await ensureAuthenticatedUser();
+      if (_auth.currentUser == null) {
+        await _auth.signInWithEmailAndPassword(
+          email: 'carmenlestari@gmail.com',
+          password: 'Password123!',
+        );
+      }
+      final user = _auth.currentUser;
       if (user != null) {
         final role = await _fetchAndSyncUserRole(user.uid, cleanEmail);
         debugPrint('[RoleService] Google login berhasil sebagai $role ($cleanEmail, uid: ${user.uid})');

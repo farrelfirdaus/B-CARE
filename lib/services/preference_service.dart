@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../admin/role_service.dart';
 import '../models/user_model.dart';
+import 'auth_session.dart';
 
 /// Service lokal untuk menyimpan preferensi aplikasi dan cache pengguna
 class PreferenceService {
@@ -80,11 +80,9 @@ class PreferenceService {
     }
   }
 
-  /// Memeriksa status login melalui FirebaseAuth
+  /// Memeriksa status login melalui AuthSession in-memory
   Future<bool> isLoggedIn() async {
-    if (FirebaseAuth.instance.currentUser != null) return true;
-    final user = await RoleService.instance.ensureAuthenticatedUser();
-    return user != null;
+    return AuthSession.instance.isLoggedIn;
   }
 
   /// Mengambil role tersimpan ('admin' atau 'user') dari pengguna aktif
@@ -104,11 +102,9 @@ class PreferenceService {
     return user?.email ?? _currentUser.email;
   }
 
-  /// Memulihkan data sesi pengguna saat startup dari Cloud Firestore
+  /// Memulihkan data sesi pengguna saat startup dari Cloud Firestore jika sudah login
   Future<void> restoreSession() async {
-    if (FirebaseAuth.instance.currentUser == null) {
-      await RoleService.instance.ensureAuthenticatedUser();
-    }
+    if (!AuthSession.instance.isLoggedIn) return;
     await syncUserDataFromFirestore();
   }
 

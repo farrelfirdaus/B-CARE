@@ -7,6 +7,7 @@ import '../models/app_user.dart';
 import '../models/comment.dart';
 import '../models/community_report.dart';
 import '../models/post.dart';
+import 'auth_service.dart';
 import 'preference_service.dart';
 
 /// Service layer untuk semua operasi Cloud Firestore pada B-Care Community.
@@ -41,13 +42,8 @@ class CommunityFirestoreService {
     }
   }
 
-  /// Membuat AppUser dari data profil akun yang sedang login (sumber sama dengan halaman Profil: PreferenceService)
+  /// Membuat AppUser dari data profil akun yang sedang login (mengikuti akun aktif)
   static Future<AppUser> getCurrentAppUser() async {
-    final prefUser = PreferenceService.instance.currentUser;
-    final fallbackName = prefUser.fullName.trim().isNotEmpty
-        ? prefUser.fullName.trim()
-        : 'Carmenita Lestari';
-
     // Pastikan Firebase Auth sudah terhubung jika Firebase tersedia
     if (Firebase.apps.isNotEmpty && _auth.currentUser == null) {
       await RoleService.instance.ensureAuthenticatedUser();
@@ -55,36 +51,50 @@ class CommunityFirestoreService {
 
     final fbUser = currentFirebaseUser;
     if (fbUser == null) {
+      final activeName = AuthService.activeUserName;
       return AppUser(
-        id: '5yFEr30QhLhmhYiAYg3ecJ5636J2',
-        name: fallbackName,
-        avatarUrl: '', // Inisial CL akan dirender oleh AppAvatar
+        id: 'guest',
+        name: activeName,
+        avatarUrl: '',
       );
     }
 
-    // Coba ambil data profil tambahan dari koleksi 'users'
+    // 1. Coba displayName dari Firebase Auth aktif
+    final fbDisplayName = fbUser.displayName?.trim() ?? '';
+    if (fbDisplayName.isNotEmpty &&
+        fbDisplayName.toLowerCase() != 'carmenita lestari') {
+      return AppUser(
+        id: fbUser.uid,
+        name: fbDisplayName,
+        avatarUrl: fbUser.photoURL ?? '',
+      );
+    }
+
+    // 2. Coba profil dari Cloud Firestore 'users/{uid}'
     try {
       final doc = await _db.collection('users').doc(fbUser.uid).get();
-      if (doc.exists) {
+      if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
-        final firstName = (data['firstName'] as String?) ?? '';
-        final lastName = (data['lastName'] as String?) ?? '';
+        final firstName = (data['firstName'] as String?)?.trim() ?? '';
+        final lastName = (data['lastName'] as String?)?.trim() ?? '';
         final fullName = '$firstName $lastName'.trim();
-        return AppUser(
-          id: fbUser.uid,
-          name: fullName.isNotEmpty ? fullName : fallbackName,
-          avatarUrl: (data['avatarUrl'] as String?) ?? '',
-        );
+        if (fullName.isNotEmpty &&
+            fullName.toLowerCase() != 'carmenita lestari') {
+          return AppUser(
+            id: fbUser.uid,
+            name: fullName,
+            avatarUrl:
+                (data['avatarUrl'] as String?) ?? (fbUser.photoURL ?? ''),
+          );
+        }
       }
     } catch (_) {}
 
-    // Fallback: nama dari Firebase Auth displayName atau PreferenceService
-    final displayName = fbUser.displayName?.trim() ?? '';
-    final name = displayName.isNotEmpty ? displayName : fallbackName;
-
+    // 3. Fallback nama pengguna aktif terpusat
+    final activeName = AuthService.activeUserName;
     return AppUser(
       id: fbUser.uid,
-      name: name.isNotEmpty ? name : 'Carmenita Lestari',
+      name: activeName,
       avatarUrl: fbUser.photoURL ?? '',
     );
   }
@@ -186,9 +196,7 @@ class CommunityFirestoreService {
     final data = doc.data()!;
     final authorId = data['authorId'];
     final isAdmin = await RoleService.instance.isAdmin();
-    final isAllowed = isAdmin ||
-        authorId == uid ||
-        (uid == '5yFEr30QhLhmhYiAYg3ecJ5636J2' && authorId == 'user_carmenita');
+    final isAllowed = isAdmin || authorId == uid;
     if (!isAllowed) {
       throw Exception('Tidak diizinkan: bukan milik Anda dan bukan admin');
     }
@@ -219,8 +227,7 @@ class CommunityFirestoreService {
 
     final data = doc.data()!;
     final authorId = data['authorId'];
-    final isAllowed = authorId == uid ||
-        (uid == '5yFEr30QhLhmhYiAYg3ecJ5636J2' && authorId == 'user_carmenita');
+    final isAllowed = authorId == uid;
     if (!isAllowed) {
       throw Exception('Tidak diizinkan: bukan milik Anda');
     }

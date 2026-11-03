@@ -1,15 +1,26 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
-/// Latar belakang dekoratif gelombang pink lembut untuk alur skrining B-Care.
-/// Memiliki gelombang pink lembut di kiri atas dan bagian bawah (#FFD9E2, sebagian transparan,
-/// sebagian keluar layar) di atas latar putih murni, dibuat menggunakan CustomPainter tanpa gambar eksternal.
+/// Varian gumpalan gelombang latar alur skrining:
+/// - [opening]: Latar untuk Halaman Pembuka (gumpalan atas menggantung ~17% tinggi di sisi kiri).
+/// - [consent]: Latar untuk Halaman Persetujuan (gumpalan atas menggantung ~25% tinggi di sisi kiri).
+enum SkriningBlobVariant {
+  opening,
+  consent,
+}
+
+/// Latar belakang dekoratif gumpalan pink bergelombang untuk alur skrining B-Care.
+/// - Memenuhi seluruh area termasuk di bawah status bar.
+/// - Menggunakan CustomPainter dengan Path dan cubicTo agar tepinya bergelombang organik.
+/// - Warna solid/jelas sesuai spesifikasi Figma (tanpa gradasi/overlay yang menutupi layar).
+/// - Area di luar gumpalan adalah putih bersih.
 class SkriningBlobBackground extends StatelessWidget {
   final Widget? child;
+  final SkriningBlobVariant variant;
 
   const SkriningBlobBackground({
     super.key,
     this.child,
+    this.variant = SkriningBlobVariant.opening,
   });
 
   @override
@@ -19,10 +30,10 @@ class SkriningBlobBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(
+          Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _SkriningWavePainter(),
+                painter: _SkriningWavePainter(variant: variant),
               ),
             ),
           ),
@@ -34,118 +45,122 @@ class SkriningBlobBackground extends StatelessWidget {
 }
 
 class _SkriningWavePainter extends CustomPainter {
-  const _SkriningWavePainter();
+  final SkriningBlobVariant variant;
+
+  const _SkriningWavePainter({required this.variant});
+
+  // Warna-warna gumpalan sesuai spesifikasi Figma
+  static const Color _topBaseColor = Color(0xFFFFDDE6);
+  static const Color _topOverlayColor = Color(0xFFFFC8D6); // opacity 0.45
+  static const Color _bottomBaseColor = Color(0xFFFFE3EA);
+  static const Color _bottomOverlayColor = Color(0xFFFFD0DC); // opacity 0.60
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
 
-    // --- GELOMBANG KIRI ATAS ---
-    // Lapisan 1: Dasar gelombang pink lembut (#FFD9E2) dengan gradasi lembut
+    // --- GUMPALAN ATAS (DUA LAPISAN) ---
+    // Lapisan 1 (Dasar #FFDDE6): dari pojok kiri atas (x=0), menutup sampai ~80% lebar tepi atas,
+    // menggantung ~17% (opening) atau ~25% (consent) di sisi kiri, bergelombang dengan cubicTo.
+    final double topHang = variant == SkriningBlobVariant.consent
+        ? h * 0.25
+        : h * 0.17;
+
     final pathTop1 = Path()
-      ..moveTo(-30, -30)
-      ..lineTo(-30, h * 0.28)
+      ..moveTo(0, 0)
+      ..lineTo(0, topHang)
       ..cubicTo(
-        w * 0.25, h * 0.32,
-        w * 0.60, h * 0.20,
-        w * 0.85, -30,
+        w * 0.20,
+        topHang * 1.15,
+        w * 0.48,
+        topHang * 0.85,
+        w * 0.62,
+        topHang * 0.45,
+      )
+      ..cubicTo(
+        w * 0.70,
+        topHang * 0.20,
+        w * 0.75,
+        0,
+        w * 0.80,
+        0,
       )
       ..close();
 
     final paintTop1 = Paint()
-      ..shader = ui.Gradient.linear(
-        const Offset(-20, -20),
-        Offset(w * 0.70, h * 0.25),
-        const [
-          Color(0xFFFFD9E2),
-          Color(0xFFFFF0F4),
-          Color(0x00FFF0F4),
-        ],
-        const [0.0, 0.65, 1.0],
-      );
+      ..color = _topBaseColor
+      ..style = PaintingStyle.fill;
 
     canvas.drawPath(pathTop1, paintTop1);
 
-    // Lapisan 2: Gelombang aksen tumpuk dengan transparansi lebih halus
+    // Lapisan 2 (Aksen lebih muda/transparan #FFC8D6, alpha 0.45):
+    // dari ~25% lebar sampai tepi kanan, menggantung ~9% tinggi di sisi kanan.
+    final double topHang2 = h * 0.09;
     final pathTop2 = Path()
-      ..moveTo(-30, -30)
-      ..lineTo(-30, h * 0.20)
+      ..moveTo(w * 0.25, 0)
       ..cubicTo(
-        w * 0.22, h * 0.23,
-        w * 0.48, h * 0.10,
-        w * 0.65, -30,
+        w * 0.42,
+        topHang2 * 1.25,
+        w * 0.72,
+        topHang2 * 0.75,
+        w,
+        topHang2,
       )
+      ..lineTo(w, 0)
       ..close();
 
     final paintTop2 = Paint()
-      ..shader = ui.Gradient.linear(
-        const Offset(-20, -20),
-        Offset(w * 0.50, h * 0.18),
-        [
-          const Color(0xFFFFD9E2).withValues(alpha: 0.55),
-          const Color(0xFFFFF0F4).withValues(alpha: 0.35),
-          const Color(0x00FFF0F4),
-        ],
-        const [0.0, 0.50, 1.0],
-      );
+      ..color = _topOverlayColor.withValues(alpha: 0.45)
+      ..style = PaintingStyle.fill;
 
     canvas.drawPath(pathTop2, paintTop2);
 
-    // --- GELOMBANG BAGIAN BAWAH ---
-    // Lapisan 1: Dasar gelombang bawah
+    // --- GUMPALAN BAWAH (DUA LAPISAN) ---
+    // Lapisan 1 (Dasar #FFE3EA): naik dari tepi kiri sampai ~16% tinggi dari bawah dan melandai ke kanan.
+    final double bottomHang1 = h * 0.16; // jarak dari bawah
     final pathBottom1 = Path()
-      ..moveTo(-30, h + 30)
-      ..lineTo(-30, h * 0.78)
+      ..moveTo(0, h)
+      ..lineTo(0, h - bottomHang1)
       ..cubicTo(
-        w * 0.28, h * 0.85,
-        w * 0.65, h * 0.72,
-        w + 30, h * 0.76,
+        w * 0.25,
+        h - bottomHang1 * 1.10,
+        w * 0.58,
+        h - bottomHang1 * 0.45,
+        w * 0.88,
+        h,
       )
-      ..lineTo(w + 30, h + 30)
       ..close();
 
     final paintBottom1 = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(w * 0.5, h + 30),
-        Offset(w * 0.5, h * 0.72),
-        const [
-          Color(0xFFFFD9E2),
-          Color(0xFFFFF2F5),
-          Color(0x00FFF2F5),
-        ],
-        const [0.0, 0.70, 1.0],
-      );
+      ..color = _bottomBaseColor
+      ..style = PaintingStyle.fill;
 
     canvas.drawPath(pathBottom1, paintBottom1);
 
-    // Lapisan 2: Aksen gelombang bawah dengan variasi kurva dan transparansi
+    // Lapisan 2 (Aksen #FFD0DC, alpha 0.60): naik dari tepi kanan ~12% tinggi dari bawah dan melandai ke kiri.
+    final double bottomHang2 = h * 0.12; // jarak dari bawah
     final pathBottom2 = Path()
-      ..moveTo(-30, h + 30)
-      ..lineTo(-30, h * 0.84)
+      ..moveTo(w * 0.32, h)
       ..cubicTo(
-        w * 0.35, h * 0.76,
-        w * 0.75, h * 0.88,
-        w + 30, h * 0.82,
+        w * 0.52,
+        h - bottomHang2 * 0.40,
+        w * 0.78,
+        h - bottomHang2 * 1.15,
+        w,
+        h - bottomHang2,
       )
-      ..lineTo(w + 30, h + 30)
+      ..lineTo(w, h)
       ..close();
 
     final paintBottom2 = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(w * 0.5, h + 30),
-        Offset(w * 0.5, h * 0.76),
-        [
-          const Color(0xFFFFD9E2).withValues(alpha: 0.60),
-          const Color(0xFFFFF2F5).withValues(alpha: 0.30),
-          const Color(0x00FFF2F5),
-        ],
-        const [0.0, 0.55, 1.0],
-      );
+      ..color = _bottomOverlayColor.withValues(alpha: 0.60)
+      ..style = PaintingStyle.fill;
 
     canvas.drawPath(pathBottom2, paintBottom2);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SkriningWavePainter oldDelegate) =>
+      oldDelegate.variant != variant;
 }

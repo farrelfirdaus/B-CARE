@@ -57,6 +57,18 @@ class PreferenceService {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
+    String resolvedFirstName = '';
+    String resolvedLastName = '';
+    final fbDisplayName = user.displayName?.trim() ?? '';
+    if (fbDisplayName.isNotEmpty &&
+        fbDisplayName.toLowerCase() != 'carmenita lestari') {
+      final parts = fbDisplayName.split(' ');
+      resolvedFirstName = parts.first;
+      if (parts.length > 1) {
+        resolvedLastName = parts.sublist(1).join(' ');
+      }
+    }
+
     try {
       final doc = await FirebaseFirestore.instance
           .collection('users')
@@ -65,18 +77,50 @@ class PreferenceService {
 
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
+        final fName = (data['firstName'] as String?)?.trim() ?? '';
+        final lName = (data['lastName'] as String?)?.trim() ?? '';
+
+        final effectiveFirst = resolvedFirstName.isNotEmpty
+            ? resolvedFirstName
+            : (fName.isNotEmpty && fName.toLowerCase() != 'carmenita'
+                ? fName
+                : 'Pengguna');
+        final effectiveLast = resolvedLastName.isNotEmpty
+            ? resolvedLastName
+            : (lName.toLowerCase() != 'lestari' ? lName : '');
+
         _currentUser = UserModel(
-          firstName: (data['firstName'] as String?) ?? 'Pengguna',
-          lastName: (data['lastName'] as String?) ?? '',
+          firstName: effectiveFirst,
+          lastName: effectiveLast,
           email: user.email ?? (data['email'] as String?) ?? '',
           screeningHistoryCount:
               (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
           latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
           role: (data['role'] as String?) ?? 'user',
         );
+      } else {
+        _currentUser = UserModel(
+          firstName:
+              resolvedFirstName.isNotEmpty ? resolvedFirstName : 'Pengguna',
+          lastName: resolvedLastName,
+          email: user.email ?? '',
+          screeningHistoryCount: 0,
+          latestBmi: 0.0,
+          role: 'user',
+        );
       }
     } catch (e) {
       debugPrint('[PreferenceService] Gagal sinkronisasi data user dari Firestore: $e');
+      if (resolvedFirstName.isNotEmpty) {
+        _currentUser = UserModel(
+          firstName: resolvedFirstName,
+          lastName: resolvedLastName,
+          email: user.email ?? '',
+          screeningHistoryCount: 0,
+          latestBmi: 0.0,
+          role: 'user',
+        );
+      }
     }
   }
 

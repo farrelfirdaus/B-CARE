@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../models/user_model.dart';
@@ -34,11 +35,34 @@ class _ProfilScreenState extends State<ProfilScreen> {
   void initState() {
     super.initState();
     _user = PreferenceService.instance.currentUser;
+    _syncUserData();
 
     // Cek tampilan modal notifikasi otomatis sekali saat pertama kali masuk
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndShowNotificationPrompt();
     });
+  }
+
+  Future<void> _syncUserData() async {
+    await PreferenceService.instance.syncUserDataFromFirestore();
+    if (mounted) {
+      setState(() {
+        _user = PreferenceService.instance.currentUser;
+      });
+    }
+  }
+
+  String _extractInitials(String name) {
+    final clean = name.trim();
+    if (clean.isEmpty) return 'P';
+    final parts = clean.split(RegExp(r'\s+'));
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    if (clean.length >= 2) {
+      return clean.substring(0, 2).toUpperCase();
+    }
+    return clean[0].toUpperCase();
   }
 
   void _checkAndShowNotificationPrompt() {
@@ -308,7 +332,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
             // 3 & 4. Nama & Email User
             const SizedBox(height: 10),
             Text(
-              _user.fullName,
+              (_user.fullName.isNotEmpty &&
+                      _user.fullName.toLowerCase() != 'carmenita lestari' &&
+                      _user.fullName.toLowerCase() != 'user')
+                  ? _user.fullName
+                  : AuthService.activeUserName,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 16,
@@ -318,7 +346,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ),
             const SizedBox(height: 3),
             Text(
-              _user.email,
+              _user.email.isNotEmpty
+                  ? _user.email
+                  : (FirebaseAuth.instance.currentUser?.email ?? ''),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 13,
@@ -424,7 +454,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
               radius: 40,
               backgroundColor: AppColors.paleAvatarBg,
               child: Text(
-                _user.initials,
+                _extractInitials(
+                  (_user.fullName.isNotEmpty &&
+                          _user.fullName.toLowerCase() != 'carmenita lestari' &&
+                          _user.fullName.toLowerCase() != 'user')
+                      ? _user.fullName
+                      : AuthService.activeUserName,
+                ),
                 style: const TextStyle(
                   color: AppColors.textMaroon,
                   fontWeight: FontWeight.bold,

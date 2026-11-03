@@ -5,6 +5,7 @@ import '../models/skrining_model.dart';
 import '../utils/imt_helper.dart';
 import '../utils/skrining_helper.dart';
 import '../widgets/skrining_header_layout.dart';
+import '../services/auth_service.dart';
 import 'beranda_screen.dart';
 
 /// Halaman Detail Skrining Kanker Payudara B-Care
@@ -161,7 +162,10 @@ class PetugasPasienDetailScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  riwayat.nama,
+                  (riwayat.nama.isNotEmpty &&
+                          riwayat.nama.toLowerCase() != 'carmenita lestari')
+                      ? riwayat.nama
+                      : AuthService.activeUserName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(

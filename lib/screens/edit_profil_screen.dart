@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../models/user_model.dart';
@@ -51,6 +53,22 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     // Update global state
     PreferenceService.instance.updateUser(updated);
 
+    // Update Firebase Auth displayName & Firestore users/{uid}
+    final fbUser = FirebaseAuth.instance.currentUser;
+    if (fbUser != null) {
+      final newDisplayName = '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim();
+      try {
+        fbUser.updateDisplayName(newDisplayName);
+      } catch (_) {}
+      try {
+        FirebaseFirestore.instance.collection('users').doc(fbUser.uid).set({
+          'firstName': _firstNameController.text.trim(),
+          'lastName': _lastNameController.text.trim(),
+          'email': _emailController.text.trim(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
+
     // Tampilkan snackbar sukses singkat
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -70,9 +88,14 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     // Inisial avatar yang reaktif sesuai text input
     final currentFirst = _firstNameController.text.trim();
     final currentLast = _lastNameController.text.trim();
-    final f = currentFirst.isNotEmpty ? currentFirst[0].toUpperCase() : 'C';
-    final l = currentLast.isNotEmpty ? currentLast[0].toUpperCase() : 'L';
-    final initials = '$f$l';
+    String initials = 'P';
+    if (currentFirst.isNotEmpty && currentLast.isNotEmpty) {
+      initials = '${currentFirst[0]}${currentLast[0]}'.toUpperCase();
+    } else if (currentFirst.length >= 2) {
+      initials = currentFirst.substring(0, 2).toUpperCase();
+    } else if (currentFirst.isNotEmpty) {
+      initials = currentFirst[0].toUpperCase();
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bodyWhite,

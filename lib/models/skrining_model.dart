@@ -40,7 +40,7 @@ class SkriningRiwayat {
 
   const SkriningRiwayat({
     required this.id,
-    this.nama = 'Carmenita Lestari',
+    this.nama = 'Pengguna',
     required this.tanggal,
     required this.berisiko,
     this.jawaban = const {},
@@ -88,7 +88,7 @@ class SkriningRiwayat {
   factory SkriningRiwayat.fromMap(Map<String, dynamic> map) {
     return SkriningRiwayat(
       id: map['id']?.toString() ?? '',
-      nama: map['nama']?.toString() ?? 'Carmenita Lestari',
+      nama: map['nama']?.toString() ?? 'Pengguna',
       tanggal: map['tanggal'] != null
           ? DateTime.tryParse(map['tanggal'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -194,7 +194,7 @@ class SkriningRiwayat {
 
     return SkriningRiwayat(
       id: docId.isNotEmpty ? docId : (data['id']?.toString() ?? ''),
-      nama: data['nama']?.toString() ?? 'Carmenita Lestari',
+      nama: data['nama']?.toString() ?? 'Pengguna',
       tanggal: parsedTanggal,
       berisiko: isBerisiko,
       jawaban: parsedJawaban,

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/skrining_model.dart';
 import '../services/skrining_repository.dart';
 import '../services/skrining_service.dart';
+import '../services/auth_service.dart';
 import '../widgets/skrining_header_layout.dart';
 import 'petugas_pasien_detail_screen.dart';
 
@@ -306,7 +307,10 @@ class _SkriningRiwayatScreenState extends State<SkriningRiwayatScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.nama,
+                        (item.nama.isNotEmpty &&
+                                item.nama.toLowerCase() != 'carmenita lestari')
+                            ? item.nama
+                            : AuthService.activeUserName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(

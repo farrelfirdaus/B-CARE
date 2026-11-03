@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../utils/skrining_helper.dart';
 import '../widgets/skrining_button_constants.dart';
 import '../widgets/skrining_header_layout.dart';
+import '../services/auth_service.dart';
 import 'petugas_pasien_detail_screen.dart';
 import 'skrining_riwayat_screen.dart';
 
@@ -20,7 +21,7 @@ class SkriningHasilScreen extends StatelessWidget {
     super.key,
     required this.berisiko,
     required this.tanggal,
-    this.nama = 'Carmenita Lestari',
+    this.nama = '',
     this.isReadOnly = false,
     this.riwayat,
   });
@@ -85,6 +86,15 @@ class SkriningHasilScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveNama = (nama.isNotEmpty &&
+            nama.toLowerCase() != 'carmenita lestari')
+        ? nama
+        : (riwayat != null &&
+                riwayat!.nama.isNotEmpty &&
+                riwayat!.nama.toLowerCase() != 'carmenita lestari'
+            ? riwayat!.nama
+            : AuthService.activeUserName);
+
     final info = SkriningHasilInfo.fromBerisiko(berisiko);
     final statusColor = info.badgeColor;
     final statusText = info.label;
@@ -233,7 +243,7 @@ class SkriningHasilScreen extends StatelessWidget {
                   const SizedBox(height: 20),
 
                   // Rincian: Nama, Tanggal, Status
-                  _buildDetailRow('Nama', nama),
+                  _buildDetailRow('Nama', effectiveNama),
                   const SizedBox(height: 10),
                   _buildDetailRow('Tanggal', _formattedDate),
                   const SizedBox(height: 12),
@@ -298,7 +308,7 @@ class SkriningHasilScreen extends StatelessWidget {
                   final effectiveRiwayat = riwayat ??
                       SkriningRiwayat(
                         id: 'SKR-${tanggal.millisecondsSinceEpoch}',
-                        nama: nama,
+                        nama: effectiveNama,
                         tanggal: tanggal,
                         berisiko: berisiko,
                       );

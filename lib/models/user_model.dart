@@ -22,19 +22,28 @@ class UserModel {
   /// Nama lengkap gabungan nama depan & belakang
   String get fullName => '$firstName $lastName'.trim();
 
-  /// Inisial 2 huruf untuk Avatar lingkaran (misal: "CL")
+  /// Inisial 2 huruf untuk Avatar lingkaran (misal: "CL", "AD", "PG")
   String get initials {
-    final first = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'C';
-    final last = lastName.isNotEmpty ? lastName[0].toUpperCase() : 'L';
-    return '$first$last';
+    final cleanFirst = firstName.trim();
+    final cleanLast = lastName.trim();
+    if (cleanFirst.isNotEmpty && cleanLast.isNotEmpty) {
+      return '${cleanFirst[0]}${cleanLast[0]}'.toUpperCase();
+    }
+    if (cleanFirst.length >= 2) {
+      return cleanFirst.substring(0, 2).toUpperCase();
+    }
+    if (cleanFirst.isNotEmpty) {
+      return cleanFirst[0].toUpperCase();
+    }
+    return 'P';
   }
 
-  /// Data bawaan awal sesuai desain Carmenita Lestari
+  /// Data bawaan awal netral pengguna
   factory UserModel.initial() {
     return const UserModel(
-      firstName: 'Carmenita',
-      lastName: 'Lestari',
-      email: 'hachuuu@gmail.com',
+      firstName: 'Pengguna',
+      lastName: '',
+      email: '',
       screeningHistoryCount: 0,
       latestBmi: 0.0,
       role: 'user',

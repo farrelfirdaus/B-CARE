@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_session.dart';
 import 'preference_service.dart';
+import 'skrining_service.dart';
 
 /// Layanan autentikasi terpusat untuk aplikasi B-Care.
 /// Menyediakan fungsi logout terpusat dan pemeriksaan status login in-memory.
@@ -12,8 +13,42 @@ class AuthService {
   /// Memeriksa status login aktif dari sesi in-memory (bukan dari persistent storage).
   static bool get isLoggedIn => AuthSession.instance.isLoggedIn;
 
+  /// Mengambil nama pengguna aktif sesuai urutan prioritas:
+  /// 1. Firebase Authentication currentUser.displayName (jika tersedia dan tidak kosong)
+  /// 2. Nama dari profil pengguna tersimpan (PreferenceService.instance.currentUser.fullName)
+  /// 3. Nama dari sesi aktif in-memory (AuthSession.instance.nama)
+  /// 4. Teks netral: "Pengguna" (jangan tampilkan nama akun lain)
+  static String get activeUserName {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final fbDisplayName = user?.displayName?.trim();
+      if (fbDisplayName != null &&
+          fbDisplayName.isNotEmpty &&
+          fbDisplayName.toLowerCase() != 'carmenita lestari') {
+        return fbDisplayName;
+      }
+    } catch (_) {}
+
+    final prefFullName = PreferenceService.instance.currentUser.fullName.trim();
+    if (prefFullName.isNotEmpty &&
+        prefFullName.toLowerCase() != 'carmenita lestari' &&
+        prefFullName.toLowerCase() != 'user') {
+      return prefFullName;
+    }
+
+    final sessionName = AuthSession.instance.nama?.trim();
+    if (sessionName != null &&
+        sessionName.isNotEmpty &&
+        sessionName.toLowerCase() != 'carmenita lestari') {
+      return sessionName;
+    }
+
+    return 'Pengguna';
+  }
+
   /// Menghapus seluruh sesi:
   /// - Mengosongkan sesi di memori (AuthSession)
+  /// - Mengosongkan cache skrining lokal (SkriningService)
   /// - Sign out Firebase Authentication
   /// - Mengosongkan state pengguna di memori (PreferenceService)
   /// - Menghapus seluruh kunci sesi dan data pengguna di SharedPreferences
@@ -21,7 +56,14 @@ class AuthService {
     // 1. Reset state in-memory
     AuthSession.instance.logout();
 
-    // 2. Sign out Firebase Authentication
+    // 2. Bersihkan cache skrining lokal agar data tidak tertukar ke akun berikutnya
+    try {
+      SkriningService.instance.clear();
+    } catch (e) {
+      debugPrint('[AuthService] Gagal membersihkan SkriningService: $e');
+    }
+
+    // 3. Sign out Firebase Authentication
     try {
       await FirebaseAuth.instance.signOut();
     } catch (e) {

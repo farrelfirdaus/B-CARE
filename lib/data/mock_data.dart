@@ -5,9 +5,9 @@ import '../models/post.dart';
 
 /// Data Pengguna Tiruan (Mock Users)
 final AppUser mockCurrentUser = AppUser(
-  id: '5yFEr30QhLhmhYiAYg3ecJ5636J2',
-  name: 'Carmenita Lestari',
-  avatarUrl: 'assets/images/profiles/carmenita_lestari.png',
+  id: 'guest',
+  name: 'Pengguna',
+  avatarUrl: '',
 );
 
 final List<AppUser> mockUsers = [
@@ -149,7 +149,7 @@ List<Post> getInitialMockPosts() {
         Comment(
           id: 'comm_2_1',
           postId: 'post_2',
-          author: mockCurrentUser,
+          author: mockUsers[1],
           text:
               'Selamat Mbak Cleo sudah menuntaskan siklus ke-3! Rehat yang nyaman ya, perbanyak minum air hangat 🍵❤️',
           likeCount: 5,

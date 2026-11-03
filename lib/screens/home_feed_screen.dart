@@ -130,11 +130,7 @@ class HomeFeedScreen extends StatelessWidget {
     final posts = provider.posts.where((p) {
       if (p.isDeleted) return false;
       if (p.isVisible) return true;
-      final isOwner = p.author.id == currentUserId ||
-          (currentUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
-              p.author.id == 'user_carmenita') ||
-          (currentUserId == 'user_carmenita' &&
-              p.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2');
+      final isOwner = p.author.id == currentUserId;
       return isOwner;
     }).toList();
     return RefreshIndicator(

@@ -277,10 +277,7 @@ class PostCard extends StatelessWidget {
   }
 
   bool get _isOwner =>
-      currentUserId.isNotEmpty &&
-      (post.author.id == currentUserId ||
-          (currentUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
-              post.author.id == 'user_carmenita'));
+      currentUserId.isNotEmpty && post.author.id == currentUserId;
 
   @override
   Widget build(BuildContext context) {
@@ -386,11 +383,7 @@ class PostCard extends StatelessWidget {
                             if (value == 'report') _reportPost(context);
                           },
                           itemBuilder: (_) {
-                            final isOwner = post.author.id == effectiveUserId ||
-                                (effectiveUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
-                                    post.author.id == 'user_carmenita') ||
-                                (effectiveUserId == 'user_carmenita' &&
-                                    post.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2');
+                            final isOwner = post.author.id == effectiveUserId;
                             if (isOwner) {
                               return [
                                 const PopupMenuItem(

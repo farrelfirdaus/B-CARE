@@ -6,6 +6,7 @@ import '../screens/kelola_komunitas_screen.dart';
 import '../screens/petugas_pasien_screen.dart';
 import '../screens/profil_screen.dart';
 import '../theme/app_colors.dart';
+import '../services/auth_service.dart';
 import 'admin_route_guard.dart';
 
 /// Halaman Beranda Admin ("Dashboard Petugas")
@@ -136,7 +137,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Ayu Rahma',
+                          AuthService.activeUserName != 'Pengguna'
+                              ? AuthService.activeUserName
+                              : 'Petugas B-Care',
                           style: GoogleFonts.poppins(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,

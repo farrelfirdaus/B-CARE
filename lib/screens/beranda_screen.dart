@@ -349,136 +349,138 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   /// 3. Hero Card: atas ~123 dp, tinggi ~150 dp, radius 20, gradasi horizontal #FEFAFB ke #FFE1E7
   Widget _buildHeroCard() {
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 150),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFFFEFAFB), Color(0xFFFFE1E7)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF6DCE3), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: _primary.withValues(alpha: 0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(
-          children: [
-            // Konten teks di sebelah kiri
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 110, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Hai! Sudah kenal kondisi\npayudaramu?',
-                    style: GoogleFonts.inter(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _primary,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(
-                      'Yuk, lakukan skrining sederhana dan dapatkan informasi kesehatan payudara yang sesuai dengan jawabanmu',
-                      maxLines: 4,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10,
-                        color: const Color(0xFF333333),
-                        height: 1.25,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  // Tombol "Mulai sekarang" + ikon panah kanan
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedNavIndex = 1;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        width: 120,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: _primary,
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Mulai sekarang',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 11,
-                                  color: Colors.white,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = constraints.maxWidth;
+        // Alokasikan area teks ~62% dari kiri dan ilustrasi ~42% di kanan
+        final textWidth = cardWidth * 0.62;
+        final imageWidth = cardWidth * 0.42;
 
-            // Ilustrasi wanita pita di sisi kanan kartu setinggi kartu, ClipRRect dengan radius kartu
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    'assets/images/ilus_wanita_pita.png',
-                    height: 150,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.centerRight,
-                    errorBuilder: (context, error, stackTrace) => Image.asset(
-                      'assets/images/ilus_wanita_pita.png.png',
-                      height: 150,
-                      fit: BoxFit.contain,
+        return Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 150),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0xFFFEFAFB), Color(0xFFFFE1E7)],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFF6DCE3), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: _primary.withValues(alpha: 0.15),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              children: [
+                // 1. ELEMEN PERTAMA (LATAR BELAKANG): Ilustrasi perempuan & pita di sisi kanan
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: imageWidth,
+                  child: IgnorePointer(
+                    child: Align(
                       alignment: Alignment.centerRight,
-                      errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                      child: Image.asset(
+                        'assets/images/ilus_wanita_pita.png',
+                        fit: BoxFit.contain,
+                        alignment: Alignment.centerRight,
+                        errorBuilder: (context, error, stackTrace) => Image.asset(
+                          'assets/images/ilus_wanita_pita.png.png',
+                          fit: BoxFit.contain,
+                          alignment: Alignment.centerRight,
+                          errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+
+                // 2. ELEMEN KEDUA (LAPISAN DEPAN): Konten teks judul, deskripsi, dan tombol
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: SizedBox(
+                    width: textWidth,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Hai! Sudah kenal kondisi\npayudaramu?',
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: _primary,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Yuk, lakukan skrining sederhana dan dapatkan informasi kesehatan payudara yang sesuai dengan jawabanmu',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            color: const Color(0xFF333333),
+                            height: 1.3,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        // Tombol "Mulai sekarang" + ikon panah kanan
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () {
+                              setState(() {
+                                _selectedNavIndex = 1;
+                              });
+                            },
+                            borderRadius: BorderRadius.circular(24),
+                            child: Container(
+                              height: 26,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: _primary,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'Mulai sekarang',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 11,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 

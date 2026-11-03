@@ -398,11 +398,13 @@ class _MasukScreenState extends State<MasukScreen> {
     final mediaQuery = MediaQuery.of(context);
     final screenHeight = mediaQuery.size.height;
     final screenWidth = mediaQuery.size.width;
+    final keyboardHeight = mediaQuery.viewInsets.bottom;
 
     // Basis desain 360 x 800 dp
     final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: Colors.white,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
@@ -411,6 +413,7 @@ class _MasukScreenState extends State<MasukScreen> {
         ),
         child: Stack(
           children: [
+            // ─── 1. LAYER BACKGROUND TETAP (DIAM SAAT KEYBOARD MUNCUL) ───
             // 1. Blob Atas: 17% tinggi layar, CustomPainter + Path (cubicTo) dan gradasi halus
             Positioned(
               top: 0,
@@ -423,14 +426,14 @@ class _MasukScreenState extends State<MasukScreen> {
               ),
             ),
 
-            // 2. Blob Bawah: 18% tinggi layar, melengkung naik dari dasar layar sisi tinggi di kanan
+            // 2. Blob Bawah: Tetap di dasar layar fisik, diturunkan dan menyebar di sudut kanan bawah
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
               child: buildSoftBlobWidget(
                 width: screenWidth,
-                height: screenHeight * 0.18,
+                height: screenHeight * 0.22,
                 painter: const AuthBottomBlobPainter(),
               ),
             ),
@@ -457,14 +460,19 @@ class _MasukScreenState extends State<MasukScreen> {
               ),
             ),
 
-            // 4. Konten Form Scrollable
-            SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: SizedBox(
-                height: screenHeight < 720 ? 720 : screenHeight,
-                width: screenWidth,
-                child: Stack(
-                  children: [
+            // ─── 2. LAYER FORMULIR SCROLLABLE & RESPONSIF KEYBOARD ───
+            AnimatedPadding(
+              padding: EdgeInsets.only(bottom: keyboardHeight),
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: SizedBox(
+                  height: (screenHeight < 720 ? 720 : screenHeight) +
+                      (keyboardHeight > 0 ? 80 : 0),
+                  width: screenWidth,
+                  child: Stack(
+                    children: [
                     // Tombol Kembali: diameter 30 dp, fill #F387AB, chevron putih 16 dp, pusat (33 dp kiri, 92 dp atas), area sentuh 48 dp
                     Positioned(
                       left: 33 - 24,
@@ -832,9 +840,10 @@ class _MasukScreenState extends State<MasukScreen> {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
+    ),
+  );
   }
 }

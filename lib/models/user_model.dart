@@ -3,6 +3,8 @@ class UserModel {
   final String firstName;
   final String lastName;
   final String email;
+  final String phoneNumber;
+  final String? photoUrl;
   final int screeningHistoryCount;
   final double latestBmi;
   final String role; // 'admin' atau 'user'
@@ -11,6 +13,8 @@ class UserModel {
     required this.firstName,
     required this.lastName,
     required this.email,
+    this.phoneNumber = '0812-3456-7890',
+    this.photoUrl = 'assets/images/profiles/carmenita_lestari.png',
     required this.screeningHistoryCount,
     required this.latestBmi,
     this.role = 'user',
@@ -35,6 +39,8 @@ class UserModel {
       firstName: 'Carmenita',
       lastName: 'Lestari',
       email: 'hachuuu@gmail.com',
+      phoneNumber: '0812-3456-7890',
+      photoUrl: 'assets/images/profiles/carmenita_lestari.png',
       screeningHistoryCount: 0,
       latestBmi: 0.0,
       role: 'user',
@@ -47,6 +53,8 @@ class UserModel {
       firstName: (data['firstName'] as String?) ?? '',
       lastName: (data['lastName'] as String?) ?? '',
       email: (data['email'] as String?) ?? '',
+      phoneNumber: (data['phoneNumber'] ?? data['phone'] ?? data['nomorHandphone'] as String?) ?? '0812-3456-7890',
+      photoUrl: (data['photoUrl'] ?? data['avatarUrl'] ?? data['photoPath'] as String?) ?? 'assets/images/profiles/carmenita_lestari.png',
       screeningHistoryCount:
           (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
       latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
@@ -60,6 +68,8 @@ class UserModel {
       'firstName': firstName,
       'lastName': lastName,
       'email': email,
+      'phoneNumber': phoneNumber,
+      'photoUrl': photoUrl,
       'screeningHistoryCount': screeningHistoryCount,
       'latestBmi': latestBmi,
       'role': role,
@@ -70,6 +80,8 @@ class UserModel {
     String? firstName,
     String? lastName,
     String? email,
+    String? phoneNumber,
+    String? photoUrl,
     int? screeningHistoryCount,
     double? latestBmi,
     String? role,
@@ -78,6 +90,8 @@ class UserModel {
       firstName: firstName ?? this.firstName,
       lastName: lastName ?? this.lastName,
       email: email ?? this.email,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      photoUrl: photoUrl ?? this.photoUrl,
       screeningHistoryCount: screeningHistoryCount ?? this.screeningHistoryCount,
       latestBmi: latestBmi ?? this.latestBmi,
       role: role ?? this.role,

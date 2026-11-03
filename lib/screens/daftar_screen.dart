@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -6,7 +7,9 @@ import '../widgets/back_circle_button.dart';
 import '../widgets/pill_buttons.dart';
 import '../widgets/pink_blob_background.dart';
 import 'buat_kata_sandi_screen.dart';
+import 'kebijakan_privasi_screen.dart';
 import 'masuk_screen.dart';
+import 'syarat_ketentuan_screen.dart';
 
 /// Halaman Daftar Akun / Register Form B-Care (Langkah 1)
 class DaftarScreen extends StatefulWidget {
@@ -21,6 +24,9 @@ class _DaftarScreenState extends State<DaftarScreen> {
   late final TextEditingController _namaBelakangController;
   late final TextEditingController _emailController;
 
+  late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
+
   bool _agreeToTerms = false;
 
   static const Color _crimson = Color(0xFFD32F2F);
@@ -32,14 +38,37 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController = TextEditingController();
     _namaBelakangController = TextEditingController();
     _emailController = TextEditingController();
+
+    _termsRecognizer = TapGestureRecognizer()..onTap = _openSyaratKetentuan;
+    _privacyRecognizer = TapGestureRecognizer()..onTap = _openKebijakanPrivasi;
   }
 
   @override
   void dispose() {
+    _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     _namaDepanController.dispose();
     _namaBelakangController.dispose();
     _emailController.dispose();
     super.dispose();
+  }
+
+  void _openSyaratKetentuan() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SyaratKetentuanScreen(),
+      ),
+    );
+  }
+
+  void _openKebijakanPrivasi() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const KebijakanPrivasiScreen(),
+      ),
+    );
   }
 
   void _showWarningSnackBar(String message) {
@@ -97,16 +126,71 @@ class _DaftarScreenState extends State<DaftarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final screenWidth = mediaQuery.size.width;
+    final screenHeight = mediaQuery.size.height;
+    final keyboardHeight = mediaQuery.viewInsets.bottom;
+
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: Colors.white,
-      body: PinkBlobBackground(
-        child: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+      body: Stack(
+        children: [
+          // ─── 1. LAYER BACKGROUND STATIS (TETAP DI POSISI FISIK LAYAR) ───
+          const Positioned.fill(
+            child: ColoredBox(color: Colors.white),
+          ),
+
+          // 1. Blob Atas: Pink lembut di bagian atas layar
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: buildSoftBlobWidget(
+              width: screenWidth,
+              height: screenHeight * 0.17,
+              painter: const AuthTopBlobPainter(),
+            ),
+          ),
+
+          // 2. Gradasi Bawah: RadialGradient menyebar lembut dari sudut kanan bawah
+          // Diposisikan benar-benar di dasar layar (bottom: 0) mendekati navigasi Android,
+          // bagian tengah halaman tetap bersih dan dominan putih.
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: screenHeight * 0.30,
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.85, 1.15),
+                    radius: 1.15,
+                    colors: [
+                      const Color(0xFFFFD9E0).withValues(alpha: 0.75),
+                      const Color(0xFFFFF1F4).withValues(alpha: 0.35),
+                      Colors.white.withValues(alpha: 0.0),
+                    ],
+                    stops: const [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // ─── 2. LAYER FORMULIR SCROLLABLE & RESPONSIF KEYBOARD ───
+          AnimatedPadding(
+            padding: EdgeInsets.only(bottom: keyboardHeight),
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            child: SafeArea(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 const SizedBox(height: 16),
 
                 // 1. Header: Tombol Back (kiri) & Dekorasi Hati (kanan)
@@ -124,7 +208,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
                         'assets/images/dekor_hati_garis.png.png',
                         width: 90,
                         fit: BoxFit.contain,
-                        errorBuilder: (ctx, err, stack) => const SizedBox(width: 90),
+                        errorBuilder: (ctx, err, stack) =>
+                            const SizedBox(width: 90),
                       ),
                     ),
                   ],
@@ -199,7 +284,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
 
                 const SizedBox(height: 20),
 
-                // 6. Checkbox S&K
+                // 6. Checkbox S&K & Kebijakan Privasi
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -225,40 +310,35 @@ class _DaftarScreenState extends State<DaftarScreen> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _agreeToTerms = !_agreeToTerms;
-                          });
-                        },
-                        child: RichText(
-                          text: TextSpan(
-                            text: 'Dengan mendaftar akun, saya menyetujui ',
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: const Color(0xFF666666),
-                              height: 1.45,
-                            ),
-                            children: const [
-                              TextSpan(
-                                text: 'Syarat & Ketentuan',
-                                style: TextStyle(
-                                  color: _crimson,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              TextSpan(
-                                text: ' dan ',
-                              ),
-                              TextSpan(
-                                text: 'Kebijakan Privasi',
-                                style: TextStyle(
-                                  color: _crimson,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
+                      child: RichText(
+                        text: TextSpan(
+                          text: 'Dengan mendaftar akun, saya menyetujui ',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: const Color(0xFF666666),
+                            height: 1.45,
                           ),
+                          children: [
+                            TextSpan(
+                              text: 'Syarat & Ketentuan',
+                              recognizer: _termsRecognizer,
+                              style: const TextStyle(
+                                color: _crimson,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const TextSpan(
+                              text: ' dan ',
+                            ),
+                            TextSpan(
+                              text: 'Kebijakan Privasi',
+                              recognizer: _privacyRecognizer,
+                              style: const TextStyle(
+                                color: _crimson,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -314,6 +394,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
           ),
         ),
       ),
-    );
+    ],
+  ),
+);
   }
 }

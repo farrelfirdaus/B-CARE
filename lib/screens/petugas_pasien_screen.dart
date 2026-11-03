@@ -82,7 +82,7 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
 
             const SizedBox(height: 12),
 
-            // 3. Tiga chip filter sejajar: Semua, Berisiko, Tidak Berisiko
+            // 3. Tiga chip filter sejajar: Semua, Stadium Lanjut, Stadium Awal
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: _buildFilterChips(),
@@ -226,7 +226,7 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
     );
   }
 
-  /// 3. Tiga chip filter sejajar (pill pink): "Semua", "Berisiko", "Tidak Berisiko"
+  /// 3. Tiga chip filter sejajar (pill pink): "Semua", "Stadium Lanjut", "Stadium Awal"
   Widget _buildFilterChips() {
     return Row(
       children: [
@@ -239,14 +239,14 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: _buildFilterChipItem(
-            label: 'Berisiko',
+            label: 'Stadium Lanjut',
             status: _FilterStatus.berisiko,
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: _buildFilterChipItem(
-            label: 'Tidak Berisiko',
+            label: 'Stadium Awal',
             status: _FilterStatus.tidakBerisiko,
           ),
         ),
@@ -367,8 +367,8 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
                         children: [
                           TextSpan(
                             text: item.berisiko
-                                ? 'Berisiko'
-                                : 'Tidak berisiko',
+                                ? 'Stadium Lanjut'
+                                : 'Stadium Awal',
                             style: GoogleFonts.poppins(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,

@@ -1,16 +1,18 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
 import '../services/auth_session.dart';
-import '../widgets/pink_blob_background.dart';
+import '../widgets/auth_scaffold.dart';
+import '../widgets/auth_styles.dart';
+import '../widgets/auth_text_field.dart';
+import '../widgets/pill_buttons.dart';
 import 'beranda_screen.dart';
 import 'daftar_screen.dart';
 
-/// Halaman Masuk Akun / Login Form B-Care sesuai desain Figma (Screen 2)
+/// Halaman Masuk Aku / Login Form B-Care sesuai desain Figma (Screen 2)
 class MasukScreen extends StatefulWidget {
   const MasukScreen({super.key});
 
@@ -25,14 +27,6 @@ class _MasukScreenState extends State<MasukScreen> {
   final FocusNode _passwordFocus = FocusNode();
 
   bool _isLoading = false;
-  bool _obscurePassword = true;
-
-  static const Color _primary = Color(0xFFBD4560);
-  static const Color _accentLink = Color(0xFFAE2758);
-  static const Color _subtitleGrey = Color(0xFF9D9EA3);
-  static const Color _labelGrey = Color(0xFF636363);
-  static const Color _hintGrey = Color(0xFFB6B6B6);
-  static const Color _inputBorder = Color(0xFFF0C6D1);
 
   @override
   void initState() {
@@ -59,7 +53,7 @@ class _MasukScreenState extends State<MasukScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Email dan kata sandi wajib diisi'),
-          backgroundColor: _primary,
+          backgroundColor: AuthColors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -96,7 +90,7 @@ class _MasukScreenState extends State<MasukScreen> {
               result.errorMessage ??
                   'Email atau kata sandi yang Anda masukkan salah. Silakan coba lagi.',
             ),
-            backgroundColor: _primary,
+            backgroundColor: AuthColors.primary,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -104,7 +98,8 @@ class _MasukScreenState extends State<MasukScreen> {
       }
 
       // Berhasil autentikasi -> Catat sesi in-memory
-      final assignedRole = (result.role.toLowerCase() == 'admin' || result.role.toLowerCase() == 'petugas')
+      final assignedRole = (result.role.toLowerCase() == 'admin' ||
+              result.role.toLowerCase() == 'petugas')
           ? 'petugas'
           : 'user';
       AuthSession.instance.login(
@@ -134,7 +129,7 @@ class _MasukScreenState extends State<MasukScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Terjadi kesalahan. Silakan coba lagi nanti.'),
-          backgroundColor: _primary,
+          backgroundColor: AuthColors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -151,7 +146,8 @@ class _MasukScreenState extends State<MasukScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
-          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
             child: Column(
@@ -163,7 +159,7 @@ class _MasukScreenState extends State<MasukScreen> {
                   fit: BoxFit.contain,
                   errorBuilder: (ctx, err, stack) => const Icon(
                     Icons.favorite,
-                    color: _primary,
+                    color: AuthColors.primary,
                     size: 40,
                   ),
                 ),
@@ -183,7 +179,7 @@ class _MasukScreenState extends State<MasukScreen> {
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
                     fontSize: 12.5,
-                    color: _subtitleGrey,
+                    color: AuthColors.subtitleGrey,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -196,21 +192,26 @@ class _MasukScreenState extends State<MasukScreen> {
                       setState(() {
                         _isLoading = true;
                       });
-                      final authResult = await RoleService.instance.authenticateGoogle(
+                      final authResult =
+                          await RoleService.instance.authenticateGoogle(
                         email: 'hachuuu@gmail.com',
                       );
                       if (!mounted) return;
-                      final assignedRole = (authResult.role.toLowerCase() == 'admin' || authResult.role.toLowerCase() == 'petugas')
-                          ? 'petugas'
-                          : 'user';
+                      final assignedRole =
+                          (authResult.role.toLowerCase() == 'admin' ||
+                                  authResult.role.toLowerCase() == 'petugas')
+                              ? 'petugas'
+                              : 'user';
                       AuthSession.instance.login(
                         role: assignedRole,
-                        nama: authResult.user?.displayName ?? 'Carmenita Lestari',
+                        nama: authResult.user?.displayName ??
+                            'Carmenita Lestari',
                       );
                       if (assignedRole == 'petugas') {
                         Navigator.of(context).pushReplacement(
                           MaterialPageRoute(
-                            builder: (context) => const AdminBerandaScreen(),
+                            builder: (context) =>
+                                const AdminBerandaScreen(),
                           ),
                         );
                       } else {
@@ -257,7 +258,7 @@ class _MasukScreenState extends State<MasukScreen> {
                                   'hachuuu@gmail.com',
                                   style: GoogleFonts.poppins(
                                     fontSize: 12,
-                                    color: _subtitleGrey,
+                                    color: AuthColors.subtitleGrey,
                                   ),
                                 ),
                               ],
@@ -275,13 +276,13 @@ class _MasukScreenState extends State<MasukScreen> {
                     onTap: () {
                       debugPrint('Tambahkan akun lain ditekan');
                     },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
                         horizontal: 20.0,
                         vertical: 14.0,
                       ),
                       child: Row(
-                        children: const [
+                        children: [
                           Icon(
                             Icons.person_add_alt,
                             color: Color(0xFF333333),
@@ -328,8 +329,9 @@ class _MasukScreenState extends State<MasukScreen> {
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Silakan isi email terlebih dahulu untuk reset kata sandi'),
-          backgroundColor: _primary,
+          content:
+              Text('Silakan isi email terlebih dahulu untuk reset kata sandi'),
+          backgroundColor: AuthColors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -351,17 +353,20 @@ class _MasukScreenState extends State<MasukScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Batal', style: GoogleFonts.poppins(color: Colors.grey)),
+            child:
+                Text('Batal', style: GoogleFonts.poppins(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
               try {
-                await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+                await FirebaseAuth.instance
+                    .sendPasswordResetEmail(email: email);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Tautan reset kata sandi telah dikirim ke email Anda'),
+                      content: Text(
+                          'Tautan reset kata sandi telah dikirim ke email Anda'),
                       backgroundColor: Color(0xFF2E7D32),
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -372,7 +377,7 @@ class _MasukScreenState extends State<MasukScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Gagal mengirim tautan: $e'),
-                      backgroundColor: _primary,
+                      backgroundColor: AuthColors.primary,
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -380,12 +385,14 @@ class _MasukScreenState extends State<MasukScreen> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: _primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              backgroundColor: AuthColors.primary,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20)),
             ),
             child: Text(
               'Kirim',
-              style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold),
+              style: GoogleFonts.poppins(
+                  color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -395,445 +402,150 @@ class _MasukScreenState extends State<MasukScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final screenHeight = mediaQuery.size.height;
-    final screenWidth = mediaQuery.size.width;
-
-    // Basis desain 360 x 800 dp
+    final screenHeight = MediaQuery.of(context).size.height;
     final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-        ),
-        child: Stack(
-          children: [
-            // 1. Blob Atas: 17% tinggi layar, CustomPainter + Path (cubicTo) dan gradasi halus
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: buildSoftBlobWidget(
-                width: screenWidth,
-                height: screenHeight * 0.17,
-                painter: const AuthTopBlobPainter(),
+    return AuthScaffold(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Header Judul & Subjudul
+          const AuthHeader(
+            title: 'Masuk Akun',
+            subtitle: 'Masuk untuk melanjutkan ke B-Care',
+          ),
+          SizedBox(height: 28 * hScale),
+
+          // 2. Field Email
+          AuthTextField(
+            label: 'Email',
+            isRequired: true,
+            hintText: 'Isi Email',
+            controller: _emailController,
+            focusNode: _emailFocus,
+            keyboardType: TextInputType.emailAddress,
+            prefixIcon: const Icon(Icons.mail_outline_rounded),
+          ),
+          SizedBox(height: 14 * hScale),
+
+          // 3. Field Kata Sandi
+          AuthTextField(
+            label: 'Kata Sandi',
+            isRequired: true,
+            hintText: 'Isi Kata Sandi',
+            controller: _passwordController,
+            focusNode: _passwordFocus,
+            isPassword: true,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _handleMasukClick(),
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+          ),
+          SizedBox(height: 12 * hScale),
+
+          // 4. "Lupa kata sandi?"
+          Align(
+            alignment: Alignment.centerRight,
+            child: InkWell(
+              onTap: _handleLupaKataSandi,
+              child: Text(
+                'Lupa kata sandi?',
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AuthColors.accentLink,
+                ),
               ),
             ),
+          ),
+          SizedBox(height: 38 * hScale),
 
-            // 2. Blob Bawah: 18% tinggi layar, melengkung naik dari dasar layar sisi tinggi di kanan
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: buildSoftBlobWidget(
-                width: screenWidth,
-                height: screenHeight * 0.18,
-                painter: const AuthBottomBlobPainter(),
+          // 5. Tombol "Masuk"
+          PrimaryPillButton(
+            text: 'Masuk',
+            isLoading: _isLoading,
+            onPressed: _handleMasukClick,
+          ),
+          SizedBox(height: 16 * hScale),
+
+          // 6. "atau masuk dengan"
+          Center(
+            child: Text(
+              'atau masuk dengan',
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: AuthColors.labelGrey,
               ),
             ),
+          ),
+          SizedBox(height: 16 * hScale),
 
-            // 3. Dekorasi hati dan garis: top 90 dp, right 0, lebar 160 dp
-            Positioned(
-              top: 90 * hScale,
-              right: 0,
-              width: 160,
-              child: IgnorePointer(
-                child: Image.asset(
-                  'assets/images/dekor_hati_garis.png',
-                  width: 160,
-                  fit: BoxFit.contain,
-                  alignment: Alignment.centerRight,
-                  errorBuilder: (context, error, stackTrace) => Image.asset(
-                    'assets/images/dekor_hati_garis.png.png',
-                    width: 160,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.centerRight,
-                    errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+          // 7. Tombol Google
+          SizedBox(
+            height: 41,
+            child: OutlinedButton(
+              onPressed: _isLoading ? null : _handleGoogleLogin,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF7F7F7F), width: 1),
+                elevation: 0,
+                shape: const StadiumBorder(),
+                padding: EdgeInsets.zero,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/google_logo.png',
+                    width: 26,
+                    height: 26,
+                    errorBuilder: (ctx, err, stack) => const Icon(
+                      Icons.g_mobiledata,
+                      size: 26,
+                      color: Color(0xFF4285F4),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Google',
+                    style: GoogleFonts.inter(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF442B20),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: 20 * hScale),
+
+          // 8. "Belum punya akun? Daftar"
+          Center(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Belum punya akun? ',
+                  style: AuthStyles.promptTextStyle,
+                ),
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                        builder: (context) => const DaftarScreen(),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    'Daftar',
+                    style: AuthStyles.linkTextStyle,
                   ),
                 ),
-              ),
+              ],
             ),
-
-            // 4. Konten Form Scrollable
-            SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: SizedBox(
-                height: screenHeight < 720 ? 720 : screenHeight,
-                width: screenWidth,
-                child: Stack(
-                  children: [
-                    // Tombol Kembali: diameter 30 dp, fill #F387AB, chevron putih 16 dp, pusat (33 dp kiri, 92 dp atas), area sentuh 48 dp
-                    Positioned(
-                      left: 33 - 24,
-                      top: 92 * hScale - 24,
-                      width: 48,
-                      height: 48,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).pop(),
-                          borderRadius: BorderRadius.circular(24),
-                          child: Center(
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFF387AB),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.only(left: 4),
-                                  child: Icon(
-                                    Icons.arrow_back_ios,
-                                    color: Colors.white,
-                                    size: 16,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Judul "Masuk Akun": margin kiri 28 dp, pusat 213 dp, Inter w800 32sp, lebar ~54%
-                    Positioned(
-                      top: 213 * hScale - (32 * 1.2 / 2),
-                      left: 28,
-                      width: screenWidth * 0.54,
-                      child: Text(
-                        'Masuk Akun',
-                        style: GoogleFonts.inter(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w800,
-                          color: _primary,
-                          height: 1.2,
-                        ),
-                      ),
-                    ),
-
-                    // Subjudul "Masuk untuk melanjutkan ke B-Care": pusat 246 dp, Inter w600 14sp, #9D9EA3
-                    Positioned(
-                      top: 246 * hScale - (14 * 1.3 / 2),
-                      left: 28,
-                      right: 28,
-                      child: Text(
-                        'Masuk untuk melanjutkan ke B-Care',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: _subtitleGrey,
-                        ),
-                      ),
-                    ),
-
-                    // Label "Email*": pusat 294 dp, Poppins w600 14sp, #636363
-                    Positioned(
-                      top: 294 * hScale - (14 * 1.3 / 2),
-                      left: 28,
-                      right: 28,
-                      child: Text(
-                        'Email*',
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: _labelGrey,
-                        ),
-                      ),
-                    ),
-
-                    // Field Email: margin kiri-kanan 28 dp, tinggi 43 dp, pusat 331 dp, bentuk pill, fill putih, border 1 dp #F0C6D1
-                    Positioned(
-                      top: 331 * hScale - 21.5,
-                      left: 28,
-                      right: 28,
-                      height: 43,
-                      child: SizedBox(
-                        height: 43,
-                        child: TextField(
-                          controller: _emailController,
-                          focusNode: _emailFocus,
-                          keyboardType: TextInputType.emailAddress,
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: const Color(0xFF222222),
-                          ),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: Colors.white,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                            hintText: 'Isi Email',
-                            hintStyle: GoogleFonts.poppins(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: _hintGrey,
-                            ),
-                            prefixIcon: const Padding(
-                              padding: EdgeInsets.only(left: 14, right: 10),
-                              child: Icon(
-                                Icons.mail_outline_rounded,
-                                color: Color(0xFFDAA9AB),
-                                size: 22,
-                              ),
-                            ),
-                            prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 43),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: const BorderSide(color: _inputBorder, width: 1),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: const BorderSide(color: _primary, width: 1),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: const BorderSide(color: _inputBorder, width: 1),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Label "Kata Sandi*": pusat 372 dp, Poppins w600 14sp, #636363
-                    Positioned(
-                      top: 372 * hScale - (14 * 1.3 / 2),
-                      left: 28,
-                      right: 28,
-                      child: Text(
-                        'Kata Sandi*',
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: _labelGrey,
-                        ),
-                      ),
-                    ),
-
-                    // Field Kata Sandi: pusat 409 dp, tinggi 43 dp, margin kiri-kanan 28 dp
-                    Positioned(
-                      top: 409 * hScale - 21.5,
-                      left: 28,
-                      right: 28,
-                      height: 43,
-                      child: SizedBox(
-                        height: 43,
-                        child: TextField(
-                          controller: _passwordController,
-                          focusNode: _passwordFocus,
-                          obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _handleMasukClick(),
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: const Color(0xFF222222),
-                          ),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: Colors.white,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                            hintText: 'Isi Kata Sandi',
-                            hintStyle: GoogleFonts.poppins(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: _hintGrey,
-                            ),
-                            prefixIcon: const Padding(
-                              padding: EdgeInsets.only(left: 14, right: 10),
-                              child: Icon(
-                                Icons.lock_outline_rounded,
-                                color: Color(0xFFDAA9AB),
-                                size: 22,
-                              ),
-                            ),
-                            prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 43),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: _hintGrey,
-                                size: 20,
-                              ),
-                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: const BorderSide(color: _inputBorder, width: 1),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: const BorderSide(color: _primary, width: 1),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: const BorderSide(color: _inputBorder, width: 1),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // "Lupa kata sandi?": rata kanan, margin kanan 30 dp, pusat 454 dp, Poppins w600 13sp #AE2758
-                    Positioned(
-                      top: 454 * hScale - (13 * 1.3 / 2),
-                      right: 30,
-                      child: InkWell(
-                        onTap: _handleLupaKataSandi,
-                        child: Text(
-                          'Lupa kata sandi?',
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: _accentLink,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Tombol "Masuk": margin kiri-kanan 28 dp, tinggi 44 dp, pusat 522 dp, pill, fill #BD4560, teks putih Inter w700 17sp
-                    Positioned(
-                      top: 522 * hScale - 22,
-                      left: 28,
-                      right: 28,
-                      height: 44,
-                      child: SizedBox(
-                        height: 44,
-                        child: ElevatedButton(
-                          onPressed: _handleMasukClick,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _primary,
-                            elevation: 0,
-                            shape: const StadiumBorder(),
-                          ),
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                  ),
-                                )
-                              : Text(
-                                  'Masuk',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-
-                    // "atau masuk dengan": center, pusat 560 dp, Poppins 13sp, #636363
-                    Positioned(
-                      top: 560 * hScale - (13 * 1.3 / 2),
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: Text(
-                          'atau masuk dengan',
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: _labelGrey,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Tombol Google: margin kiri-kanan 28 dp, tinggi 41 dp, pusat 604 dp, pill, fill putih, border 1 dp #7F7F7F
-                    Positioned(
-                      top: 604 * hScale - 20.5,
-                      left: 28,
-                      right: 28,
-                      height: 41,
-                      child: SizedBox(
-                        height: 41,
-                        child: OutlinedButton(
-                          onPressed: _isLoading ? null : _handleGoogleLogin,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFF7F7F7F), width: 1),
-                            elevation: 0,
-                            shape: const StadiumBorder(),
-                            padding: EdgeInsets.zero,
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Image.asset(
-                                'assets/images/google_logo.png',
-                                width: 26,
-                                height: 26,
-                                errorBuilder: (ctx, err, stack) => const Icon(
-                                  Icons.g_mobiledata,
-                                  size: 26,
-                                  color: Color(0xFF4285F4),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Google',
-                                style: GoogleFonts.inter(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF442B20),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // "Belum punya akun? Daftar": center, pusat 648 dp, Poppins 13.5sp #636363, kata "Daftar" bold #AE2758
-                    Positioned(
-                      top: 648 * hScale - (13.5 * 1.3 / 2),
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Belum punya akun? ',
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                color: _labelGrey,
-                              ),
-                            ),
-                            InkWell(
-                              onTap: () {
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (context) => const DaftarScreen(),
-                                  ),
-                                );
-                              },
-                              child: Text(
-                                'Daftar',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: _accentLink,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+          SizedBox(height: 24 * hScale),
+        ],
       ),
     );
   }

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../theme/app_colors.dart';
+import 'auth_styles.dart';
 
-/// Form input berbentuk pill untuk autentikasi (Login, Register, Buat Kata Sandi)
-/// - Focused border: primary rose-crimson (#BE4561)
-/// - Unfocused border: light pink lembut (#F4C6D0)
-/// - Ikon di kiri (leading icon)
-/// - Toggle mata di kanan jika `isPassword` aktif
+/// Form input berbentuk pill untuk autentikasi (Masuk, Daftar, Buat Kata Sandi)
+/// Persis sesuai desain halaman Masuk Akun B-Care:
+/// - Tinggi field 43dp, bentuk pill (radius 24dp)
+/// - Fill putih, border unfocused #F0C6D1 (1dp), border focused #BD4560 (1dp)
+/// - Label Poppins w600 14sp #636363 (tanda * dengan warna yang sama)
+/// - Ikon prefix #DAA9AB (22dp)
+/// - Ikon toggle mata untuk input kata sandi
 class AuthTextField extends StatefulWidget {
   final String? label;
   final String hintText;
@@ -43,10 +44,6 @@ class AuthTextField extends StatefulWidget {
 
 class _AuthTextFieldState extends State<AuthTextField> {
   late bool _obscureText;
-  static const Color _primaryRose = AppColors.primaryRose;
-  static const Color _unfocusedBorder = AppColors.fieldBorderUnfocused;
-  static const Color _hintGrey = Color(0xFFAAAAAA);
-  static const Color _labelDark = Color(0xFF222222);
 
   @override
   void initState() {
@@ -58,107 +55,85 @@ class _AuthTextFieldState extends State<AuthTextField> {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.label != null && widget.label!.isNotEmpty) ...[
-          RichText(
-            text: TextSpan(
-              text: widget.label!,
-              style: GoogleFonts.poppins(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: _labelDark,
-              ),
-              children: [
-                if (widget.isRequired)
-                  const TextSpan(
-                    text: '*',
-                    style: TextStyle(
-                      color: _primaryRose,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-              ],
-            ),
+          Text(
+            widget.isRequired ? '${widget.label}*' : widget.label!,
+            style: AuthStyles.labelStyle,
           ),
           const SizedBox(height: 8),
         ],
-        TextFormField(
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          keyboardType: widget.keyboardType,
-          textInputAction: widget.textInputAction,
-          obscureText: _obscureText,
-          validator: widget.validator,
-          onChanged: widget.onChanged,
-          onFieldSubmitted: widget.onFieldSubmitted,
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            color: _labelDark,
-          ),
-          decoration: InputDecoration(
-            hintText: widget.hintText,
-            hintStyle: GoogleFonts.poppins(
-              fontSize: 13.5,
-              color: _hintGrey,
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 14,
-            ),
-            prefixIcon: widget.prefixIcon != null
-                ? Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 12),
-                    child: widget.prefixIcon,
-                  )
-                : null,
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 44,
-              minHeight: 24,
-            ),
-            suffixIcon: widget.isPassword
-                ? IconButton(
-                    icon: Icon(
-                      _obscureText
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: const Color(0xFF888888),
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _obscureText = !_obscureText;
-                      });
-                    },
-                  )
-                : null,
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
-              borderSide: const BorderSide(
-                color: _unfocusedBorder,
-                width: 1.2,
+        SizedBox(
+          height: 43,
+          child: TextFormField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            obscureText: _obscureText,
+            validator: widget.validator,
+            onChanged: widget.onChanged,
+            onFieldSubmitted: widget.onFieldSubmitted,
+            style: AuthStyles.inputStyle,
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              hintText: widget.hintText,
+              hintStyle: AuthStyles.hintStyle,
+              prefixIcon: widget.prefixIcon != null
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 14, right: 10),
+                      child: IconTheme(
+                        data: const IconThemeData(
+                          color: AuthColors.iconMuted,
+                          size: 22,
+                        ),
+                        child: widget.prefixIcon!,
+                      ),
+                    )
+                  : null,
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 46,
+                minHeight: 43,
               ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
-              borderSide: const BorderSide(
-                color: _primaryRose,
-                width: 1.6,
+              suffixIcon: widget.isPassword
+                  ? IconButton(
+                      icon: Icon(
+                        _obscureText
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: AuthColors.hintGrey,
+                        size: 20,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _obscureText = !_obscureText;
+                        });
+                      },
+                    )
+                  : null,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(
+                  color: AuthColors.inputBorder,
+                  width: 1,
+                ),
               ),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
-              borderSide: const BorderSide(
-                color: _primaryRose,
-                width: 1.2,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(
+                  color: AuthColors.primary,
+                  width: 1,
+                ),
               ),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
-              borderSide: const BorderSide(
-                color: _primaryRose,
-                width: 1.6,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: const BorderSide(
+                  color: AuthColors.inputBorder,
+                  width: 1,
+                ),
               ),
             ),
           ),

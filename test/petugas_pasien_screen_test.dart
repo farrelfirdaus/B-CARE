@@ -66,8 +66,8 @@ void main() {
 
       // Check 3 filter chips
       expect(find.text('Semua'), findsOneWidget);
-      expect(find.text('Berisiko'), findsWidgets);
-      expect(find.text('Tidak Berisiko'), findsOneWidget);
+      expect(find.text('Stadium Lanjut'), findsWidgets);
+      expect(find.text('Stadium Awal'), findsOneWidget);
 
       // Check initial patients displayed
       expect(find.text('Carmenita Lestari'), findsOneWidget);
@@ -105,7 +105,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap 'Berisiko' chip
-      await tester.tap(find.widgetWithText(InkWell, 'Berisiko'));
+      await tester.tap(find.widgetWithText(InkWell, 'Stadium Lanjut'));
       await tester.pumpAndSettle();
 
       // Berisiko should show Dewi and Siti
@@ -121,7 +121,7 @@ void main() {
       expect(find.text('Dewi Anggraeni'), findsNothing);
 
       // Tap 'Tidak Berisiko' chip with search 'siti' -> Empty
-      await tester.tap(find.widgetWithText(InkWell, 'Tidak Berisiko'));
+      await tester.tap(find.widgetWithText(InkWell, 'Stadium Awal'));
       await tester.pumpAndSettle();
 
       expect(find.text('Pasien tidak ditemukan'), findsOneWidget);

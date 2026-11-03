@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../theme/app_colors.dart';
+import 'auth_styles.dart';
 
-/// Tombol utama berbentuk pill solid rose-crimson dengan teks putih tebal
+/// Tombol utama berbentuk pill solid rose-crimson (#BD4560) dengan teks putih tebal (17sp Inter w700)
+/// Persis sesuai desain tombol "Masuk" pada halaman Masuk Akun
 class PrimaryPillButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
@@ -17,8 +17,8 @@ class PrimaryPillButton extends StatelessWidget {
     required this.text,
     this.onPressed,
     this.isLoading = false,
-    this.height = 50.0,
-    this.backgroundColor = AppColors.primaryRose,
+    this.height = 44.0,
+    this.backgroundColor = AuthColors.primary,
     this.textColor = Colors.white,
     this.icon,
   });
@@ -35,20 +35,17 @@ class PrimaryPillButton extends StatelessWidget {
           foregroundColor: textColor,
           disabledBackgroundColor: const Color(0xFFE5E5E8),
           disabledForegroundColor: const Color(0xFF9E9E9E),
-          elevation: (onPressed == null || isLoading) ? 0 : 2,
-          shadowColor: AppColors.pinkCardShadow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
+          elevation: 0,
+          shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 20),
         ),
         child: isLoading
             ? const SizedBox(
-                width: 22,
-                height: 22,
+                width: 20,
+                height: 20,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: Colors.white,
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                 ),
               )
             : Row(
@@ -61,12 +58,7 @@ class PrimaryPillButton extends StatelessWidget {
                   ],
                   Text(
                     text,
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.2,
-                      color: textColor,
-                    ),
+                    style: AuthStyles.primaryButtonTextStyle,
                   ),
                 ],
               ),
@@ -89,9 +81,9 @@ class OutlinedPillButton extends StatelessWidget {
     super.key,
     required this.text,
     this.onPressed,
-    this.height = 50.0,
-    this.borderColor = AppColors.primaryRose,
-    this.textColor = AppColors.primaryRose,
+    this.height = 44.0,
+    this.borderColor = AuthColors.primary,
+    this.textColor = AuthColors.primary,
     this.backgroundColor = Colors.white,
     this.leading,
   });
@@ -106,10 +98,8 @@ class OutlinedPillButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           backgroundColor: backgroundColor,
           foregroundColor: textColor,
-          side: BorderSide(color: borderColor, width: 1.4),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
+          side: BorderSide(color: borderColor, width: 1.0),
+          shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           elevation: 0,
         ),
@@ -123,12 +113,7 @@ class OutlinedPillButton extends StatelessWidget {
             ],
             Text(
               text,
-              style: GoogleFonts.poppins(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.2,
-                color: textColor,
-              ),
+              style: AuthStyles.primaryButtonTextStyle.copyWith(color: textColor),
             ),
           ],
         ),

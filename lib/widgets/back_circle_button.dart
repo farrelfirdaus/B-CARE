@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import 'auth_back_button.dart';
+import 'auth_styles.dart';
 
-/// Tombol kembali berbentuk lingkaran soft pink (48dp) dengan chevron panah putih
+/// Tombol kembali berbentuk lingkaran soft pink diameter 30dp dengan ikon panah putih
+/// Alias/kompatibilitas dengan [AuthBackButton]
 class BackCircleButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Color backgroundColor;
@@ -11,33 +13,13 @@ class BackCircleButton extends StatelessWidget {
   const BackCircleButton({
     super.key,
     this.onPressed,
-    this.backgroundColor = AppColors.softPinkCircle,
+    this.backgroundColor = AuthColors.backButtonBg,
     this.iconColor = Colors.white,
-    this.size = 48.0,
+    this.size = 30.0,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: backgroundColor,
-      shape: const CircleBorder(),
-      elevation: 1.5,
-      shadowColor: backgroundColor.withAlpha(50),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed ?? () => Navigator.of(context).maybePop(),
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Center(
-            child: Icon(
-              Icons.chevron_left_rounded,
-              size: 28,
-              color: iconColor,
-            ),
-          ),
-        ),
-      ),
-    );
+    return AuthBackButton(onPressed: onPressed);
   }
 }

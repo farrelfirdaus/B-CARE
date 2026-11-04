@@ -160,9 +160,9 @@ class AuthTopBlobPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Blob Bawah Selamat Datang & Masuk Akun:
-/// Melengkung naik dari dasar layar dengan sisi tinggi di kanan (di belakang tombol Daftar).
-/// Berlapis 2 gelombang dengan layer kedua ber-opacity 45%.
+/// Blob Bawah Selamat Datang, Masuk Akun, & Daftar Akun:
+/// Gradasi pink lembut melengkung halus dan menyebar di sudut kanan bawah.
+/// Posisi diturunkan agar mengisi area bawah layar secara estetis dan tidak menutupi teks/form.
 class AuthBottomBlobPainter extends CustomPainter {
   const AuthBottomBlobPainter();
 
@@ -171,51 +171,51 @@ class AuthBottomBlobPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Layer 1 (Base Wave: sisi kanan tinggi di h * 0.10, sisi kiri di h * 0.55)
+    // Layer 1 (Gelombang lembut dasar di sudut kanan bawah)
     final path1 = Path()
-      ..moveTo(-15, h + 15)
-      ..lineTo(-15, h * 0.55)
+      ..moveTo(-15, h + 20)
+      ..lineTo(-15, h * 0.82)
       ..cubicTo(
-        w * 0.35, h * 0.48,
-        w * 0.65, h * 0.15,
-        w + 15, h * 0.10,
+        w * 0.35, h * 0.78,
+        w * 0.65, h * 0.52,
+        w + 20, h * 0.36,
       )
-      ..lineTo(w + 15, h + 15)
+      ..lineTo(w + 20, h + 20)
       ..close();
 
     final paint1 = Paint()
       ..shader = ui.Gradient.linear(
         Offset(w, h),
-        Offset(w * 0.25, 0),
+        Offset(w * 0.20, h * 0.20),
         const [
           Color(0xFFFFD9E0),
           Color(0xFFFFF1F4),
           Color(0x00FFF1F4),
         ],
-        const [0.0, 0.65, 1.0],
+        const [0.0, 0.55, 1.0],
       );
 
     canvas.drawPath(path1, paint1);
 
-    // Layer 2 (Gelombang bertumpuk, opacity ~45%)
+    // Layer 2 (Gelombang bertumpuk lebih lembut, opacity ~50%)
     final path2 = Path()
-      ..moveTo(-15, h + 15)
-      ..lineTo(-15, h * 0.68)
+      ..moveTo(-15, h + 20)
+      ..lineTo(-15, h * 0.88)
       ..cubicTo(
-        w * 0.40, h * 0.62,
-        w * 0.70, h * 0.30,
-        w + 15, h * 0.22,
+        w * 0.40, h * 0.84,
+        w * 0.70, h * 0.62,
+        w + 20, h * 0.46,
       )
-      ..lineTo(w + 15, h + 15)
+      ..lineTo(w + 20, h + 20)
       ..close();
 
     final paint2 = Paint()
       ..shader = ui.Gradient.linear(
         Offset(w, h),
-        Offset(w * 0.35, h * 0.15),
+        Offset(w * 0.30, h * 0.30),
         [
-          const Color(0xFFFFD9E0).withValues(alpha: 0.45),
-          const Color(0xFFFFF1F4).withValues(alpha: 0.45),
+          const Color(0xFFFFD9E0).withValues(alpha: 0.50),
+          const Color(0xFFFFF1F4).withValues(alpha: 0.50),
           const Color(0x00FFF1F4),
         ],
         const [0.0, 0.50, 1.0],
@@ -270,7 +270,7 @@ class PinkBlobBackground extends StatelessWidget {
             right: 0,
             child: buildSoftBlobWidget(
               width: screenWidth,
-              height: screenHeight * 0.18,
+              height: screenHeight * 0.22,
               painter: const AuthBottomBlobPainter(),
             ),
           ),

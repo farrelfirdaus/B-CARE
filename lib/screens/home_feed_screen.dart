@@ -1,13 +1,60 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/post_provider.dart';
-import '../theme/app_theme.dart';
+import '../widgets/app_avatar.dart';
+import '../widgets/artikel_common.dart';
 import '../widgets/post_card.dart';
 import 'create_post_screen.dart';
 
-/// Halaman Beranda Komunitas B-Care (HomeFeedScreen) — Redesign Modern
-class HomeFeedScreen extends StatelessWidget {
-  const HomeFeedScreen({super.key});
+/// Halaman Feed Komunitas B-Care — Redesign Selaras dengan Skrining & Artikel
+class HomeFeedScreen extends StatefulWidget {
+  final Widget? bottomNavigationBar;
+
+  const HomeFeedScreen({
+    super.key,
+    this.bottomNavigationBar,
+  });
+
+  @override
+  State<HomeFeedScreen> createState() => _HomeFeedScreenState();
+}
+
+class _HomeFeedScreenState extends State<HomeFeedScreen> {
+  final ScrollController _scrollController = ScrollController();
+  bool _showFab = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Menampilkan FAB hanya jika kartu composer sudah terlewat (scroll turun)
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final show = _scrollController.offset > 260;
+    if (show != _showFab) {
+      setState(() {
+        _showFab = show;
+      });
+    }
+  }
+
+  void _navigateToCreatePost() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CreatePostScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,128 +62,148 @@ class HomeFeedScreen extends StatelessWidget {
     final canPop = Navigator.canPop(context);
 
     return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
+      backgroundColor: Colors.white,
+      bottomNavigationBar: widget.bottomNavigationBar ??
+          const ArtikelBottomNavigationBar(activeIndex: 0),
       body: Stack(
         children: [
-          Column(
-            children: [
-              // ─── Gradient Header (bukan AppBar biasa) ───
-              _KomunitasHeader(canPop: canPop, provider: postProvider),
+          // Latar dekoratif lingkaran gradien pink lembut di pojok kiri atas
+          const ArtikelTopBlobDecoration(),
 
-              // ─── Body ───
-              Expanded(
-                child: _buildBody(context, postProvider),
-              ),
-            ],
+          SafeArea(
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await postProvider.refreshUser();
+              },
+              color: ArtikelColors.primary,
+              backgroundColor: Colors.white,
+              child: _buildFeedBody(context, postProvider, canPop),
+            ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CreatePostScreen()),
-          );
-        },
-        backgroundColor: AppTheme.primaryPink,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        icon: const Icon(Icons.edit_rounded, size: 20),
-        label: const Text(
-          'Buat Cerita',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBody(BuildContext context, PostProvider provider) {
-    // Loading state
-    if (provider.isLoading) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(
-              color: AppTheme.primaryPink,
-              strokeWidth: 2.5,
-            ),
-            SizedBox(height: 16),
-            Text(
-              'Memuat komunitas...',
-              style: TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 13.5,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Error state
-    if (provider.hasError) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppTheme.softPinkBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.cloud_off_rounded,
-                  size: 48,
-                  color: AppTheme.primaryPinkDark,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Gagal memuat komunitas',
-                style: TextStyle(
-                  color: AppTheme.textDark,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                provider.errorMessage,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 12.5,
-                ),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: () => provider.refreshUser(),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Coba Lagi'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryPink,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+      // FAB extended: hanya muncul saat kartu composer tidak terlihat (scroll ke bawah)
+      floatingActionButton: _showFab
+          ? AnimatedSlide(
+              duration: const Duration(milliseconds: 250),
+              offset: _showFab ? Offset.zero : const Offset(0, 2),
+              child: FloatingActionButton.extended(
+                onPressed: _navigateToCreatePost,
+                backgroundColor: ArtikelColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 6,
+                icon: const Icon(Icons.edit_rounded, size: 20),
+                label: Text(
+                  'Buat Cerita',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Colors.white,
                   ),
                 ),
               ),
-            ],
-          ),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildFeedBody(
+    BuildContext context,
+    PostProvider provider,
+    bool canPop,
+  ) {
+    // 1. Loading state
+    if (provider.isLoading) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
         ),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        children: [
+          const SizedBox(height: 14),
+          _buildHeader(context, provider, canPop),
+          const SizedBox(height: 20),
+          _buildBanner(),
+          const SizedBox(height: 16),
+          const _CommunitySkeletonLoading(),
+        ],
       );
     }
 
-    // Feed: hanya tampilkan post yang visible, atau post held milik penulis sendiri
+    // 2. Error state
+    if (provider.hasError) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        children: [
+          const SizedBox(height: 14),
+          _buildHeader(context, provider, canPop),
+          const SizedBox(height: 48),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: const BoxDecoration(
+                      color: ArtikelColors.tint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.cloud_off_rounded,
+                      size: 46,
+                      color: ArtikelColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Gagal memuat komunitas',
+                    style: GoogleFonts.poppins(
+                      color: ArtikelColors.textTitle,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    provider.errorMessage,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(
+                      color: ArtikelColors.textMuted,
+                      fontSize: 13,
+                    ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: () => provider.refreshUser(),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(
+                      'Coba Lagi',
+                      style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: ArtikelColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 3. Filter post yang visible atau held milik sendiri
     final currentUserId = provider.currentUser.id;
     final posts = provider.posts.where((p) {
       if (p.isDeleted) return false;
@@ -149,379 +216,304 @@ class HomeFeedScreen extends StatelessWidget {
       return isOwner;
     }).toList();
 
-    return RefreshIndicator(
-      color: AppTheme.primaryPink,
-      backgroundColor: Colors.white,
-      onRefresh: () async {
-        await provider.refreshUser();
-      },
-      child: ListView.builder(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        padding: const EdgeInsets.only(
-          left: 16.0,
-          right: 16.0,
-          top: 16.0,
-          bottom: 100.0,
-        ),
-        itemCount: posts.isEmpty
-            ? 3 // Hero + CreatePost + EmptyState
-            : posts.length + 2, // Hero + CreatePost + posts
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return _HeroSection();
-          }
-          if (index == 1) {
-            return _CreatePostBanner(
-              provider: provider,
-            );
-          }
-
-          if (posts.isEmpty) {
-            return _EmptyState();
-          }
-
-          final post = posts[index - 2];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 14.0),
-            child: PostCard(
-              post: post,
-              currentUserId: currentUserId,
-            ),
-          );
-        },
+    return ListView(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        const SizedBox(height: 14),
+
+        // Header: Tombol back, sapaan & nama, tombol hati kanan
+        _buildHeader(context, provider, canPop),
+
+        const SizedBox(height: 18),
+
+        // Banner "Kamu Tidak Sendirian"
+        _buildBanner(),
+
+        const SizedBox(height: 16),
+
+        // Kartu Composer "Bagikan cerita atau pengalamanmu..."
+        _buildComposerCard(provider),
+
+        const SizedBox(height: 20),
+
+        // Daftar Postingan atau Empty State
+        if (posts.isEmpty) ...[
+          _buildEmptyState(),
+        ] else ...[
+          ...posts.map(
+            (post) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: PostCard(
+                post: post,
+                currentUserId: currentUserId,
+              ),
+            ),
+          ),
+        ],
+
+        // Padding bawah ekstra agar tidak tertutup FAB / Bottom Nav
+        const SizedBox(height: 96),
+      ],
     );
   }
-}
 
-// ─── Gradient Header (pengganti AppBar) ───────────────────────────────────────
+  /// 1. Header baru Komunitas B-Care
+  Widget _buildHeader(BuildContext context, PostProvider provider, bool canPop) {
+    final firstName = provider.currentUser.name.trim().isNotEmpty
+        ? provider.currentUser.name.trim().split(' ').first
+        : 'Teman';
 
-class _KomunitasHeader extends StatelessWidget {
-  final bool canPop;
-  final PostProvider provider;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // Tombol back bulat 40px #F0708F
+            if (canPop)
+              ArtikelBackButton(
+                onPressed: () => Navigator.pop(context),
+              )
+            else
+              const SizedBox(width: 40, height: 40),
 
-  const _KomunitasHeader({required this.canPop, required this.provider});
-
-  @override
-  Widget build(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-    final firstName = provider.currentUser.name.trim().split(' ').first;
-
-    return Container(
-      padding: EdgeInsets.only(
-        top: topPadding + 12,
-        bottom: 20,
-        left: 16,
-        right: 16,
-      ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Color(0xFFF3B8C4), // headerPink
-            Color(0xFFE8919C), // primaryPink
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Tombol kembali
-          if (canPop)
-            GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white,
-                  size: 18,
+            // Tombol bulat kecil ikon hati di pojok kanan atas
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: ArtikelColors.tint,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: ArtikelColors.primary.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Icon(
+                  Icons.favorite_rounded,
+                  color: ArtikelColors.primary,
+                  size: 20,
                 ),
               ),
             ),
-          if (canPop) const SizedBox(width: 12),
+          ],
+        ),
 
-          // Judul + Sapaan
+        const SizedBox(height: 16),
+
+        // Judul besar rata kiri "Komunitas B-Care" (Poppins Bold ~32, #B5405E)
+        Text(
+          'Komunitas B-Care',
+          textAlign: TextAlign.left,
+          style: GoogleFonts.poppins(
+            fontSize: 32,
+            fontWeight: FontWeight.bold,
+            color: ArtikelColors.primary,
+            height: 1.15,
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        // Subjudul "Hai, {nama}! Apa yang ingin kamu bagikan?"
+        Text(
+          'Hai, $firstName! Apa yang ingin kamu bagikan?',
+          textAlign: TextAlign.left,
+          style: GoogleFonts.poppins(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: ArtikelColors.textBody,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 2. Banner "Kamu Tidak Sendirian"
+  Widget _buildBanner() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            ArtikelColors.tint.withValues(alpha: 0.95),
+            Colors.white,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ArtikelColors.border, width: 1.2),
+        boxShadow: ArtikelColors.subtleCardShadow,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Gambar pita di kiri
+          Container(
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: ArtikelColors.primary.withValues(alpha: 0.1),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Image.asset(
+              'assets/images/pita_pink.png',
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const Center(
+                child: Text('🎗️', style: TextStyle(fontSize: 26)),
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 14),
+
+          // Teks Banner
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Komunitas B-Care 🎗️',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
+                Text(
+                  'Kamu Tidak Sendirian',
+                  style: GoogleFonts.poppins(
+                    fontSize: 15.5,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 0.2,
+                    color: ArtikelColors.primary,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
-                  firstName.isNotEmpty
-                      ? 'Hai, $firstName! Apa yang ingin kamu bagikan?'
-                      : 'Saling berbagi dan menguatkan bersama',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
+                  'Tempat berbagi cerita, pengalaman, dan saling menguatkan bersama keluarga B-CARE.',
+                  style: GoogleFonts.poppins(
                     fontSize: 12.5,
+                    height: 1.45,
+                    color: ArtikelColors.textBody,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-
-          // Ikon dekoratif
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.favorite_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
         ],
       ),
     );
   }
-}
 
-// ─── Hero Section ──────────────────────────────────────────────────────────────
-
-class _HeroSection extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
+  /// 3. Kartu Composer
+  Widget _buildComposerCard(PostProvider provider) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFEFF2), Color(0xFFFBE0E5)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppTheme.headerPink.withValues(alpha: 0.5),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primaryPink.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Ilustrasi / Dekorasi
-            Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/pita_pink.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Center(
-                    child: Text('🎗️', style: TextStyle(fontSize: 32)),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-
-            // Teks
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Kamu Tidak Sendirian 💕',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textDark,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'Tempat berbagi cerita, pengalaman, dan saling menguatkan bersama keluarga B-CARE.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade600,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Area Buat Postingan ───────────────────────────────────────────────────────
-
-class _CreatePostBanner extends StatelessWidget {
-  final PostProvider provider;
-
-  const _CreatePostBanner({required this.provider});
-
-  @override
-  Widget build(BuildContext context) {
-    final currentUser = provider.currentUser;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppTheme.dividerColor,
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ArtikelColors.border, width: 1.2),
+        boxShadow: ArtikelColors.subtleCardShadow,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Baris atas: Avatar + Nama + Placeholder
           Row(
             children: [
-              // Avatar
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppTheme.softPinkBg,
-                backgroundImage: currentUser.avatarUrl.isNotEmpty
-                    ? (currentUser.avatarUrl.startsWith('http')
-                        ? NetworkImage(currentUser.avatarUrl) as ImageProvider
-                        : AssetImage(currentUser.avatarUrl))
-                    : null,
-                child: currentUser.avatarUrl.isEmpty
-                    ? Text(
-                        currentUser.initials.isNotEmpty
-                            ? currentUser.initials
-                            : (currentUser.name.isNotEmpty
-                                ? currentUser.name[0].toUpperCase()
-                                : 'U'),
-                        style: const TextStyle(
-                          color: AppTheme.primaryPinkDark,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      )
-                    : null,
+              // Avatar bulat dengan border pink tipis
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: ArtikelColors.accent.withValues(alpha: 0.6),
+                    width: 1.5,
+                  ),
+                ),
+                child: AppAvatar(
+                  user: provider.currentUser,
+                  radius: 20,
+                  fontSize: 13,
+                ),
               ),
+
               const SizedBox(width: 12),
 
-              // Kolom Nama + Placeholder
+              // Field "Bagikan cerita atau pengalamanmu..." berbentuk pill
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      currentUser.name.isNotEmpty
-                          ? currentUser.name
-                          : 'Anggota B-Care',
-                      style: const TextStyle(
-                        color: AppTheme.textDark,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13.5,
+                child: InkWell(
+                  onTap: _navigateToCreatePost,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ArtikelColors.inputBg,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: ArtikelColors.border,
+                        width: 1.2,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const CreatePostScreen(),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.backgroundLight,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppTheme.dividerColor),
-                        ),
-                        child: const Text(
-                          'Bagikan cerita atau pengalamanmu...',
-                          style: TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 12.5,
-                          ),
-                        ),
+                    child: Text(
+                      'Bagikan cerita atau pengalamanmu...',
+                      style: GoogleFonts.poppins(
+                        color: ArtikelColors.textMuted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: AppTheme.dividerColor),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
 
-          // Tombol Bagikan Cerita
+          // Garis pemisah tipis
+          const Divider(height: 1, color: ArtikelColors.border),
+
+          const SizedBox(height: 12),
+
+          // Tombol pill lebar "Bagikan Cerita"
           SizedBox(
             width: double.infinity,
+            height: 46,
             child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CreatePostScreen()),
-                );
-              },
-              icon: const Icon(Icons.favorite_rounded, size: 16),
-              label: const Text('Bagikan Cerita'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryPink,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                textStyle: const TextStyle(
+              onPressed: _navigateToCreatePost,
+              icon: const Icon(
+                Icons.favorite_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
+              label: Text(
+                'Bagikan Cerita',
+                style: GoogleFonts.poppins(
                   fontWeight: FontWeight.bold,
-                  fontSize: 13.5,
+                  fontSize: 14,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: ArtikelColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 3,
+                shadowColor: ArtikelColors.primary.withValues(alpha: 0.4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
                 ),
               ),
             ),
@@ -530,70 +522,76 @@ class _CreatePostBanner extends StatelessWidget {
       ),
     );
   }
-}
 
-// ─── Empty State ───────────────────────────────────────────────────────────────
-
-class _EmptyState extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
+  /// State Kosong Komunitas
+  Widget _buildEmptyState() {
     return Padding(
-      padding: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.symmetric(vertical: 36),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 90,
-              height: 90,
+              width: 88,
+              height: 88,
               decoration: const BoxDecoration(
-                color: AppTheme.softPinkBg,
+                color: ArtikelColors.tint,
                 shape: BoxShape.circle,
               ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/pita_pink.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Center(
-                    child: Text('🎗️', style: TextStyle(fontSize: 40)),
+              child: Center(
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Image.asset(
+                      'assets/images/pita_pink.png',
+                      width: 32,
+                      height: 32,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Text(
+                        '🎗️',
+                        style: TextStyle(fontSize: 26),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 20),
-            const Text(
-              'Komunitas Masih Sepi',
-              style: TextStyle(
-                color: AppTheme.textDark,
+            const SizedBox(height: 18),
+            Text(
+              'Belum ada cerita.',
+              style: GoogleFonts.poppins(
+                color: ArtikelColors.textTitle,
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
-              'Jadilah yang pertama berbagi cerita\ndan menginspirasi sesama!',
+              'Jadilah yang pertama berbagi!',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey.shade500,
-                fontSize: 13,
-                height: 1.5,
+              style: GoogleFonts.poppins(
+                color: ArtikelColors.textMuted,
+                fontSize: 13.5,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CreatePostScreen()),
-                );
-              },
+              onPressed: _navigateToCreatePost,
               icon: const Icon(Icons.edit_rounded, size: 16),
-              label: const Text('Tulis Cerita Pertama'),
+              label: Text(
+                'Tulis Cerita Pertama',
+                style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryPink,
+                backgroundColor: ArtikelColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
+                  horizontal: 22,
                   vertical: 12,
                 ),
                 shape: RoundedRectangleBorder(
@@ -604,6 +602,136 @@ class _EmptyState extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Shimmer Skeleton loading untuk Feed Komunitas
+class _CommunitySkeletonLoading extends StatefulWidget {
+  const _CommunitySkeletonLoading();
+
+  @override
+  State<_CommunitySkeletonLoading> createState() =>
+      _CommunitySkeletonLoadingState();
+}
+
+class _CommunitySkeletonLoadingState extends State<_CommunitySkeletonLoading>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _animation = Tween<double>(begin: 0.35, end: 0.85).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, child) {
+        final opacity = _animation.value;
+        return Column(
+          children: [
+            // Skeleton Composer
+            Container(
+              height: 120,
+              decoration: BoxDecoration(
+                color: ArtikelColors.tint.withValues(alpha: opacity),
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Skeleton 3 Post Cards
+            for (int i = 0; i < 3; i++) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: ArtikelColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color:
+                                ArtikelColors.tint.withValues(alpha: opacity),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 120,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: ArtikelColors.tint
+                                    .withValues(alpha: opacity),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              width: 70,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: ArtikelColors.tint
+                                    .withValues(alpha: opacity),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: ArtikelColors.tint.withValues(alpha: opacity),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 200,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: ArtikelColors.tint.withValues(alpha: opacity),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

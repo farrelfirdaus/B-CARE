@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import '../utils/imt_helper.dart';
-import '../widgets/imt_app_bar.dart';
+import '../widgets/artikel_common.dart';
+import 'imt_screen.dart';
 import 'skrining_pertanyaan_screen.dart';
 
-/// Halaman Hasil Perhitungan IMT
+/// Halaman Hasil Perhitungan IMT B-CARE — Redesign Selaras dengan Skrining, Artikel, dan Komunitas
 class ImtHasilScreen extends StatelessWidget {
   final double beratBadan;
   final double tinggiBadan;
@@ -17,12 +19,10 @@ class ImtHasilScreen extends StatelessWidget {
     required this.imt,
   });
 
-  static const Color _primaryPink = Color(0xFFBD4560);
-  static const Color _maroonDark = Color(0xFF6E2A3A);
-
   @override
   Widget build(BuildContext context) {
     final imtInfo = ImtInfo.fromValue(imt);
+    final categoryColor = ImtCategoryColors.get(imtInfo.category);
 
     final beratFormatted = beratBadan % 1 == 0
         ? beratBadan.toInt().toString()
@@ -32,340 +32,332 @@ class ImtHasilScreen extends StatelessWidget {
         ? tinggiBadan.toInt().toString()
         : tinggiBadan.toStringAsFixed(1).replaceAll('.', ',');
 
-    final imtFormatted = imt.toStringAsFixed(1).replaceAll('.', ',');
-
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: const ImtAppBar(title: 'Kalkulator IMT'),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. ROW 2 CARD KECIL SEJAJAR (Berat Badan & Tinggi Badan)
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildSmallInfoCard(
-                      label: 'Berat Badan',
-                      value: '$beratFormatted kg',
-                      icon: Icons.person_outline_rounded,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildSmallInfoCard(
-                      label: 'Tinggi Badan',
-                      value: '$tinggiFormatted cm',
-                      icon: Icons.person_outline_rounded,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              // 2. CARD BESAR PINK PUCAT (IMT Kamu, Nilai, Badge, Segmented Progress Bar)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.lightPinkCard.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: const Color(0xFFF3CBD4),
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primaryPink.withValues(alpha: 0.06),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    // Judul "IMT Kamu"
-                    const Text(
-                      'IMT Kamu',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: _maroonDark,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Angka Besar Hasil IMT (Contoh: "22,0")
-                    Text(
-                      imtFormatted,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 44,
-                        fontWeight: FontWeight.w900,
-                        color: _maroonDark,
-                        letterSpacing: -1,
-                        height: 1.1,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Badge Pill Kategori (Contoh: "Normal")
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: imtInfo.color,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: imtInfo.color.withValues(alpha: 0.3),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        imtInfo.label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 26),
-
-                    // Segmented Progress Bar 5 Warna dengan Indikator Segitiga
-                    _buildSegmentedProgressBar(imt),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // 3. CARD NOTIFIKASI KATEGORI & REKOMENDASI KESEHATAN
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: imtInfo.color.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: imtInfo.color.withValues(alpha: 0.35),
-                    width: 1.2,
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      imtInfo.category == ImtCategory.normal
-                          ? Icons.check_circle_rounded
-                          : Icons.info_rounded,
-                      color: imtInfo.color,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            imtInfo.titleMessage,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: imtInfo.color,
-                              height: 1.3,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            imtInfo.descMessage,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: Color(0xFF4A4A4A),
-                              height: 1.45,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 4. CARD PINK PUCAT KECIL "Tentang IMT"
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDF2F4),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: const Color(0xFFF7D9DF),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.info_outline_rounded,
-                        color: _primaryPink,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tentang IMT',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: _primaryPink,
-                            ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Indeks massa tubuh (IMT) digunakan untuk menentukan berat badan ideal berdasarkan perbandingan berat badan dan tinggi badan.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF6E6E6E),
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // 5. TOMBOL OUTLINE "Lanjut Skrining" (Tahap selanjutnya)
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => SkriningPertanyaanScreen(
-                          beratBadan: beratBadan,
-                          tinggiBadan: tinggiBadan,
-                          nilaiIMT: imt,
-                        ),
-                      ),
-                    );
-                  },
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(
-                      color: _primaryPink,
-                      width: 1.5,
-                    ),
-                    foregroundColor: _primaryPink,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  child: const Text(
-                    'Lanjut Skrining',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Card kecil ringkas untuk menampilkan berat / tinggi badan
-  Widget _buildSmallInfoCard({
-    required String label,
-    required String value,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFFF3CBD4),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _primaryPink.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
+      body: Stack(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.lightPinkCard.withValues(alpha: 0.7),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              color: _maroonDark,
-              size: 20,
-            ),
+          // 1. Lingkaran Gradien Pink Lembut di pojok kiri atas
+          const Positioned(
+            top: -80,
+            left: -80,
+            child: ArtikelTopBlobDecoration(),
           ),
-          const SizedBox(width: 10),
-          Expanded(
+
+          // 2. Konten Utama
+          SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF757575),
+                // ── Top Bar: Tombol Kembali 40px Solid #F0708F ──
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 20,
+                    right: 20,
+                    top: 12,
+                    bottom: 4,
+                  ),
+                  child: ArtikelBackButton(
+                    onPressed: () => Navigator.maybePop(context),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF222222),
+
+                // ── Judul Besar Rata Kiri "Kalkulator IMT" ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    'Kalkulator IMT',
+                    style: GoogleFonts.poppins(
+                      fontSize: 30,
+                      fontWeight: FontWeight.bold,
+                      color: ArtikelColors.primary,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ),
+
+                // ── Area Scrollable Konten Hasil ──
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 1. Dua Kartu Ringkasan Sejajar (Berat & Tinggi Badan)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildSummaryCard(
+                                label: 'Berat Badan',
+                                value: '$beratFormatted kg',
+                                icon: Icons.monitor_weight_outlined,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildSummaryCard(
+                                label: 'Tinggi Badan',
+                                value: '$tinggiFormatted cm',
+                                icon: Icons.straighten,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // 2. Kartu Hasil Utama (Gradien #FFF1F4 ke Putih, Radius 20)
+                        Container(
+                          padding: const EdgeInsets.all(22),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFFFFF1F4),
+                                Colors.white,
+                              ],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: ArtikelColors.border,
+                              width: 1.2,
+                            ),
+                            boxShadow: ArtikelColors.subtleCardShadow,
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'IMT Kamu',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: ArtikelColors.textTitle,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+
+                              // Angka IMT Besar dengan Animasi Count-Up 500ms
+                              TweenAnimationBuilder<double>(
+                                tween: Tween<double>(begin: 0.0, end: imt),
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, animatedVal, _) {
+                                  final displayVal = animatedVal
+                                      .toStringAsFixed(1)
+                                      .replaceAll('.', ',');
+                                  return Text(
+                                    displayVal,
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 56,
+                                      fontWeight: FontWeight.bold,
+                                      color: ArtikelColors.primary,
+                                      letterSpacing: -1,
+                                      height: 1.1,
+                                    ),
+                                  );
+                                },
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              // Badge Kategori Pill
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: categoryColor,
+                                  borderRadius: BorderRadius.circular(999),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: categoryColor.withValues(alpha: 0.35),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Text(
+                                  imtInfo.label,
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 26),
+
+                              // Bar Kategori 5 Segmen dengan Indikator Segitiga
+                              _buildSegmentedProgressBar(imt, categoryColor),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // 3. Kartu Penjelasan Kategori
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: categoryColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: categoryColor.withValues(alpha: 0.3),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: categoryColor.withValues(alpha: 0.2),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.info_rounded,
+                                  color: categoryColor,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'IMT kamu berada dalam kategori ${imtInfo.label.toLowerCase()}',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: categoryColor,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      imtInfo.descMessage,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13.5,
+                                        color: ArtikelColors.textBody,
+                                        height: 1.55,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // 4. Kartu "Tentang IMT"
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: ArtikelColors.disclaimerBg,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: ArtikelColors.border,
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.info_outline_rounded,
+                                  color: ArtikelColors.primary,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Tentang IMT',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: ArtikelColors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Indeks massa tubuh (IMT) digunakan untuk menentukan berat badan ideal berdasarkan perbandingan berat badan dan tinggi badan.',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        color: ArtikelColors.textBody,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 28),
+
+                        // 5. Tombol Solid Pill "Lanjut Skrining" (Tinggi 54, Shadow Rose)
+                        SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => SkriningPertanyaanScreen(
+                                    beratBadan: beratBadan,
+                                    tinggiBadan: tinggiBadan,
+                                    nilaiIMT: imt,
+                                  ),
+                                ),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: ArtikelColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 4,
+                              shadowColor:
+                                  ArtikelColors.primary.withValues(alpha: 0.35),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            child: Text(
+                              'Lanjut Skrining',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -376,86 +368,139 @@ class ImtHasilScreen extends StatelessWidget {
     );
   }
 
-  /// Segmented Progress Bar 5 Warna dengan Indikator Segitiga Penunjuk Posisi
-  Widget _buildSegmentedProgressBar(double userImt) {
-    // 5 Segmen Warna:
-    // 1. Kurus (<18,5, kuning)
-    // 2. Normal (18,5-24,9, hijau)
-    // 3. Berlebih (25,0-29,9, oranye)
-    // 4. Obesitas (30,0-39,9, pink tua)
-    // 5. Obesitas Morbid (>40,0, merah tua)
+  Widget _buildSummaryCard({
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: ArtikelColors.border,
+          width: 1.2,
+        ),
+        boxShadow: ArtikelColors.subtleCardShadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: ArtikelColors.tint,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              color: ArtikelColors.primary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: ArtikelColors.textMuted,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    style: GoogleFonts.poppins(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: ArtikelColors.textTitle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegmentedProgressBar(double userImt, Color activeColor) {
     const segmentColors = [
-      Color(0xFFF9A825), // Kurus
-      Color(0xFF2E7D32), // Normal
-      Color(0xFFEF6C00), // Berlebih
-      Color(0xFFBD4560), // Obesitas
-      Color(0xFF6E2A3A), // Obesitas Morbid
+      ImtCategoryColors.kurus,
+      ImtCategoryColors.normal,
+      ImtCategoryColors.berlebih,
+      ImtCategoryColors.obesitas,
+      ImtCategoryColors.morbid,
     ];
 
-    const segmentLabels = [
-      {'title': 'Kurus', 'range': '<18,5'},
-      {'title': 'Normal', 'range': '18,5-24,9'},
-      {'title': 'Berlebih', 'range': '25,0-29,9'},
-      {'title': 'Obesitas', 'range': '30,0-39,9'},
-      {'title': 'Morbid', 'range': '>40,0'},
-    ];
-
-    // Menghitung posisi proporsional pointer (0.0 .. 1.0) di sepanjang 5 segmen
-    double fraction;
+    double targetFraction;
     if (userImt < 18.5) {
-      final t = (userImt - 13.0) / (18.5 - 13.0);
-      fraction = (0.0 + (t.clamp(0.0, 1.0) * 0.2)).clamp(0.02, 0.18);
+      final t = ((userImt - 13.0) / (18.5 - 13.0)).clamp(0.0, 1.0);
+      targetFraction = (0.0 + (t * 0.2)).clamp(0.02, 0.18);
     } else if (userImt < 25.0) {
-      final t = (userImt - 18.5) / (25.0 - 18.5);
-      fraction = (0.2 + (t.clamp(0.0, 1.0) * 0.2)).clamp(0.22, 0.38);
+      final t = ((userImt - 18.5) / (25.0 - 18.5)).clamp(0.0, 1.0);
+      targetFraction = (0.2 + (t * 0.2)).clamp(0.22, 0.38);
     } else if (userImt < 30.0) {
-      final t = (userImt - 25.0) / (30.0 - 25.0);
-      fraction = (0.4 + (t.clamp(0.0, 1.0) * 0.2)).clamp(0.42, 0.58);
+      final t = ((userImt - 25.0) / (30.0 - 25.0)).clamp(0.0, 1.0);
+      targetFraction = (0.4 + (t * 0.2)).clamp(0.42, 0.58);
     } else if (userImt < 40.0) {
-      final t = (userImt - 30.0) / (40.0 - 30.0);
-      fraction = (0.6 + (t.clamp(0.0, 1.0) * 0.2)).clamp(0.62, 0.78);
+      final t = ((userImt - 30.0) / (40.0 - 30.0)).clamp(0.0, 1.0);
+      targetFraction = (0.6 + (t * 0.2)).clamp(0.62, 0.78);
     } else {
-      final t = (userImt - 40.0) / (48.0 - 40.0);
-      fraction = (0.8 + (t.clamp(0.0, 1.0) * 0.2)).clamp(0.82, 0.98);
+      final t = ((userImt - 40.0) / (48.0 - 40.0)).clamp(0.0, 1.0);
+      targetFraction = (0.8 + (t * 0.2)).clamp(0.82, 0.98);
     }
-
-    final activeColor = ImtInfo.fromValue(userImt).color;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth;
         const triangleWidth = 14.0;
-        final pointerLeft =
-            (totalWidth * fraction - (triangleWidth / 2)).clamp(
-          0.0,
-          totalWidth - triangleWidth,
-        );
 
         return Column(
           children: [
-            // 1. Indikator Segitiga Penunjuk Nilai IMT
             SizedBox(
               height: 12,
               width: totalWidth,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    left: pointerLeft,
-                    top: 0,
-                    child: CustomPaint(
-                      size: const Size(triangleWidth, 10),
-                      painter: _TrianglePointerPainter(color: activeColor),
-                    ),
-                  ),
-                ],
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.0, end: targetFraction),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOutCubic,
+                builder: (context, animFraction, _) {
+                  final pointerLeft =
+                      (totalWidth * animFraction - (triangleWidth / 2)).clamp(
+                    0.0,
+                    totalWidth - triangleWidth,
+                  );
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        left: pointerLeft,
+                        top: 0,
+                        child: CustomPaint(
+                          size: const Size(triangleWidth, 10),
+                          painter: _TrianglePointerPainter(color: activeColor),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
             const SizedBox(height: 4),
-
-            // 2. Bar Horizontal 5 Segmen Warna
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(8),
               child: SizedBox(
                 height: 12,
                 child: Row(
@@ -463,7 +508,7 @@ class ImtHasilScreen extends StatelessWidget {
                     return Expanded(
                       child: Container(
                         margin: EdgeInsets.only(
-                          right: index < segmentColors.length - 1 ? 2 : 0,
+                          right: index < segmentColors.length - 1 ? 2.5 : 0,
                         ),
                         color: segmentColors[index],
                       ),
@@ -473,46 +518,60 @@ class ImtHasilScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-
-            // 3. Label Kategori dan Rentang Angka di Bawah Segmen
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: List.generate(segmentLabels.length, (index) {
-                final item = segmentLabels[index];
-                return Expanded(
-                  child: Column(
-                    children: [
-                      Text(
-                        item['title']!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF333333),
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        item['range']!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: Color(0xFF757575),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
+              children: [
+                _buildSegmentLabel('Kurus', '<18,5'),
+                _buildSegmentLabel('Normal', '18,5-24,9'),
+                _buildSegmentLabel('Berlebih', '25,0-29,9'),
+                _buildSegmentLabel('Obesitas', '30,0-39,9'),
+                _buildSegmentLabel('Morbid', '>40,0'),
+              ],
             ),
           ],
         );
       },
     );
   }
+
+  Widget _buildSegmentLabel(String title, String range) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 1.0),
+        child: Column(
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: ArtikelColors.textTitle,
+                ),
+              ),
+            ),
+            const SizedBox(height: 1),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                range,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w400,
+                  color: ArtikelColors.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// CustomPainter untuk segitiga penunjuk (pointer) menghadap ke bawah
 class _TrianglePointerPainter extends CustomPainter {
   final Color color;
 

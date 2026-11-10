@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../models/post.dart';
 import '../providers/post_provider.dart';
 import '../screens/post_detail_screen.dart';
 import '../services/deep_link_service.dart';
-import '../theme/app_theme.dart';
+import '../widgets/artikel_common.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import 'app_avatar.dart';
 import 'bounce_like_button.dart';
 
-/// Widget Card Postingan Komunitas — Redesign Modern B-Care
+/// Widget Card Postingan Komunitas B-CARE — Redesign Selaras dengan Skrining & Artikel
 class PostCard extends StatelessWidget {
   final Post post;
   final bool isDetail;
@@ -38,8 +40,8 @@ class PostCard extends StatelessWidget {
     final postUrl = DeepLinkHelper.buildPostUrl(post.id);
     try {
       await Share.share(
-        '${post.text}\n\nBaca lebih lanjut di B-Care Community:\n$postUrl',
-        subject: 'Postingan B-Care Community',
+        '${post.text}\n\nBaca lebih lanjut di Komunitas B-Care:\n$postUrl',
+        subject: 'Postingan Komunitas B-Care',
       );
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: postUrl));
@@ -47,13 +49,17 @@ class PostCard extends StatelessWidget {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Row(
+            content: Row(
               children: [
-                Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-                SizedBox(width: 8),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
                 Text(
-                  'Link disalin ke clipboard',
-                  style: TextStyle(
+                  'Tautan disalin ke papan klip',
+                  style: GoogleFonts.poppins(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
                     fontSize: 13.5,
@@ -63,8 +69,10 @@ class PostCard extends StatelessWidget {
             ),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
-            backgroundColor: AppTheme.primaryPinkDark,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            backgroundColor: ArtikelColors.primary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -83,10 +91,15 @@ class PostCard extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal menghapus: $e'),
+            content: Text(
+              'Gagal menghapus: $e',
+              style: GoogleFonts.poppins(),
+            ),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -96,9 +109,12 @@ class PostCard extends StatelessWidget {
     if (!context.mounted) return;
 
     final snackBar = SnackBar(
-      content: const Text(
+      content: Text(
         'Pesan telah dihapus',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+        style: GoogleFonts.poppins(
+          color: Colors.white,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       duration: const Duration(seconds: 6),
       behavior: SnackBarBehavior.floating,
@@ -106,7 +122,7 @@ class PostCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       action: SnackBarAction(
         label: 'Batalkan',
-        textColor: AppTheme.headerPink,
+        textColor: ArtikelColors.primarySoft,
         onPressed: () async {
           try {
             await postProvider.restorePost(post.id);
@@ -114,7 +130,10 @@ class PostCard extends StatelessWidget {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Gagal memulihkan: $e'),
+                  content: Text(
+                    'Gagal memulihkan: $e',
+                    style: GoogleFonts.poppins(),
+                  ),
                   backgroundColor: Colors.redAccent,
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
@@ -140,7 +159,10 @@ class PostCard extends StatelessWidget {
   Future<void> _reportPost(BuildContext context) async {
     final reasons = [
       {'category': 'promosi', 'label': 'Promosi atau penjualan'},
-      {'category': 'kata_kasar', 'label': 'Kata kasar, SARA, atau ujaran kebencian'},
+      {
+        'category': 'kata_kasar',
+        'label': 'Kata kasar, SARA, atau ujaran kebencian',
+      },
       {'category': 'klaim_medis', 'label': 'Informasi medis menyesatkan'},
       {'category': 'lainnya', 'label': 'Lainnya'},
     ];
@@ -153,7 +175,7 @@ class PostCard extends StatelessWidget {
       backgroundColor: Colors.white,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 18.0),
+          padding: const EdgeInsets.symmetric(vertical: 18.0, horizontal: 20.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,48 +191,51 @@ class PostCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Laporkan Postingan',
-                style: TextStyle(
-                  fontSize: 17,
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textDark,
+                  color: ArtikelColors.textTitle,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Pilih alasan yang paling sesuai:',
-                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  color: ArtikelColors.textMuted,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               ...reasons.map(
                 (r) => ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(8),
                     decoration: const BoxDecoration(
-                      color: AppTheme.softPinkBg,
+                      color: ArtikelColors.tint,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.flag_rounded,
-                      color: AppTheme.primaryPinkDark,
-                      size: 14,
+                      color: ArtikelColors.primary,
+                      size: 16,
                     ),
                   ),
                   title: Text(
                     r['label']!,
-                    style: const TextStyle(
+                    style: GoogleFonts.poppins(
                       fontSize: 14,
-                      color: AppTheme.textDark,
+                      color: ArtikelColors.textTitle,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   trailing: const Icon(
                     Icons.arrow_forward_ios_rounded,
                     size: 13,
-                    color: AppTheme.textSecondary,
+                    color: ArtikelColors.textMuted,
                   ),
                   onTap: () => Navigator.pop(ctx, r),
                 ),
@@ -227,31 +252,40 @@ class PostCard extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
+        title: Text(
           'Konfirmasi Laporan',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.bold,
+            fontSize: 17,
+          ),
         ),
         content: Text(
           'Laporkan postingan ini dengan alasan "${selected['label']}"?',
-          style: const TextStyle(fontSize: 14, color: Color(0xFF444444)),
+          style: GoogleFonts.poppins(
+            fontSize: 14,
+            color: ArtikelColors.textBody,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.poppins(color: Colors.grey),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD97706),
+              backgroundColor: ArtikelColors.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
+            child: Text(
               'Laporkan',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -271,11 +305,16 @@ class PostCard extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Laporan terkirim'),
+            content: Text(
+              'Laporan berhasil dikirim. Terima kasih.',
+              style: GoogleFonts.poppins(),
+            ),
             backgroundColor: const Color(0xFF2E7D32),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 2),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -288,12 +327,15 @@ class PostCard extends StatelessWidget {
               isDuplicate
                   ? 'Anda sudah melaporkan postingan ini sebelumnya'
                   : 'Gagal mengirim laporan: $e',
+              style: GoogleFonts.poppins(),
             ),
             backgroundColor:
                 isDuplicate ? const Color(0xFFD97706) : Colors.redAccent,
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 3),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -304,36 +346,28 @@ class PostCard extends StatelessWidget {
       currentUserId.isNotEmpty &&
       (post.author.id == currentUserId ||
           (currentUserId == '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
-              post.author.id == 'user_carmenita'));
+              post.author.id == 'user_carmenita') ||
+          (currentUserId == 'user_carmenita' &&
+              post.author.id == '5yFEr30QhLhmhYiAYg3ecJ5636J2'));
 
   @override
   Widget build(BuildContext context) {
     final postProvider = context.read<PostProvider>();
-    final effectiveUserId =
-        currentUserId.isNotEmpty ? currentUserId : postProvider.currentUser.id;
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-          BoxShadow(
-            color: AppTheme.primaryPink.withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: Border.all(color: ArtikelColors.border, width: 1.2),
+        boxShadow: ArtikelColors.subtleCardShadow,
       ),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
+          splashColor: ArtikelColors.tint.withValues(alpha: 0.5),
+          highlightColor: ArtikelColors.tint.withValues(alpha: 0.25),
           onTap: isDetail
               ? null
               : () {
@@ -349,53 +383,103 @@ class PostCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ─── Header: Avatar + Nama + Waktu + Menu ───────────────
+                // 1. Baris Header: Avatar, Nama, Waktu, Badge B-Care, Menu Titik Tiga
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Avatar dengan border pink
+                    // Avatar bulat dengan border pink tipis
                     Container(
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppTheme.headerPink,
-                          width: 2,
+                          color: ArtikelColors.accent.withValues(alpha: 0.6),
+                          width: 1.5,
                         ),
                       ),
                       child: AppAvatar(
                         user: post.author,
-                        radius: 19,
+                        radius: 20,
+                        fontSize: 13.5,
                       ),
                     ),
+
                     const SizedBox(width: 10),
 
+                    // Nama & Waktu
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            post.author.name,
-                            style: const TextStyle(
-                              color: AppTheme.textDark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14.5,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  post.author.name,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: ArtikelColors.textTitle,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+
+                              // Badge "B-Care" pill pink muda dengan ikon pita
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: ArtikelColors.tint,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Image.asset(
+                                      'assets/images/pita_pink.png',
+                                      width: 11,
+                                      height: 11,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, _, _) => const Text(
+                                        '🎗️',
+                                        style: TextStyle(fontSize: 10),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 3.5),
+                                    Text(
+                                      'B-Care',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: ArtikelColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 2),
+
+                          // Waktu dengan ikon jam
                           Row(
                             children: [
                               const Icon(
                                 Icons.access_time_rounded,
-                                size: 11,
-                                color: AppTheme.textSecondary,
+                                size: 12,
+                                color: ArtikelColors.textMuted,
                               ),
-                              const SizedBox(width: 3),
+                              const SizedBox(width: 4),
                               Text(
                                 _formatTimeAgo(post.createdAt),
-                                style: const TextStyle(
-                                  color: AppTheme.textSecondary,
+                                style: GoogleFonts.poppins(
                                   fontSize: 11.5,
+                                  color: ArtikelColors.textMuted,
+                                  fontWeight: FontWeight.w400,
                                 ),
                               ),
                             ],
@@ -404,183 +488,110 @@ class PostCard extends StatelessWidget {
                       ),
                     ),
 
-                    // Kanan: Badge + Menu
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Badge B-Care
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.softPinkBg,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Text(
-                            '🎗️ B-Care',
-                            style: TextStyle(
-                              color: AppTheme.primaryPinkDark,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-
-                        // Menu 3 titik
-                        if (effectiveUserId.isNotEmpty) ...[
-                          const SizedBox(width: 2),
-                          PopupMenuButton<String>(
-                            icon: const Icon(
-                              Icons.more_vert_rounded,
-                              size: 19,
-                              color: AppTheme.textSecondary,
-                            ),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            onSelected: (value) {
-                              if (value == 'delete') _deletePost(context);
-                              if (value == 'report') _reportPost(context);
-                            },
-                            itemBuilder: (_) {
-                              final isOwner = post.author.id == effectiveUserId ||
-                                  (effectiveUserId ==
-                                          '5yFEr30QhLhmhYiAYg3ecJ5636J2' &&
-                                      post.author.id == 'user_carmenita') ||
-                                  (effectiveUserId == 'user_carmenita' &&
-                                      post.author.id ==
-                                          '5yFEr30QhLhmhYiAYg3ecJ5636J2');
-                              if (isOwner) {
-                                return [
-                                  const PopupMenuItem(
-                                    value: 'delete',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.delete_outline_rounded,
-                                            color: Colors.redAccent, size: 18),
-                                        SizedBox(width: 8),
-                                        Text(
-                                          'Hapus Postingan',
-                                          style: TextStyle(color: Colors.redAccent),
-                                        ),
-                                      ],
-                                    ),
+                    // Menu Titik Tiga
+                    PopupMenuButton<String>(
+                      icon: const Icon(
+                        Icons.more_horiz_rounded,
+                        color: ArtikelColors.textMuted,
+                        size: 22,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      onSelected: (val) {
+                        if (val == 'delete') {
+                          _deletePost(context);
+                        } else if (val == 'report') {
+                          _reportPost(context);
+                        }
+                      },
+                      itemBuilder: (ctx) => [
+                        if (_isOwner)
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: Colors.redAccent,
+                                  size: 19,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Hapus Postingan',
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.redAccent,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                ];
-                              } else {
-                                return [
-                                  const PopupMenuItem(
-                                    value: 'report',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.flag_outlined,
-                                            color: Color(0xFFD97706), size: 18),
-                                        SizedBox(width: 8),
-                                        Text(
-                                          'Laporkan',
-                                          style:
-                                              TextStyle(color: AppTheme.textDark),
-                                        ),
-                                      ],
-                                    ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          PopupMenuItem(
+                            value: 'report',
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.flag_outlined,
+                                  color: ArtikelColors.textTitle,
+                                  size: 19,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Laporkan',
+                                  style: GoogleFonts.poppins(
+                                    color: ArtikelColors.textTitle,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                ];
-                              }
-                            },
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
                       ],
                     ),
                   ],
                 ),
 
-                // ─── Badge Ditahan ───────────────────────────────────────
-                if (post.isHeld) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.hourglass_top_rounded,
-                            color: Color(0xFFD97706), size: 15),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Ditahan, menunggu tinjauan admin',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFFB45309),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
                 const SizedBox(height: 12),
 
-                // ─── Konten Teks ─────────────────────────────────────────
+                // 2. Isi Cerita (Poppins 14.5, line-height 1.6, rata kiri)
                 Text(
                   post.text,
-                  style: const TextStyle(
-                    color: AppTheme.textDark,
-                    fontSize: 14.5,
-                    height: 1.55,
-                  ),
-                  maxLines: isDetail ? null : 5,
+                  textAlign: TextAlign.left,
+                  maxLines: isDetail ? null : 6,
                   overflow: isDetail ? null : TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14.5,
+                    height: 1.6,
+                    color: ArtikelColors.textBody,
+                  ),
                 ),
 
                 const SizedBox(height: 14),
 
-                // ─── Divider Pink ─────────────────────────────────────────
-                Container(
-                  height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppTheme.dividerColor.withValues(alpha: 0),
-                        AppTheme.dividerColor,
-                        AppTheme.dividerColor.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
+                // 3. Garis pemisah tipis
+                const Divider(height: 1, color: ArtikelColors.border),
 
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
 
-                // ─── Row Aksi: Like & Komentar & Share ───────────────────
+                // 4. Baris Aksi: Suka (BounceLikeButton), Komentar, Bagikan
                 Row(
                   children: [
-                    // Tombol Like dengan Animasi Bounce
+                    // Aksi Suka
                     BounceLikeButton(
                       isLiked: post.isLiked,
                       likeCount: post.likeCount,
-                      onToggle: () {
-                        postProvider.toggleLikePost(post.id);
-                      },
-                      iconSize: 19,
-                      fontSize: 12.5,
+                      activeColor: ArtikelColors.primarySoft,
+                      inactiveColor: ArtikelColors.textMuted,
+                      onToggle: () => postProvider.toggleLikePost(post.id),
                     ),
 
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 18),
 
-                    // Tombol Komentar
+                    // Aksi Komentar
                     InkWell(
                       borderRadius: BorderRadius.circular(20),
                       onTap: isDetail
@@ -596,23 +607,24 @@ class PostCard extends StatelessWidget {
                             },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8.0,
-                          vertical: 6.0,
+                          horizontal: 6.0,
+                          vertical: 4.0,
                         ),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
                               Icons.chat_bubble_outline_rounded,
-                              size: 18,
-                              color: AppTheme.textSecondary,
+                              size: 19,
+                              color: ArtikelColors.textMuted,
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              '${post.commentCount >= 0 ? post.commentCount : 0}',
-                              style: const TextStyle(
-                                color: AppTheme.textSecondary,
+                              '${post.commentCount}',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
                                 fontWeight: FontWeight.w500,
-                                fontSize: 12.5,
+                                color: ArtikelColors.textMuted,
                               ),
                             ),
                           ],
@@ -622,19 +634,19 @@ class PostCard extends StatelessWidget {
 
                     const Spacer(),
 
-                    // Tombol Share
+                    // Aksi Bagikan
                     InkWell(
                       borderRadius: BorderRadius.circular(20),
                       onTap: () => _sharePost(context),
                       child: const Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: 8.0,
-                          vertical: 6.0,
+                          vertical: 4.0,
                         ),
                         child: Icon(
                           Icons.share_outlined,
-                          size: 18,
-                          color: AppTheme.textSecondary,
+                          size: 19,
+                          color: ArtikelColors.textMuted,
                         ),
                       ),
                     ),

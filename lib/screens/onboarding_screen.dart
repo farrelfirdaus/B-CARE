@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../widgets/artikel_common.dart';
 import 'login_screen.dart';
 
-/// Model data untuk halaman onboarding B-Care
+/// Model data untuk halaman onboarding B-CARE
 class OnboardingData {
   final String title;
   final String description;
@@ -14,6 +17,7 @@ class OnboardingData {
   });
 }
 
+/// Halaman Onboarding B-CARE — Redesign Selaras dengan Layar Skrining, Artikel, dan Komunitas
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -24,11 +28,6 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   late final PageController _pageController;
   int _currentPage = 0;
-
-  // Palet warna sesuai gambar referensi Figma B-Care
-  static const Color _primaryPink = Color(0xFFBD4560);
-  static const Color _inactiveDotColor = Color(0xFFF3BDC8);
-  static const Color _descriptionColor = Color(0xFF808080);
 
   // 4 Halaman onboarding dengan teks dan gambar persis sesuai referensi
   final List<OnboardingData> _pages = const [
@@ -81,8 +80,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _nextPage() {
     if (_currentPage < _pages.length - 1) {
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
       );
     }
   }
@@ -90,8 +89,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _previousPage() {
     if (_currentPage > 0) {
       _pageController.previousPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
       );
     }
   }
@@ -102,103 +101,197 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Konten halaman (Ilustrasi, Judul, Deskripsi)
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: _pages.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    _currentPage = index;
-                  });
-                },
-                itemBuilder: (context, index) {
-                  return _buildPageItem(_pages[index]);
-                },
-              ),
-            ),
+      body: Stack(
+        children: [
+          // 1. Lingkaran Gradien Pink Lembut di pojok kiri atas (Latar statis saat swipe)
+          const Positioned(
+            top: -80,
+            left: -80,
+            child: ArtikelTopBlobDecoration(),
+          ),
 
-            // Bagian bawah: Navigasi (Lewati/Prev, Dots, Next) atau tombol "Mulai Periksa"
-            _buildBottomBar(isLastPage),
-          ],
-        ),
+          // 2. Konten Utama
+          SafeArea(
+            child: Column(
+              children: [
+                // ── Top Bar: Tombol "Lewati" di kanan atas (Halaman 1-3) ──
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 24,
+                    right: 24,
+                    top: 12,
+                    bottom: 4,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      AnimatedOpacity(
+                        duration: const Duration(milliseconds: 250),
+                        opacity: isLastPage ? 0.0 : 1.0,
+                        child: IgnorePointer(
+                          ignoring: isLastPage,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: _navigateToLogin,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: ArtikelColors.disclaimerBg,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: ArtikelColors.border,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                'Lewati',
+                                style: GoogleFonts.poppins(
+                                  color: ArtikelColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // ── PageView: Ilustrasi, Judul, Deskripsi ──
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: _pages.length,
+                    onPageChanged: (index) {
+                      setState(() {
+                        _currentPage = index;
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      return _buildPageItem(_pages[index], index);
+                    },
+                  ),
+                ),
+
+                // ── Bottom Bar: Indikator & Navigasi ──
+                _buildBottomBar(isLastPage),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
   /// Konten visual tiap halaman
-  Widget _buildPageItem(OnboardingData pageData) {
+  Widget _buildPageItem(OnboardingData pageData, int index) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Skala ilustrasi proporsional sesuai tinggi layar
-        final illustrationSize =
-            (constraints.maxHeight * 0.44).clamp(210.0, 290.0);
+        final screenWidth = constraints.maxWidth;
+        final screenHeight = constraints.maxHeight;
+
+        // Ilustrasi: lebar sekitar 78% layar, tinggi maksimal 40% layar agar tidak overflow
+        final imgWidth = (screenWidth * 0.78).clamp(210.0, 340.0);
+        final imgMaxHeight = (screenHeight * 0.40).clamp(200.0, 320.0);
+
+        final isActive = _currentPage == index;
 
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 28.0),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(height: 12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 8),
 
-                // Ilustrasi
-                Image.asset(
-                  pageData.assetImagePath,
-                  width: illustrationSize,
-                  height: illustrationSize,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    width: illustrationSize,
-                    height: illustrationSize,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFCE4EC),
-                      borderRadius: BorderRadius.circular(24),
+                  // Animasi halus: fade + geser sedikit ke atas (350ms) saat halaman aktif
+                  TweenAnimationBuilder<double>(
+                    key: ValueKey('page_anim_$index'),
+                    tween: Tween<double>(begin: 0.0, end: isActive ? 1.0 : 0.0),
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animValue, child) {
+                      return Opacity(
+                        opacity: animValue.clamp(0.0, 1.0),
+                        child: Transform.translate(
+                          offset: Offset(0, 14 * (1.0 - animValue)),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: imgWidth,
+                        maxHeight: imgMaxHeight,
+                      ),
+                      child: Image.asset(
+                        pageData.assetImagePath,
+                        width: imgWidth,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: imgWidth,
+                          height: imgMaxHeight * 0.8,
+                          decoration: BoxDecoration(
+                            color: ArtikelColors.tint.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: const Icon(
+                            Icons.image_outlined,
+                            color: ArtikelColors.primary,
+                            size: 48,
+                          ),
+                        ),
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.image_outlined,
-                      color: _primaryPink,
-                      size: 48,
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  // Judul (Poppins Bold ~26, #B5405E, maksimal 2 baris)
+                  Text(
+                    pageData.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: ArtikelColors.primary,
+                      height: 1.25,
+                      letterSpacing: -0.3,
                     ),
                   ),
-                ),
 
-                const SizedBox(height: 32),
+                  const SizedBox(height: 14),
 
-                // Judul
-                Text(
-                  pageData.title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: _primaryPink,
-                    height: 1.25,
-                    letterSpacing: -0.2,
+                  // Deskripsi (Poppins 14.5, #4A4A4A sedikit transparan, line-height 1.65, rata tengah, padding horizontal 32)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                    child: Text(
+                      pageData.description,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 14.5,
+                        color: ArtikelColors.textBody.withValues(alpha: 0.88),
+                        height: 1.65,
+                        letterSpacing: 0.1,
+                      ),
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 16),
-
-                // Deskripsi
-                Text(
-                  pageData.description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: _descriptionColor,
-                    height: 1.55,
-                    letterSpacing: 0.1,
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-              ],
+                  const SizedBox(height: 20),
+                ],
+              ),
             ),
           ),
         );
@@ -206,133 +299,165 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// Bagian navigasi bawah
+  /// Bagian navigasi bawah (Padding horizontal 24, bawah 24)
   Widget _buildBottomBar(bool isLastPage) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24.0, 8.0, 24.0, 28.0),
-      child: isLastPage
-          ? _buildFullWidthButton()
-          : Stack(
-              alignment: Alignment.center,
-              children: [
-                // 4 Indikator Titik (Dot Indicator) persis di tengah
-                _buildDotIndicators(),
-
-                // Tombol Navigasi Kiri (Lewati / Prev) & Kanan (Next)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Halaman pertama: Teks "Lewati", Halaman 2-3: Tombol panah kiri
-                    if (_currentPage == 0)
-                      TextButton(
-                        onPressed: _navigateToLogin,
-                        style: TextButton.styleFrom(
-                          foregroundColor: _primaryPink,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 8,
-                          ),
-                          minimumSize: const Size(46, 46),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text(
-                          'Lewati',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: _primaryPink,
-                          ),
-                        ),
-                      )
-                    else
-                      _buildCircularArrowButton(
-                        icon: Icons.chevron_left_rounded,
-                        onTap: _previousPage,
-                        tooltip: 'Sebelumnya',
-                      ),
-
-                    // Tombol panah kanan
-                    _buildCircularArrowButton(
-                      icon: Icons.chevron_right_rounded,
-                      onTap: _nextPage,
-                      tooltip: 'Selanjutnya',
-                    ),
-                  ],
-                ),
-              ],
-            ),
+      padding: const EdgeInsets.fromLTRB(24.0, 8.0, 24.0, 24.0),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeOutCubic,
+        child: isLastPage
+            ? _buildLastPageNavigation()
+            : _buildPagingNavigation(),
+      ),
     );
   }
 
-  /// 4 Indikator Titik (Bulat semua, sesuai desain referensi)
+  /// Navigasi Halaman 1-3: [Kiri 56px kosong / < outline] [Dots Tengah] [Kanan 56px solid >]
+  Widget _buildPagingNavigation() {
+    return Row(
+      key: const ValueKey('paging_nav'),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Sisi Kiri: 56px kosong di halaman 1 agar dot tetap presisi di tengah,
+        // tombol bulat `<` outline di halaman 2-3
+        SizedBox(
+          width: 56,
+          height: 56,
+          child: _currentPage > 0
+              ? Material(
+                  color: Colors.white,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: _previousPage,
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white,
+                        border: Border.all(
+                          color: ArtikelColors.border,
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.chevron_left_rounded,
+                        color: ArtikelColors.primary,
+                        size: 30,
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+        ),
+
+        // Indikator halaman: titik aktif berubah menjadi pill (24x8), nonaktif (8x8)
+        _buildDotIndicators(),
+
+        // Sisi Kanan: tombol bulat `>` solid #B5405E (56px) dengan icon putih & shadow rose
+        Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: _nextPage,
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ArtikelColors.primary,
+                boxShadow: [
+                  BoxShadow(
+                    color: ArtikelColors.primary.withValues(alpha: 0.28),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.chevron_right_rounded,
+                color: Colors.white,
+                size: 30,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Navigasi Halaman 4 (Terakhir): Dot indicators + Tombol Pill Lebar "Mulai Periksa"
+  Widget _buildLastPageNavigation() {
+    return Column(
+      key: const ValueKey('last_page_nav'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Indikator Titik
+        _buildDotIndicators(),
+
+        const SizedBox(height: 18),
+
+        // Tombol Pill Lebar "Mulai Periksa" (#B5405E, tinggi 54, shadow rose)
+        SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: ElevatedButton(
+            onPressed: _navigateToLogin,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: ArtikelColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              shadowColor: ArtikelColors.primary.withValues(alpha: 0.35),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            child: Text(
+              'Mulai Periksa',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Indikator halaman: titik aktif pill (lebar 24, tinggi 8, #B5405E), titik nonaktif bulat (8px #F0D9DE)
   Widget _buildDotIndicators() {
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(4, (index) {
+      children: List.generate(_pages.length, (index) {
         final isActive = index == _currentPage;
-        return Container(
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
           margin: const EdgeInsets.symmetric(horizontal: 4.0),
-          width: 8.0,
+          width: isActive ? 24.0 : 8.0,
           height: 8.0,
           decoration: BoxDecoration(
-            color: isActive ? _primaryPink : _inactiveDotColor,
-            shape: BoxShape.circle,
+            color: isActive ? ArtikelColors.primary : ArtikelColors.border,
+            borderRadius: BorderRadius.circular(999),
           ),
         );
       }),
-    );
-  }
-
-  /// Tombol bulat panah dengan warna pink tua (#BD4560)
-  Widget _buildCircularArrowButton({
-    required IconData icon,
-    required VoidCallback onTap,
-    required String tooltip,
-  }) {
-    return Material(
-      color: _primaryPink,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(
-            icon,
-            color: Colors.white,
-            size: 28,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Tombol penuh lebar "Mulai Periksa" untuk halaman terakhir
-  Widget _buildFullWidthButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton(
-        onPressed: _navigateToLogin,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _primaryPink,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        child: const Text(
-          'Mulai Periksa',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.3,
-          ),
-        ),
-      ),
     );
   }
 }

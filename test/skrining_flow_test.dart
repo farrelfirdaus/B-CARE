@@ -285,7 +285,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Hasil Skrining Kanker Payudara'), findsOneWidget);
-      expect(find.text('Hasil Pelaksanaan Skrining Kesehatan'), findsOneWidget);
+      expect(find.text('Hasil Pelaksanaan\nSkrining Kesehatan'), findsOneWidget);
       expect(
         find.text(
           'Berdasarkan hasil pengisian pertanyaan skrining kesehatan yang telah Anda lakukan',
@@ -337,7 +337,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Hasil Skrining Kanker Payudara'), findsOneWidget);
-      expect(find.text('Hasil Pelaksanaan Skrining Kesehatan'), findsOneWidget);
+      expect(find.text('Hasil Pelaksanaan\nSkrining Kesehatan'), findsOneWidget);
       expect(
         find.text(
           'Berdasarkan hasil pengisian pertanyaan skrining kesehatan yang telah Anda lakukan',

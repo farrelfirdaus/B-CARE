@@ -159,10 +159,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dewi Anggraeni'), findsOneWidget);
-      expect(find.text('Status: Berisiko'), findsOneWidget);
+      expect(find.text('Stadium Lanjut'), findsOneWidget);
       expect(
         find.text(
-          'Ditemukan tanda atau faktor risiko kanker payudara. Disarankan konsultasi dengan tenaga kesehatan untuk pemeriksaan lebih lanjut.',
+          'Segera periksakan diri ke dokter atau fasilitas kesehatan terdekat untuk pemeriksaan dan penanganan lebih lanjut. Tetap tenang dan jangan menunda, semakin cepat diperiksa, semakin besar peluang mendapatkan penanganan yang tepat.',
         ),
         findsOneWidget,
       );

@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../models/pasien_skrining_model.dart';
 import '../screens/kelola_artikel_screen.dart';
 import '../screens/kelola_komunitas_screen.dart';
+import '../screens/petugas_pasien_detail_screen.dart';
 import '../screens/petugas_pasien_screen.dart';
 import '../screens/profil_screen.dart';
+import '../services/artikel_service.dart';
+import '../services/community_service.dart';
+import '../services/pasien_skrining_service.dart';
 import '../theme/app_colors.dart';
 import '../services/auth_service.dart';
 import 'admin_route_guard.dart';
@@ -32,6 +38,22 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   int _selectedNavIndex = 0;
 
   @override
+  void initState() {
+    super.initState();
+    PasienSkriningService.instance.addListener(_onSkriningDataChanged);
+  }
+
+  @override
+  void dispose() {
+    PasienSkriningService.instance.removeListener(_onSkriningDataChanged);
+    super.dispose();
+  }
+
+  void _onSkriningDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AdminRouteGuard(
       child: Scaffold(
@@ -54,9 +76,16 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// Fungsi pull-to-refresh: simulasi pemuatan data dan menampilkan SnackBar
+  /// Fungsi pull-to-refresh: pemuatan ulang data skrining dan menampilkan SnackBar
   Future<void> _handleRefresh() async {
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await PasienSkriningService.instance.refresh();
+    try {
+      if (mounted) {
+        await context.read<ArtikelService>().refresh();
+        await context.read<CommunityService>().refresh();
+      }
+    } catch (_) {}
+    await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context)
@@ -249,7 +278,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        '128',
+                        '${PasienSkriningService.instance.countBulanIni}',
                         style: GoogleFonts.poppins(
                           fontSize: 38,
                           fontWeight: FontWeight.bold,
@@ -304,22 +333,25 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   }
 
   /// 3. DUA KARTU STATISTIK KECIL (Row, sama lebar, ada jarak di antaranya)
-  /// Kiri: angka "32" dan teks "Artikel Edukasi Terbit"
-  /// Kanan: angka "86" dan teks "Postingan Komunitas"
+  /// Kiri: jumlah artikel terbit dan teks "Artikel Edukasi Terbit"
+  /// Kanan: jumlah postingan komunitas dan teks "Postingan Komunitas"
   /// Gaya sama seperti kartu utama: putih, rounded, border pink tipis, shadow. Angka bold pink tua besar, teks bold abu-abu gelap, rata kiri
   Widget _buildSmallStatCards() {
+    final artikelService = context.watch<ArtikelService>();
+    final communityService = context.watch<CommunityService>();
+
     return Row(
       children: [
         Expanded(
           child: _buildSmallStatCard(
-            value: '32',
+            value: '${artikelService.jumlahDipublikasikan}',
             label: 'Artikel Edukasi Terbit',
           ),
         ),
         const SizedBox(width: 14),
         Expanded(
           child: _buildSmallStatCard(
-            value: '86',
+            value: '${communityService.jumlahPostingan}',
             label: 'Postingan Komunitas',
           ),
         ),
@@ -416,28 +448,51 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   }
 
   /// 5. AKTIVITAS TERBARU
-  /// Daftar 5 card (non-scrollable sendiri, ikut scroll halaman utama), jarak antar card sekitar 10 px.
+  /// Diturunkan dari single source of truth data skrining (maksimal 5 item terbaru).
   /// Tiap card putih rounded dengan border pink tipis, berisi:
-  /// - Kiri: ikon kecil bunga/lotus pink Image.asset('assets/images/petugas_aktivitas.png'), ukuran sekitar 40
-  /// - Kanan: baris 1 judul bold hitam, baris 2 teks kecil merah/pink "Hasil : Beresiko - 10 Menit yang lalu"
+  /// - Kiri: ikon bunga/lotus pink Image.asset('assets/images/petugas_aktivitas.png'), ukuran sekitar 40
+  /// - Kanan: baris 1 judul bold hitam ('Skrining baru - {nama}'),
+  ///   baris 2 status hasil (Stadium Lanjut / Stadium Awal) & waktu relatif.
+  /// - Tap: membuka detail skrining pasien yang bersangkutan.
   Widget _buildActivityList() {
-    const activities = [
-      'Skrining baru - Carmenita Lestari',
-      'Skrining baru - Dewi Anggraeni',
-      'Skrining baru - Ratna Sari',
-      'Skrining baru - Yuni Kartika',
-      'Skrining baru - Siti Rahma',
-    ];
+    final activities = PasienSkriningService.instance.aktivitasTerbaru;
+
+    if (activities.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFAF9FB),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _cardBorderColor, width: 1.0),
+        ),
+        child: Center(
+          child: Text(
+            'Belum ada aktivitas skrining terbaru',
+            style: GoogleFonts.poppins(
+              fontSize: 12.5,
+              color: const Color(0xFF888888),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
-      children: activities.map((title) => _buildActivityCard(title)).toList(),
+      children: activities.map((item) => _buildActivityCard(item)).toList(),
     );
   }
 
-  Widget _buildActivityCard(String title) {
+  Widget _buildActivityCard(PasienSkriningModel item) {
+    final statusLabel = item.berisiko ? 'Stadium Lanjut' : 'Stadium Awal';
+    final statusColor = item.berisiko
+        ? const Color(0xFFD32F2F)
+        : const Color(0xFF2E7D32);
+    final waktuStr = formatRelativeWaktuSkrining(item.tanggal);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -450,40 +505,76 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          Image.asset(
-            'assets/images/petugas_aktivitas.png',
-            width: 40,
-            height: 40,
-            fit: BoxFit.contain,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PetugasPasienDetailScreen(pasien: item),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: _textDark,
-                  ),
+                Image.asset(
+                  'assets/images/petugas_aktivitas.png',
+                  width: 40,
+                  height: 40,
+                  fit: BoxFit.contain,
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  'Hasil : Beresiko - 10 Menit yang lalu',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFFD32F2F),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Skrining baru - ${item.nama}',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text.rich(
+                        TextSpan(
+                          text: 'Hasil : ',
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF757575),
+                          ),
+                          children: [
+                            TextSpan(
+                              text: statusLabel,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: statusColor,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' - $waktuStr',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF757575),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

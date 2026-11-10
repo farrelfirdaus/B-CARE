@@ -1,22 +1,34 @@
 import 'package:b_care/admin/admin_beranda_screen.dart';
+import 'package:b_care/models/artikel_model.dart';
+import 'package:b_care/models/post.dart';
 import 'package:b_care/providers/post_provider.dart';
+import 'package:b_care/services/artikel_service.dart';
+import 'package:b_care/services/pasien_skrining_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  late ArtikelService artikelService;
+  late PostProvider postProvider;
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       'bcare_is_logged_in': true,
       'bcare_user_role': 'admin',
       'bcare_user_email': 'admin12345@gmail.com',
     });
+    artikelService = ArtikelService();
+    postProvider = PostProvider();
   });
 
   Widget buildTestWidget() {
-    return ChangeNotifierProvider<PostProvider>(
-      create: (_) => PostProvider(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ArtikelService>.value(value: artikelService),
+        ChangeNotifierProvider<PostProvider>.value(value: postProvider),
+      ],
       child: const MaterialApp(
         home: AdminBerandaScreen(),
       ),
@@ -45,16 +57,57 @@ void main() {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
-      // 2. Kartu Statistik Utama
-      expect(find.text('128'), findsOneWidget);
+      // 2. Kartu Statistik Utama (dihitung dinamis dari bulan berjalan)
+      expect(find.text('${PasienSkriningService.instance.countBulanIni}'), findsOneWidget);
       expect(find.text('Pasien Skrining Bulan Ini'), findsOneWidget);
 
-      // 3. Dua Kartu Statistik Kecil
-      expect(find.text('32'), findsOneWidget);
+      // 3. Dua Kartu Statistik Kecil (dinamis dari service)
+      expect(find.text('${artikelService.jumlahDipublikasikan}'), findsOneWidget);
       expect(find.text('Artikel Edukasi Terbit'), findsOneWidget);
 
-      expect(find.text('86'), findsOneWidget);
+      expect(find.text('${postProvider.jumlahPostingan}'), findsOneWidget);
       expect(find.text('Postingan Komunitas'), findsOneWidget);
+
+      // Pastikan tidak ada angka hardcode 32 atau 86 yang tampil
+      expect(find.text('32'), findsNothing);
+      expect(find.text('86'), findsNothing);
+    });
+
+    testWidgets('Kartu Statistik Kecil bereaksi saat data artikel & postingan berubah', (tester) async {
+      await tester.pumpWidget(buildTestWidget());
+      await tester.pumpAndSettle();
+
+      final initialArtikelCount = artikelService.jumlahDipublikasikan;
+      final initialPostCount = postProvider.jumlahPostingan;
+
+      expect(find.text('$initialArtikelCount'), findsOneWidget);
+      expect(find.text('$initialPostCount'), findsOneWidget);
+
+      // Tambah artikel dengan status Dipublikasikan -> angka bertambah
+      artikelService.tambahArtikel(
+        ArtikelModel(
+          id: 'test_artikel_1',
+          judul: 'Artikel Baru',
+          kategori: 'Edukasi',
+          tanggal: '10 Nov 2026',
+          status: 'Dipublikasikan',
+          konten: 'Konten baru',
+          gambarUrl: '',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('${initialArtikelCount + 1}'), findsOneWidget);
+
+      // Ubah status jadi Draft -> angka berkurang
+      artikelService.ubahStatus('test_artikel_1', 'Draft');
+      await tester.pumpAndSettle();
+      expect(find.text('$initialArtikelCount'), findsOneWidget);
+
+      // Hapus postingan -> angka postingan berkurang
+      final firstPostId = postProvider.daftarPostingan.first.id;
+      await postProvider.hapusPostingan(firstPostId);
+      await tester.pumpAndSettle();
+      expect(find.text('${initialPostCount - 1}'), findsOneWidget);
     });
 
     testWidgets('Menu 3 item verification and scale effect', (tester) async {
@@ -84,7 +137,8 @@ void main() {
       expect(find.text('Skrining baru - Yuni Kartika'), findsOneWidget);
       expect(find.text('Skrining baru - Siti Rahma'), findsOneWidget);
 
-      expect(find.text('Hasil : Beresiko - 10 Menit yang lalu'), findsNWidgets(5));
+      expect(find.textContaining('Hasil : Stadium Awal'), findsNWidgets(3));
+      expect(find.textContaining('Hasil : Stadium Lanjut'), findsNWidgets(2));
     });
 
     testWidgets('Bottom Navigation Bar verification', (tester) async {

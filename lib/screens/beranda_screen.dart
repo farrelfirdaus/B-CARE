@@ -9,6 +9,7 @@ import '../models/artikel_model.dart';
 import '../models/post.dart';
 import '../models/skrining_model.dart';
 import '../providers/post_provider.dart';
+import '../services/artikel_service.dart';
 import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_avatar.dart';
@@ -229,7 +230,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final forumPosts = postProvider != null
         ? postProvider.posts.where((p) => !p.isDeleted && p.isVisible).take(3).toList()
         : getInitialMockPosts().where((p) => !p.isDeleted && p.isVisible).take(3).toList();
-    final articles = artikelList.take(4).toList();
+    ArtikelService? artikelService;
+    try {
+      artikelService = Provider.of<ArtikelService>(context);
+    } catch (_) {}
+    final articles = (artikelService != null
+            ? artikelService.artikelDipublikasikan
+            : artikelList.where((a) => a.status == 'Dipublikasikan').toList())
+        .take(4)
+        .toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(

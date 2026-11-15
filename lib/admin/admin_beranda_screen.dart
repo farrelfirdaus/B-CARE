@@ -64,6 +64,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           children: [
             _buildAdminDashboardContent(),
             ProfilScreen(
+              isAdmin: true,
               onTabSelected: (index) {
                 setState(() {
                   _selectedNavIndex = index;

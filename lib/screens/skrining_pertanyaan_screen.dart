@@ -9,6 +9,7 @@ import '../services/skrining_repository.dart';
 import '../services/skrining_service.dart';
 import '../utils/imt_helper.dart';
 import '../utils/skrining_helper.dart';
+import '../services/auth_service.dart';
 import '../widgets/skrining_scaffold.dart';
 import 'skrining_hasil_screen.dart';
 
@@ -270,9 +271,10 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
       final bool isBerisiko = (hasilKode == 1);
 
       final now = DateTime.now();
+      final activeName = AuthService.activeUserName;
       final riwayatBaru = SkriningRiwayat(
         id: 'SKR-${now.millisecondsSinceEpoch}',
-        nama: 'Carmenita Lestari',
+        nama: activeName,
         tanggal: now,
         berisiko: isBerisiko,
         jawaban: _jawaban.toMap(),
@@ -300,7 +302,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
           builder: (_) => SkriningHasilScreen(
             berisiko: isBerisiko,
             tanggal: now,
-            nama: 'Carmenita Lestari',
+            nama: activeName,
             riwayat: riwayatBaru,
           ),
         ),

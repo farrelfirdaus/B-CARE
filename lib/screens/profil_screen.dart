@@ -47,6 +47,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
     _user = PreferenceService.instance.currentUser;
     // Dengarkan pembaruan data pengguna secara reaktif
     PreferenceService.instance.userNotifier.addListener(_onUserUpdated);
+    // Muat ulang data dari akun yang sedang login
+    _syncUserData();
   }
 
   @override
@@ -55,12 +57,32 @@ class _ProfilScreenState extends State<ProfilScreen> {
     super.dispose();
   }
 
+  Future<void> _syncUserData() async {
+    await PreferenceService.instance.syncUserDataFromFirestore();
+    _onUserUpdated();
+  }
+
   void _onUserUpdated() {
     if (mounted) {
       setState(() {
         _user = PreferenceService.instance.currentUser;
       });
     }
+  }
+
+  /// Nama yang ditampilkan: selalu dari akun yang sedang login,
+  /// jika tidak tersedia tampilkan teks netral (bukan nama akun lain)
+  String get _displayName {
+    final name = _user.fullName.trim();
+    final lower = name.toLowerCase();
+    if (name.isNotEmpty && lower != 'carmenita lestari' && lower != 'user') {
+      return name;
+    }
+    final session = AuthService.activeUserName.trim();
+    if (session.isNotEmpty && session.toLowerCase() != 'carmenita lestari') {
+      return session;
+    }
+    return 'Pengguna';
   }
 
   // ─── FOTO PROFIL: PICK DARI GALERI & HAPUS ─────────────────────────────────
@@ -413,7 +435,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
                   // Nama Pengguna
                   Text(
-                    _user.fullName.isNotEmpty ? _user.fullName : 'Pengguna B-CARE',
+                    _displayName,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.poppins(
                       fontSize: 20,

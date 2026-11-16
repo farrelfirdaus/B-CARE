@@ -78,7 +78,7 @@ class Post {
             AppUser(
               id: 'user_$id',
               name: namaPengguna ?? 'Pengguna',
-              avatarUrl: 'assets/images/profiles/carmenita_lestari.png',
+              avatarUrl: '',
             ),
         text = text ?? isiCerita ?? '',
         createdAt = createdAt ?? DateTime.now(),

@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
 import '../services/auth_session.dart';
+import '../services/preference_service.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_styles.dart';
 import '../widgets/auth_text_field.dart';
@@ -102,9 +103,18 @@ class _MasukScreenState extends State<MasukScreen> {
               result.role.toLowerCase() == 'petugas')
           ? 'petugas'
           : 'user';
+      final resolvedName = (result.user?.displayName != null &&
+              result.user!.displayName!.trim().isNotEmpty &&
+              result.user!.displayName!.trim().toLowerCase() != 'carmenita lestari')
+          ? result.user!.displayName!.trim()
+          : (PreferenceService.instance.currentUser.fullName.isNotEmpty &&
+                  PreferenceService.instance.currentUser.fullName.toLowerCase() != 'carmenita lestari' &&
+                  PreferenceService.instance.currentUser.fullName.toLowerCase() != 'user'
+              ? PreferenceService.instance.currentUser.fullName
+              : null);
       AuthSession.instance.login(
         role: assignedRole,
-        nama: result.user?.displayName,
+        nama: resolvedName,
       );
 
       // Arahkan sesuai role
@@ -137,6 +147,23 @@ class _MasukScreenState extends State<MasukScreen> {
   }
 
   void _handleGoogleLogin() {
+    final currentUser = RoleService.instance.currentUser;
+    final String existingEmail = (currentUser?.email != null && currentUser!.email!.isNotEmpty)
+        ? currentUser.email!
+        : '';
+    final String existingName = (currentUser?.displayName != null &&
+            currentUser!.displayName!.isNotEmpty &&
+            currentUser!.displayName!.toLowerCase() != 'carmenita lestari')
+        ? currentUser!.displayName!
+        : (PreferenceService.instance.currentUser.fullName.isNotEmpty &&
+                PreferenceService.instance.currentUser.fullName.toLowerCase() != 'carmenita lestari' &&
+                PreferenceService.instance.currentUser.fullName.toLowerCase() != 'user'
+            ? PreferenceService.instance.currentUser.fullName
+            : (existingEmail.isNotEmpty ? existingEmail.split('@').first : 'Pengguna'));
+    final String initialLetter = existingName.trim().isNotEmpty
+        ? existingName.trim()[0].toUpperCase()
+        : 'P';
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withAlpha(140),
@@ -192,32 +219,45 @@ class _MasukScreenState extends State<MasukScreen> {
                       setState(() {
                         _isLoading = true;
                       });
-                      final authResult =
-                          await RoleService.instance.authenticateGoogle(
-                        email: 'hachuuu@gmail.com',
+                      final authResult = await RoleService.instance.authenticateGoogle(
+                        email: existingEmail,
                       );
                       if (!mounted) return;
-                      final assignedRole =
-                          (authResult.role.toLowerCase() == 'admin' ||
-                                  authResult.role.toLowerCase() == 'petugas')
-                              ? 'petugas'
-                              : 'user';
-                      AuthSession.instance.login(
-                        role: assignedRole,
-                        nama: authResult.user?.displayName ??
-                            'Carmenita Lestari',
-                      );
-                      if (assignedRole == 'petugas') {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                const AdminBerandaScreen(),
-                          ),
+                      setState(() {
+                        _isLoading = false;
+                      });
+                      if (authResult.isSuccess) {
+                        final assignedRole = (authResult.role.toLowerCase() == 'admin' || authResult.role.toLowerCase() == 'petugas')
+                            ? 'petugas'
+                            : 'user';
+                        final resolvedGoogleName = (authResult.user?.displayName != null &&
+                                authResult.user!.displayName!.trim().isNotEmpty &&
+                                authResult.user!.displayName!.trim().toLowerCase() != 'carmenita lestari')
+                            ? authResult.user!.displayName!.trim()
+                            : (existingName != 'Carmenita Lestari' ? existingName : null);
+                        AuthSession.instance.login(
+                          role: assignedRole,
+                          nama: resolvedGoogleName,
                         );
+                        if (assignedRole == 'petugas') {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (context) => const AdminBerandaScreen(),
+                            ),
+                          );
+                        } else {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (context) => const BerandaScreen(),
+                            ),
+                          );
+                        }
                       } else {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (context) => const BerandaScreen(),
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(authResult.errorMessage ?? 'Gagal masuk dengan Google.'),
+                            backgroundColor: AuthColors.primary,
+                            behavior: SnackBarBehavior.floating,
                           ),
                         );
                       }
@@ -229,12 +269,12 @@ class _MasukScreenState extends State<MasukScreen> {
                       ),
                       child: Row(
                         children: [
-                          const CircleAvatar(
+                          CircleAvatar(
                             radius: 18,
-                            backgroundColor: Color(0xFFDCDCDC),
+                            backgroundColor: const Color(0xFFDCDCDC),
                             child: Text(
-                              'C',
-                              style: TextStyle(
+                              initialLetter,
+                              style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF333333),
@@ -247,7 +287,7 @@ class _MasukScreenState extends State<MasukScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Carmenita Lestari',
+                                  existingName,
                                   style: GoogleFonts.poppins(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
@@ -255,7 +295,7 @@ class _MasukScreenState extends State<MasukScreen> {
                                   ),
                                 ),
                                 Text(
-                                  'hachuuu@gmail.com',
+                                  existingEmail,
                                   style: GoogleFonts.poppins(
                                     fontSize: 12,
                                     color: AuthColors.subtitleGrey,
@@ -273,8 +313,59 @@ class _MasukScreenState extends State<MasukScreen> {
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () {
-                      debugPrint('Tambahkan akun lain ditekan');
+                    onTap: () async {
+                      Navigator.of(dialogContext).pop();
+                      setState(() {
+                        _isLoading = true;
+                      });
+                      final authResult = await RoleService.instance.signInWithGoogle();
+                      if (!mounted) return;
+                      setState(() {
+                        _isLoading = false;
+                      });
+                      if (authResult.isSuccess) {
+                        final assignedRole = (authResult.role.toLowerCase() == 'admin' ||
+                                authResult.role.toLowerCase() == 'petugas')
+                            ? 'petugas'
+                            : 'user';
+                        final resolvedOAuthName = (authResult.user?.displayName != null &&
+                                authResult.user!.displayName!.trim().isNotEmpty &&
+                                authResult.user!.displayName!.trim().toLowerCase() != 'carmenita lestari')
+                            ? authResult.user!.displayName!.trim()
+                            : (PreferenceService.instance.currentUser.fullName.isNotEmpty &&
+                                    PreferenceService.instance.currentUser.fullName.toLowerCase() != 'carmenita lestari' &&
+                                    PreferenceService.instance.currentUser.fullName.toLowerCase() != 'user'
+                                ? PreferenceService.instance.currentUser.fullName
+                                : null);
+                        AuthSession.instance.login(
+                          role: assignedRole,
+                          nama: resolvedOAuthName,
+                        );
+                        if (assignedRole == 'petugas') {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (context) => const AdminBerandaScreen(),
+                            ),
+                          );
+                        } else {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (context) => const BerandaScreen(),
+                            ),
+                          );
+                        }
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              authResult.errorMessage ??
+                                  'Gagal masuk menggunakan akun Google lain.',
+                            ),
+                            backgroundColor: AuthColors.primary,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
                     },
                     child: const Padding(
                       padding: EdgeInsets.symmetric(

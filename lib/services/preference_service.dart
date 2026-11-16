@@ -178,12 +178,24 @@ class PreferenceService {
     await updateUser(updated);
   }
 
-  /// Sinkronisasi data pengguna dari Cloud Firestore berdasarkan user login saat ini
+    /// Sinkronisasi data pengguna dari Cloud Firestore berdasarkan user login saat ini
   Future<void> syncUserDataFromFirestore() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       await loadLocalPreferences();
       return;
+    }
+
+    String resolvedFirstName = '';
+    String resolvedLastName = '';
+    final fbDisplayName = user.displayName?.trim() ?? '';
+    if (fbDisplayName.isNotEmpty &&
+        fbDisplayName.toLowerCase() != 'carmenita lestari') {
+      final parts = fbDisplayName.split(' ');
+      resolvedFirstName = parts.first;
+      if (parts.length > 1) {
+        resolvedLastName = parts.sublist(1).join(' ');
+      }
     }
 
     try {
@@ -194,41 +206,91 @@ class PreferenceService {
 
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
+        final fName = (data['firstName'] as String?)?.trim() ?? '';
+        final lName = (data['lastName'] as String?)?.trim() ?? '';
+
+        final effectiveFirst = resolvedFirstName.isNotEmpty
+            ? resolvedFirstName
+            : (fName.isNotEmpty && fName.toLowerCase() != 'carmenita'
+                ? fName
+                : 'Pengguna');
+        final effectiveLast = resolvedLastName.isNotEmpty
+            ? resolvedLastName
+            : (lName.toLowerCase() != 'lestari' ? lName : '');
+
+        // Telepon dan foto diambil dari dokumen akun ini, kosong jika tidak ada
+        final phone = (data['phoneNumber'] ??
+                    data['phone'] ??
+                    data['nomorHandphone'])
+                ?.toString() ??
+            '';
+        final photo = (data['photoUrl'] ??
+                    data['avatarUrl'] ??
+                    data['photoPath'])
+                ?.toString() ??
+            '';
+
         _currentUser = UserModel(
-          firstName: (data['firstName'] as String?) ?? 'Pengguna',
-          lastName: (data['lastName'] as String?) ?? '',
-          email: user.email ?? (data['email'] as String?) ?? _currentUser.email,
-          phoneNumber: (data['phoneNumber'] ??
-                  data['phone'] ??
-                  data['nomorHandphone'] as String?) ??
-              _currentUser.phoneNumber,
-          photoUrl: (data['photoUrl'] ??
-                  data['avatarUrl'] ??
-                  data['photoPath'] as String?) ??
-              _currentUser.photoUrl,
+          firstName: effectiveFirst,
+          lastName: effectiveLast,
+          email: user.email ?? (data['email'] as String?) ?? '',
+          phoneNumber: phone,
+          photoUrl: photo,
           screeningHistoryCount:
               (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
           latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
           role: (data['role'] as String?) ?? 'user',
         );
-        userNotifier.value = _currentUser;
-
-        // Cache hasil sinkronisasi ke SharedPreferences
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('bcare_user_first_name', _currentUser.firstName);
-        await prefs.setString('bcare_user_last_name', _currentUser.lastName);
-        await prefs.setString('bcare_user_email', _currentUser.email);
-        await prefs.setString('bcare_user_phone', _currentUser.phoneNumber);
-        if (_currentUser.photoUrl != null &&
-            _currentUser.photoUrl!.isNotEmpty) {
-          await prefs.setString('bcare_user_photo', _currentUser.photoUrl!);
-        }
       } else {
-        await loadLocalPreferences();
+        _currentUser = UserModel(
+          firstName:
+              resolvedFirstName.isNotEmpty ? resolvedFirstName : 'Pengguna',
+          lastName: resolvedLastName,
+          email: user.email ?? '',
+          phoneNumber: '',
+          photoUrl: '',
+          screeningHistoryCount: 0,
+          latestBmi: 0.0,
+          role: 'user',
+        );
       }
+
+      userNotifier.value = _currentUser;
+      await _cacheCurrentUser();
     } catch (e) {
       debugPrint('[PreferenceService] Gagal sinkronisasi data user dari Firestore: $e');
-      await loadLocalPreferences();
+      if (resolvedFirstName.isNotEmpty) {
+        _currentUser = UserModel(
+          firstName: resolvedFirstName,
+          lastName: resolvedLastName,
+          email: user.email ?? '',
+          phoneNumber: '',
+          photoUrl: '',
+          screeningHistoryCount: 0,
+          latestBmi: 0.0,
+          role: 'user',
+        );
+        userNotifier.value = _currentUser;
+      }
+    }
+  }
+
+  /// Menyimpan hasil sinkronisasi ke SharedPreferences sebagai cadangan offline
+  Future<void> _cacheCurrentUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bcare_user_first_name', _currentUser.firstName);
+      await prefs.setString('bcare_user_last_name', _currentUser.lastName);
+      await prefs.setString('bcare_user_email', _currentUser.email);
+      await prefs.setString('bcare_user_phone', _currentUser.phoneNumber);
+      final photo = _currentUser.photoUrl;
+      if (photo != null && photo.isNotEmpty) {
+        await prefs.setString('bcare_user_photo', photo);
+      } else {
+        await prefs.remove('bcare_user_photo');
+      }
+    } catch (e) {
+      debugPrint('[PreferenceService] Gagal menyimpan cache user: $e');
     }
   }
 

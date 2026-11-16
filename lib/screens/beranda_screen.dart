@@ -14,6 +14,8 @@ import '../theme/app_colors.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/auth_guard.dart';
 import '../widgets/pink_blob_background.dart';
+import '../services/auth_service.dart';
+import '../services/preference_service.dart';
 import '../services/skrining_repository.dart';
 import 'artikel_detail_screen.dart';
 import 'artikel_screen.dart';
@@ -56,7 +58,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   // State Indeks Navigasi Bawah (0 = Beranda, 1 = Skrining, 2 = Profil)
   int _selectedNavIndex = 0;
 
-  String _userName = 'Carmenita Lestari';
+  String _userName = 'Pengguna';
 
   // 6 Menu Grid
   final List<MainMenuItem> _menuItems = const [
@@ -89,11 +91,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
   @override
   void initState() {
     super.initState();
-    try {
-      _userName = mockCurrentUser.name;
-    } catch (_) {
-      _userName = 'Carmenita Lestari';
-    }
+    _loadUserName();
+  }
+
+  void _loadUserName() {
+    _userName = AuthService.activeUserName;
+    PreferenceService.instance.syncUserDataFromFirestore().then((_) {
+      if (mounted) {
+        setState(() {
+          _userName = AuthService.activeUserName;
+        });
+      }
+    });
   }
 
   /// Memuat ulang seluruh data halaman beranda (Riwayat Skrining, Artikel, Forum).
@@ -101,7 +110,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// PostProvider menggunakan stream Firestore yang sudah live.
   /// Simulasi jeda 1,5 detik agar spinner terlihat, lalu rebuild via setState.
   Future<void> _handleRefresh() async {
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await PreferenceService.instance.syncUserDataFromFirestore();
+    if (mounted) {
+      setState(() {
+        _userName = AuthService.activeUserName;
+      });
+    }
+    await Future.delayed(const Duration(milliseconds: 1000));
     if (!mounted) return;
     setState(() {});
     if (!mounted) return;
@@ -173,7 +188,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
           index: _selectedNavIndex,
           children: [
             _buildBerandaContent(),
-            const SkriningScreen(),
+            SkriningScreen(
+              isTabActive: _selectedNavIndex == 1,
+              onBackToBeranda: () {
+                setState(() {
+                  _selectedNavIndex = 0;
+                });
+              },
+            ),
             ProfilScreen(
               onTabSelected: (index) {
                 setState(() {
@@ -293,6 +315,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   /// 2. Header Atas: Greeting & Lonceng
   Widget _buildTopGreeting() {
+    final displayName = (_userName.isNotEmpty &&
+            _userName.toLowerCase() != 'carmenita lestari')
+        ? _userName
+        : AuthService.activeUserName;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -302,7 +329,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Selamat datang',
+                'Selamat datang,',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
@@ -311,7 +338,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                _userName,
+                displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(

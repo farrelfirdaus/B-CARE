@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -66,6 +68,29 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
 
     if (!mounted) return;
 
+        // Update Firebase Auth displayName & Firestore users/{uid}
+    final fbUser = FirebaseAuth.instance.currentUser;
+    if (fbUser != null) {
+      final newDisplayName =
+          '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
+              .trim();
+      try {
+        await fbUser.updateDisplayName(newDisplayName);
+      } catch (_) {}
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(fbUser.uid)
+            .set({
+          'firstName': _firstNameController.text.trim(),
+          'lastName': _lastNameController.text.trim(),
+          'email': _emailController.text.trim(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
+      if (!mounted) return;
+    }
+
+    // Tampilkan snackbar sukses singkat
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

@@ -23,4 +23,17 @@ class SkriningButtonConstants {
 
   /// Letter spacing teks tombol
   static const double letterSpacing = 0.2;
+
+  // --- Konstanta Tombol Kembali Bundar (Round Back Button) ---
+  /// Diameter lingkaran tombol kembali bundar (38 dp)
+  static const double backButtonDiameter = 38.0;
+
+  /// Ukuran ikon chevron kembali (26 dp)
+  static const double backButtonIconSize = 26.0;
+
+  /// Warna latar lingkaran tombol kembali (Raspberry #B8455F)
+  static const Color backButtonRaspberry = Color(0xFFB8455F);
+
+  /// Margin kiri tombol kembali dari tepi layar (14 dp)
+  static const double backButtonLeftMargin = 14.0;
 }

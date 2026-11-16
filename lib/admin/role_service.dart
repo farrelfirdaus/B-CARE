@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/preference_service.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// Hasil proses autentikasi
 class AuthResult {
@@ -49,15 +50,35 @@ class AuthResult {
 class RoleService {
   RoleService._();
   static final RoleService instance = RoleService._();
+  FirebaseAuth? _mockAuth;
+  FirebaseFirestore? _mockFirestore;
 
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseAuth get _auth => _mockAuth ?? FirebaseAuth.instance;
+  FirebaseFirestore get _firestore => _mockFirestore ?? FirebaseFirestore.instance;
+
+  @visibleForTesting
+  void setMockInstances({FirebaseAuth? auth, FirebaseFirestore? firestore}) {
+    _mockAuth = auth;
+    _mockFirestore = firestore;
+  }
 
   /// Stream perubahan status autentikasi pengguna
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  Stream<User?> get authStateChanges {
+    try {
+      return _auth.authStateChanges();
+    } catch (_) {
+      return const Stream.empty();
+    }
+  }
 
   /// Pengguna yang sedang login saat ini
-  User? get currentUser => _auth.currentUser;
+  User? get currentUser {
+    try {
+      return _auth.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Login menggunakan Firebase Authentication (Email & Password)
   /// Role diambil dari dokumen users/{uid} di Cloud Firestore
@@ -254,17 +275,17 @@ class RoleService {
 
   /// Login Google: masuk menggunakan akun ke Firebase Authentication saat dipilih eksplisit
   Future<AuthResult> authenticateGoogle({required String email}) async {
-    final cleanEmail = email.trim().isEmpty ? 'carmenlestari@gmail.com' : email.trim();
+    final cleanEmail = email.trim();
     try {
       if (_auth.currentUser == null) {
-        await _auth.signInWithEmailAndPassword(
-          email: 'carmenlestari@gmail.com',
-          password: 'Password123!',
-        );
+        return await signInWithGoogle();
       }
       final user = _auth.currentUser;
       if (user != null) {
-        final role = await _fetchAndSyncUserRole(user.uid, cleanEmail);
+        final role = await _fetchAndSyncUserRole(
+          user.uid,
+          cleanEmail.isNotEmpty ? cleanEmail : (user.email ?? ''),
+        );
         debugPrint('[RoleService] Google login berhasil sebagai $role ($cleanEmail, uid: ${user.uid})');
         return AuthResult.success(
           email: cleanEmail,
@@ -274,13 +295,127 @@ class RoleService {
       }
     } catch (e) {
       debugPrint('[RoleService] authenticateGoogle error: $e');
+      if (e is FirebaseAuthException) {
+        return AuthResult.failed(_mapAuthErrorMessage(e), email: cleanEmail);
+      }
+      return AuthResult.failed('Gagal masuk dengan Google: $e', email: cleanEmail);
     }
     return AuthResult.success(email: cleanEmail, role: 'user');
+  }
+
+  /// Login resmi Google menggunakan GoogleAuthProvider di Firebase Authentication.
+  /// Membuka alur resmi Google (pemilih akun / form email & password resmi dari Google).
+  Future<AuthResult> signInWithGoogle() async {
+    try {
+    final googleSignIn = GoogleSignIn.instance;
+
+    await googleSignIn.initialize();
+
+    final googleUser = await googleSignIn.authenticate();
+    final googleAuth = googleUser.authentication;
+
+    final credential = GoogleAuthProvider.credential(
+      idToken: googleAuth.idToken,
+    );
+
+    final userCredential = await _auth.signInWithCredential(credential);
+    final user = userCredential.user;
+
+    if (user == null) {
+      return AuthResult.failed(
+        'Gagal masuk dengan Google. Akun tidak ditemukan.',
+      );
+    }
+
+    final email = user.email ?? '';
+    await _ensureFirestoreUserExists(user, email);
+    final role = await _fetchAndSyncUserRole(user.uid, email);
+
+    debugPrint(
+      '[RoleService] Google login berhasil sebagai $role '
+      '($email, uid: ${user.uid})',
+    );
+
+    return AuthResult.success(
+      email: email,
+      role: role,
+      user: user,
+    );
+  } on FirebaseAuthException catch (e) {
+    debugPrint(
+      '[RoleService] FirebaseAuthException saat login Google '
+      '[${e.code}]: ${e.message}',
+    );
+
+    return AuthResult.failed(_mapAuthErrorMessage(e));
+  } catch (e) {
+    debugPrint('[RoleService] Error signInWithGoogle: $e');
+
+    final errorStr = e.toString().toLowerCase();
+
+    if (errorStr.contains('cancel') ||
+        errorStr.contains('batal') ||
+        errorStr.contains('closed')) {
+      return AuthResult.failed('Proses login Google dibatalkan.');
+    }
+
+    if (errorStr.contains('network') || errorStr.contains('socket')) {
+      return AuthResult.failed(
+        'Tidak ada koneksi internet. Pastikan perangkat Anda terhubung ke internet.',
+      );
+    }
+
+    return AuthResult.failed('Gagal masuk dengan Google: $e');
+  }
+}
+
+  /// Memastikan dokumen pengguna Google tersimpan di Cloud Firestore jika pengguna baru
+  Future<void> _ensureFirestoreUserExists(User user, String email) async {
+    try {
+      final docRef = _firestore.collection('users').doc(user.uid);
+      final doc = await docRef.get();
+      if (!doc.exists) {
+        final displayName = user.displayName ?? '';
+        final parts = displayName.trim().split(' ');
+        final firstName = parts.isNotEmpty ? parts.first : 'User';
+        final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+
+        await docRef.set({
+          'firstName': firstName,
+          'lastName': lastName,
+          'email': email,
+          'role': 'user',
+          'screeningHistoryCount': 0,
+          'latestBmi': 0,
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+
+        PreferenceService.instance.updateUser(
+          UserModel(
+            firstName: firstName,
+            lastName: lastName,
+            email: email,
+            screeningHistoryCount: 0,
+            latestBmi: 0.0,
+            role: 'user',
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[RoleService] _ensureFirestoreUserExists error: $e');
+    }
   }
 
   /// Pemetaan kode error FirebaseAuth ke pesan bahasa Indonesia yang ramah
   String _mapAuthErrorMessage(FirebaseAuthException e) {
     switch (e.code) {
+      case 'web-context-cancelled':
+      case 'user-cancelled':
+      case 'canceled':
+      case 'popup-closed-by-user':
+        return 'Proses login Google dibatalkan.';
+      case 'account-exists-with-different-credential':
+        return 'Akun dengan email ini sudah terdaftar dengan metode masuk lain.';
       case 'user-not-found':
         return 'Akun dengan email ini tidak ditemukan.';
       case 'wrong-password':

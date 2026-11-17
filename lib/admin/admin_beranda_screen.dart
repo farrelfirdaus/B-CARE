@@ -14,6 +14,8 @@ import '../services/artikel_service.dart';
 import '../services/auth_service.dart';
 import '../services/community_service.dart';
 import '../services/pasien_skrining_service.dart';
+import '../services/skrining_repository.dart';
+import '../utils/skrining_helper.dart';
 import '../theme/app_colors.dart';
 import 'admin_constants.dart';
 import 'admin_route_guard.dart';
@@ -23,7 +25,9 @@ enum _PeriodFilter { mingguan, bulanan, tahunan }
 
 /// Halaman Dashboard Admin & Petugas B-CARE
 class AdminBerandaScreen extends StatefulWidget {
-  const AdminBerandaScreen({super.key});
+  final SkriningRepository? repository;
+
+  const AdminBerandaScreen({super.key, this.repository});
 
   @override
   State<AdminBerandaScreen> createState() => _AdminBerandaScreenState();
@@ -32,10 +36,12 @@ class AdminBerandaScreen extends StatefulWidget {
 class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   int _selectedNavIndex = 0;
   _PeriodFilter _selectedPeriod = _PeriodFilter.bulanan;
+  late final SkriningRepository _repository;
 
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? SkriningRepository();
     PasienSkriningService.instance.addListener(_onDataChanged);
     AdminUserService.instance.addListener(_onDataChanged);
   }
@@ -128,8 +134,10 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AdminColors.statusRedBg,
                       borderRadius: BorderRadius.circular(AdminRadius.pill),
@@ -166,14 +174,19 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: AdminColors.statusRedBg,
-                      borderRadius: BorderRadius.circular(AdminRadius.cardSmall),
+                      borderRadius: BorderRadius.circular(
+                        AdminRadius.cardSmall,
+                      ),
                       border: Border.all(color: AdminColors.statusRedBorder),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            color: AdminColors.statusRed, size: 20),
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          color: AdminColors.statusRed,
+                          size: 20,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -290,17 +303,25 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               ),
               const SizedBox(height: 16),
               _buildReportKPI(
-                  'Total Pemeriksaan', '$total Kasus', Icons.analytics_outlined),
+                'Total Pemeriksaan',
+                '$total Kasus',
+                Icons.analytics_outlined,
+              ),
               _buildReportKPI(
-                  'Akurasi & Konsistensi AI', '98.4%', Icons.verified_outlined),
+                'Akurasi & Konsistensi AI',
+                '98.4%',
+                Icons.verified_outlined,
+              ),
               _buildReportKPI(
-                  'Tingkat Stadium Lanjut (Risiko)',
-                  '${total > 0 ? ((risiko / total) * 100).toStringAsFixed(1) : "0"}%',
-                  Icons.warning_amber_rounded),
+                'Tingkat Stadium Lanjut (Risiko)',
+                '${total > 0 ? ((risiko / total) * 100).toStringAsFixed(1) : "0"}%',
+                Icons.warning_amber_rounded,
+              ),
               _buildReportKPI(
-                  'Tingkat Stadium Awal (Aman)',
-                  '${total > 0 ? ((aman / total) * 100).toStringAsFixed(1) : "0"}%',
-                  Icons.check_circle_outline_rounded),
+                'Tingkat Stadium Awal (Aman)',
+                '${total > 0 ? ((aman / total) * 100).toStringAsFixed(1) : "0"}%',
+                Icons.check_circle_outline_rounded,
+              ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -342,7 +363,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               Text(
                 label,
                 style: GoogleFonts.poppins(
-                    fontSize: 12.5, color: AdminColors.textDark),
+                  fontSize: 12.5,
+                  color: AdminColors.textDark,
+                ),
               ),
             ],
           ),
@@ -390,8 +413,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     final artikelService = context.watch<ArtikelService>();
 
     final totalScreening = skriningService.semuaPasien.length;
-    final needReviewCount =
-        skriningService.semuaPasien.where((p) => p.berisiko).length;
+    final needReviewCount = skriningService.semuaPasien
+        .where((p) => p.berisiko)
+        .length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -783,11 +807,14 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                       Flexible(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AdminColors.statusRed,
-                            borderRadius:
-                                BorderRadius.circular(AdminRadius.pill),
+                            borderRadius: BorderRadius.circular(
+                              AdminRadius.pill,
+                            ),
                           ),
                           child: Text(
                             'Perlu Tinjau',
@@ -948,8 +975,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               painter: _TrendChartPainter(
                 values: trendValues,
                 lineColor: AdminColors.primary,
-                fillGradientStart:
-                    AdminColors.primarySoft.withValues(alpha: 0.35),
+                fillGradientStart: AdminColors.primarySoft.withValues(
+                  alpha: 0.35,
+                ),
                 fillGradientEnd: AdminColors.primary.withValues(alpha: 0.02),
               ),
             ),
@@ -1060,8 +1088,10 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3.5,
+                ),
                 decoration: BoxDecoration(
                   color: AdminColors.tint,
                   borderRadius: BorderRadius.circular(AdminRadius.pill),
@@ -1111,7 +1141,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 10),
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: AdminColors.statusGreenBg,
                       borderRadius: BorderRadius.circular(14),
@@ -1178,7 +1210,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 10),
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: AdminColors.statusRedBg,
                       borderRadius: BorderRadius.circular(14),
@@ -1382,8 +1416,11 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.assignment_late_rounded,
-                      color: AdminColors.statusRed, size: 20),
+                  const Icon(
+                    Icons.assignment_late_rounded,
+                    color: AdminColors.statusRed,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Perlu Ditinjau',
@@ -1396,8 +1433,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: AdminColors.statusRedBg,
                   borderRadius: BorderRadius.circular(AdminRadius.pill),
@@ -1478,11 +1514,14 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                               const SizedBox(width: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 1),
+                                  horizontal: 6,
+                                  vertical: 1,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFEEEEEE),
-                                  borderRadius:
-                                      BorderRadius.circular(AdminRadius.pill),
+                                  borderRadius: BorderRadius.circular(
+                                    AdminRadius.pill,
+                                  ),
                                 ),
                                 child: Text(
                                   item.id,
@@ -1501,12 +1540,15 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AdminColors.primary,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(AdminRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AdminRadius.pill,
+                              ),
                             ),
                             elevation: 0,
                           ),
@@ -1540,14 +1582,18 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 1.5),
+                              horizontal: 7,
+                              vertical: 1.5,
+                            ),
                             decoration: BoxDecoration(
                               color: AdminColors.statusRedBg,
-                              borderRadius:
-                                  BorderRadius.circular(AdminRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AdminRadius.pill,
+                              ),
                               border: Border.all(
-                                  color: AdminColors.statusRedBorder,
-                                  width: 0.8),
+                                color: AdminColors.statusRedBorder,
+                                width: 0.8,
+                              ),
                             ),
                             child: Text(
                               'Stadium Lanjut (Estimasi AI)',
@@ -1650,8 +1696,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           )
         else
           Column(
-            children:
-                activities.map((item) => _buildActivityCard(item)).toList(),
+            children: activities
+                .map((item) => _buildActivityCard(item))
+                .toList(),
           ),
       ],
     );
@@ -1659,9 +1706,11 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
   Widget _buildActivityCard(PasienSkriningModel item) {
     final statusLabel = item.berisiko ? 'Stadium Lanjut' : 'Stadium Awal';
-    final statusColor =
-        item.berisiko ? AdminColors.statusRed : AdminColors.statusGreen;
-    final waktuStr = formatRelativeWaktuSkrining(item.tanggal);
+    final statusColor = item.berisiko
+        ? AdminColors.statusRed
+        : AdminColors.statusGreen;
+    final nama = item.nama.trim().isNotEmpty ? item.nama : 'Pengguna';
+    final tanggalStr = item.tanggalFormatted;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1678,7 +1727,10 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => PetugasPasienDetailScreen(pasien: item),
+                builder: (_) => PetugasPasienDetailScreen(
+                  pasien: item,
+                  kembaliKeBeranda: false,
+                ),
               ),
             );
           },
@@ -1698,8 +1750,11 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                       color: AdminColors.tint,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.favorite,
-                        color: AdminColors.primary, size: 20),
+                    child: const Icon(
+                      Icons.favorite,
+                      color: AdminColors.primary,
+                      size: 20,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1708,7 +1763,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Skrining baru - ${item.nama}',
+                        'Skrining baru - $nama',
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -1736,7 +1791,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                               ),
                             ),
                             TextSpan(
-                              text: ' - $waktuStr',
+                              text: ' - $tanggalStr',
                               style: GoogleFonts.poppins(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -1788,9 +1843,15 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _buildAdminNavItem(
-                index: 0, label: 'Beranda', icon: Icons.home_rounded),
+              index: 0,
+              label: 'Beranda',
+              icon: Icons.home_rounded,
+            ),
             _buildAdminNavItem(
-                index: 1, label: 'Profil', icon: Icons.person_outline_rounded),
+              index: 1,
+              label: 'Profil',
+              icon: Icons.person_outline_rounded,
+            ),
           ],
         ),
       ),
@@ -1831,8 +1892,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               style: GoogleFonts.poppins(
                 fontSize: 11,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color:
-                    isActive ? AppColors.textMaroon : const Color(0xFF8E8E93),
+                color: isActive
+                    ? AppColors.textMaroon
+                    : const Color(0xFF8E8E93),
               ),
             ),
           ],
@@ -1922,17 +1984,10 @@ class _AdminMenuGridCardState extends State<_AdminMenuGridCard> {
                     ? Image.asset(
                         widget.imageAsset!,
                         fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          widget.icon,
-                          color: widget.color,
-                          size: 22,
-                        ),
+                        errorBuilder: (context, error, stackTrace) =>
+                            Icon(widget.icon, color: widget.color, size: 22),
                       )
-                    : Icon(
-                        widget.icon,
-                        color: widget.color,
-                        size: 22,
-                      ),
+                    : Icon(widget.icon, color: widget.color, size: 22),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1973,8 +2028,9 @@ class _TrendChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
 
-    final double maxVal =
-        values.reduce((curr, next) => curr > next ? curr : next);
+    final double maxVal = values.reduce(
+      (curr, next) => curr > next ? curr : next,
+    );
     final double minVal = 0.0;
     final double range = (maxVal - minVal) == 0 ? 1.0 : (maxVal - minVal);
 

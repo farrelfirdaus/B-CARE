@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../data/pasien_skrining_data.dart';
-import '../models/pasien_skrining_model.dart';
-import '../services/pasien_skrining_service.dart';
+import '../services/skrining_repository.dart';
+import '../utils/skrining_helper.dart';
 import 'petugas_pasien_detail_screen.dart';
 
 /// Opsi pilihan filter status skrining
-enum _FilterStatus { semua, berisiko, tidakBerisiko }
+enum _FilterStatus { semua, stadiumAwal, stadiumLanjut }
 
 /// Halaman Daftar Riwayat Skrining Pasien di sisi Petugas (Admin)
 class PetugasPasienScreen extends StatefulWidget {
-  const PetugasPasienScreen({super.key});
+  final SkriningRepository? repository;
+
+  const PetugasPasienScreen({
+    super.key,
+    this.repository,
+  });
 
   @override
   State<PetugasPasienScreen> createState() => _PetugasPasienScreenState();
@@ -26,51 +30,69 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   _FilterStatus _selectedFilter = _FilterStatus.semua;
+  late final SkriningRepository _repository;
+  late Stream<List<SkriningPasien>> _stream;
 
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(() {
-      setState(() {});
-    });
-    PasienSkriningService.instance.addListener(_onDataChanged);
+    _repository = widget.repository ?? SkriningRepository();
+    _stream = _repository.streamSemuaPasien();
+    _searchController.addListener(_onSearchChanged);
   }
 
   @override
   void dispose() {
+    _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
-    PasienSkriningService.instance.removeListener(_onDataChanged);
     super.dispose();
   }
 
-  void _onDataChanged() {
+  void _onSearchChanged() {
     if (mounted) setState(() {});
   }
 
-  /// Filter gabungan antara pencarian nama pasien & chip filter status
-  List<PasienSkriningModel> get _filteredList {
+  /// Filter gabungan antara pencarian nama/tanggal pasien & chip filter status
+  List<SkriningPasien> _filterData(List<SkriningPasien> list) {
     final query = _searchController.text.trim().toLowerCase();
 
-    return PasienSkriningService.instance.semuaPasien.where((pasien) {
-      // Filter teks nama (case-insensitive, contains)
-      final matchesQuery =
-          query.isEmpty || pasien.nama.toLowerCase().contains(query);
+    return list.where((item) {
+      final r = item.riwayat;
+      final nama = r.nama.toLowerCase();
+      final tanggalFormatted = r.tanggalFormatted.toLowerCase();
+      final tanggalAlt =
+          '${r.tanggal.day}-${r.tanggal.month}-${r.tanggal.year}'.toLowerCase();
 
-      // Filter chip status
+      // Filter teks nama atau tanggal (case-insensitive)
+      final matchesQuery = query.isEmpty ||
+          nama.contains(query) ||
+          tanggalFormatted.contains(query) ||
+          tanggalAlt.contains(query);
+
+      // Filter chip status (Semua, Stadium Awal, Stadium Lanjut)
       final matchesStatus = switch (_selectedFilter) {
         _FilterStatus.semua => true,
-        _FilterStatus.berisiko => pasien.berisiko,
-        _FilterStatus.tidakBerisiko => !pasien.berisiko,
+        _FilterStatus.stadiumAwal => !r.berisiko,
+        _FilterStatus.stadiumLanjut => r.berisiko,
       };
 
       return matchesQuery && matchesStatus;
     }).toList();
   }
 
+  void _openDetail(SkriningPasien item) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PetugasPasienDetailScreen(
+          riwayat: item.riwayat,
+          kembaliKeBeranda: false,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredList;
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -89,7 +111,7 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
 
             const SizedBox(height: 12),
 
-            // 3. Tiga chip filter sejajar: Semua, Stadium Lanjut, Stadium Awal
+            // 3. Tiga chip filter sejajar: Semua, Stadium Awal, Stadium Lanjut
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: _buildFilterChips(),
@@ -97,21 +119,78 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
 
             const SizedBox(height: 12),
 
-            // 4. ListView hasil filter atau teks "Pasien tidak ditemukan" jika kosong
+            // 4. ListView hasil filter atau teks status jika kosong / error
             Expanded(
-              child: filtered.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.separated(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                      itemCount: filtered.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final item = filtered[index];
-                        return _buildPasienCard(item);
-                      },
-                    ),
+              child: StreamBuilder<List<SkriningPasien>>(
+                stream: _stream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    final errorMsg = snapshot.error?.toString() ??
+                        'Tidak dapat memuat data skrining. Pastikan akun Anda memiliki izin petugas.';
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24.0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              size: 40,
+                              color: Color(0xFFD93A3A),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              errorMsg,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF444444),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: _primaryPink,
+                      ),
+                    );
+                  }
+
+                  final allData = snapshot.data ?? [];
+                  if (allData.isEmpty) {
+                    return _buildEmptyState(
+                      message: 'Belum ada riwayat skrining',
+                      icon: Icons.assignment_outlined,
+                    );
+                  }
+
+                  final filtered = _filterData(allData);
+                  if (filtered.isEmpty) {
+                    return _buildEmptyState(
+                      message: 'Pasien tidak ditemukan',
+                      icon: Icons.search_off_rounded,
+                    );
+                  }
+
+                  return ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    itemCount: filtered.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final item = filtered[index];
+                      return _buildPasienCard(item);
+                    },
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -233,7 +312,7 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
     );
   }
 
-  /// 3. Tiga chip filter sejajar (pill pink): "Semua", "Stadium Lanjut", "Stadium Awal"
+  /// 3. Tiga chip filter sejajar (pill pink): "Semua", "Stadium Awal", "Stadium Lanjut"
   Widget _buildFilterChips() {
     return Row(
       children: [
@@ -246,15 +325,15 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: _buildFilterChipItem(
-            label: 'Stadium Lanjut',
-            status: _FilterStatus.berisiko,
+            label: 'Stadium Awal',
+            status: _FilterStatus.stadiumAwal,
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: _buildFilterChipItem(
-            label: 'Stadium Awal',
-            status: _FilterStatus.tidakBerisiko,
+            label: 'Stadium Lanjut',
+            status: _FilterStatus.stadiumLanjut,
           ),
         ),
       ],
@@ -311,167 +390,181 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
   }
 
   /// 4. Card item pasien hasil filter
-  Widget _buildPasienCard(PasienSkriningModel item) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFAF9FB), // Abu-abu sangat muda
+  Widget _buildPasienCard(SkriningPasien item) {
+    return Material(
+      color: const Color(0xFFFAF9FB), // Abu-abu sangat muda
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _cardBorderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(8),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Row Atas: Icon Pita Pink di kiri, Nama & Hasil skrining di kanan
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Icon pita pink kanker payudara ukuran sekitar 40
-              SizedBox(
-                width: 40,
-                height: 40,
-                child: Image.asset(
-                  'assets/images/pita_pink.png',
-                  width: 40,
-                  height: 40,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const _FallbackRibbonIcon(),
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              // Di kanan icon: nama pasien (bold, besar) & baris kecil hasil skrining
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.nama,
-                      style: GoogleFonts.poppins(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.bold,
-                        color: _textDark,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    RichText(
-                      text: TextSpan(
-                        text: 'Hasil skrining : ',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          color: _textGrey,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: item.berisiko
-                                ? 'Stadium Lanjut'
-                                : 'Stadium Awal',
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: item.berisiko
-                                  ? const Color(0xFFD32F2F)
-                                  : const Color(0xFF2E7D32),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+        onTap: () => _openDetail(item),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _cardBorderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(8),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-
-          const SizedBox(height: 12),
-
-          // Garis putus-putus tipis (dashed divider)
-          const _DashedDivider(
-            color: Color(0xFFE2D6D8),
-            dashWidth: 4.5,
-          ),
-
-          const SizedBox(height: 10),
-
-          // Row bawah: icon jam kecil + tanggal format dd-mm-yyyy (warna pink/merah) di kiri,
-          // dan tombol kecil "Lihat Detail" (pill rounded, pink tua, teks putih) di kanan
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Icon jam kecil + tanggal format dd-mm-yyyy (warna pink/merah)
+              // Row Atas: Icon Pita Pink di kiri, Nama & Hasil skrining di kanan
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    size: 15,
-                    color: _darkerPink,
+                  // Icon pita pink kanker payudara ukuran sekitar 40
+                  SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Image.asset(
+                      'assets/images/pita_pink.png',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const _FallbackRibbonIcon(),
+                    ),
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    item.tanggalFormatted,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: _darkerPink,
+
+                  const SizedBox(width: 12),
+
+                  // Di kanan icon: nama pasien (bold, besar) & baris kecil hasil skrining
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.riwayat.nama.isNotEmpty
+                              ? item.riwayat.nama
+                              : 'Pengguna',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                            color: _textDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        RichText(
+                          text: TextSpan(
+                            text: 'Hasil skrining : ',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              color: _textGrey,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            children: [
+                              TextSpan(
+                                text: item.riwayat.statusText,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: item.riwayat.berisiko
+                                      ? SkriningHasilInfo.redColor
+                                      : SkriningHasilInfo.orangeColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
 
-              // Tombol kecil "Lihat Detail" (pill rounded, pink tua, teks putih)
-              SizedBox(
-                height: 32,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            PetugasPasienDetailScreen(pasien: item),
+              const SizedBox(height: 12),
+
+              // Garis putus-putus tipis (dashed divider)
+              const _DashedDivider(
+                color: Color(0xFFE2D6D8),
+                dashWidth: 4.5,
+              ),
+
+              const SizedBox(height: 10),
+
+              // Row bawah: icon jam kecil + tanggal format dd-MM-yyyy di kiri,
+              // dan tombol kecil "Lihat Detail" di kanan
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Icon jam kecil + tanggal format dd-MM-yyyy
+                  Flexible(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.access_time_rounded,
+                          size: 15,
+                          color: _darkerPink,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            item.riwayat.tanggalFormatted,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _darkerPink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  // Tombol kecil "Lihat Detail" (pill rounded, pink tua, teks putih)
+                  SizedBox(
+                    height: 32,
+                    child: ElevatedButton(
+                      onPressed: () => _openDetail(item),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _darkerPink,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 0,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                       ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _darkerPink,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 0,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      child: Text(
+                        'Lihat Detail',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.1,
+                        ),
+                      ),
                     ),
                   ),
-                  child: Text(
-                    'Lihat Detail',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.1,
-                    ),
-                  ),
-                ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  /// Tampilan jika hasil filter/pencarian kosong
-  Widget _buildEmptyState() {
+  /// Tampilan jika hasil filter/pencarian kosong atau belum ada data
+  Widget _buildEmptyState({
+    required String message,
+    required IconData icon,
+  }) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -484,15 +577,16 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
                 color: Color(0xFFFFF0F3),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.search_off_rounded,
+              child: Icon(
+                icon,
                 size: 40,
                 color: _darkerPink,
               ),
             ),
             const SizedBox(height: 12),
             Text(
-              'Pasien tidak ditemukan',
+              message,
+              textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,

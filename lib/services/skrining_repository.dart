@@ -138,4 +138,69 @@ class SkriningRepository {
               .toList());
     });
   }
+
+  /// Stream seluruh skrining dari semua pengguna (collectionGroup 'skrining') untuk Admin/Petugas.
+  /// Menggunakan collectionGroup TANPA orderBy dan TANPA where (supaya tidak memerlukan indeks komposit).
+  /// Data diurutkan di sisi aplikasi dari tanggal terbaru.
+  Stream<List<SkriningPasien>> streamSemuaPasien() {
+    final firestore = _firestore ??
+        (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null);
+    if (firestore == null) {
+      return Stream.value(<SkriningPasien>[]);
+    }
+
+    try {
+      return firestore
+          .collectionGroup('skrining')
+          .snapshots()
+          .transform(
+            StreamTransformer<QuerySnapshot<Map<String, dynamic>>,
+                List<SkriningPasien>>.fromHandlers(
+              handleData: (snapshot, sink) {
+                try {
+                  final list = snapshot.docs.map((doc) {
+                    final uid = doc.reference.parent.parent?.id ?? '';
+                    final riwayat = SkriningRiwayat.fromFirestore(doc);
+                    return SkriningPasien(uid: uid, riwayat: riwayat);
+                  }).toList();
+
+                  // Urutkan di sisi aplikasi dari tanggal terbaru
+                  list.sort(
+                      (a, b) => b.riwayat.tanggal.compareTo(a.riwayat.tanggal));
+                  sink.add(list);
+                } catch (e) {
+                  debugPrint(
+                      '[SkriningRepository] Error memproses snapshot skrining: $e');
+                  sink.addError(
+                    'Tidak dapat memuat data skrining. Pastikan akun Anda memiliki izin petugas.',
+                  );
+                }
+              },
+              handleError: (error, stackTrace, sink) {
+                debugPrint(
+                    '[SkriningRepository] streamSemuaPasien error: $error');
+                sink.addError(
+                  'Tidak dapat memuat data skrining. Pastikan akun Anda memiliki izin petugas.',
+                );
+              },
+            ),
+          );
+    } catch (e) {
+      debugPrint('[SkriningRepository] Gagal membuat streamSemuaPasien: $e');
+      return Stream.error(
+        'Tidak dapat memuat data skrining. Pastikan akun Anda memiliki izin petugas.',
+      );
+    }
+  }
+}
+
+/// Model pembungkus data skrining beserta UID pengguna pemiliknya (untuk kebutuhan Admin/Petugas)
+class SkriningPasien {
+  final String uid;
+  final SkriningRiwayat riwayat;
+
+  const SkriningPasien({
+    required this.uid,
+    required this.riwayat,
+  });
 }

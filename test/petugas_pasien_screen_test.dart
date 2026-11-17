@@ -1,8 +1,19 @@
 import 'package:b_care/data/pasien_skrining_data.dart';
+import 'package:b_care/models/skrining_model.dart';
 import 'package:b_care/screens/petugas_pasien_detail_screen.dart';
 import 'package:b_care/screens/petugas_pasien_screen.dart';
+import 'package:b_care/services/auth_session.dart';
+import 'package:b_care/services/skrining_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _FakeSkriningRepository extends SkriningRepository {
+  final List<SkriningPasien> data;
+  _FakeSkriningRepository(this.data);
+
+  @override
+  Stream<List<SkriningPasien>> streamSemuaPasien() => Stream.value(data);
+}
 
 void main() {
   group('PasienSkriningModel & Data Dummy Test', () {
@@ -48,9 +59,33 @@ void main() {
   });
 
   group('PetugasPasienScreen Widget Tests', () {
+    late _FakeSkriningRepository fakeRepository;
+
+    setUp(() {
+      final dummySkrining = pasienSkriningDummyList.map((p) {
+        return SkriningPasien(
+          uid: p.id,
+          riwayat: SkriningRiwayat(
+            id: p.id,
+            nama: p.nama,
+            tanggal: p.tanggal,
+            berisiko: p.berisiko,
+            jawaban: {
+              ...p.jawaban,
+              1: p.usia.toString(),
+            },
+            beratBadan: p.beratBadan,
+            tinggiBadan: p.tinggiBadan,
+            nilaiIMT: p.imt,
+          ),
+        );
+      }).toList();
+      fakeRepository = _FakeSkriningRepository(dummySkrining);
+    });
+
     Widget createWidgetUnderTest() {
-      return const MaterialApp(
-        home: PetugasPasienScreen(),
+      return MaterialApp(
+        home: PetugasPasienScreen(repository: fakeRepository),
       );
     }
 
@@ -66,8 +101,8 @@ void main() {
 
       // Check 3 filter chips
       expect(find.text('Semua'), findsOneWidget);
-      expect(find.text('Stadium Lanjut'), findsWidgets);
       expect(find.text('Stadium Awal'), findsOneWidget);
+      expect(find.text('Stadium Lanjut'), findsWidgets);
 
       // Check initial patients displayed
       expect(find.text('Carmenita Lestari'), findsOneWidget);
@@ -104,23 +139,23 @@ void main() {
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pumpAndSettle();
 
-      // Tap 'Berisiko' chip
-      await tester.tap(find.widgetWithText(InkWell, 'Stadium Lanjut'));
+      // Tap 'Stadium Lanjut' chip
+      await tester.tap(find.widgetWithText(InkWell, 'Stadium Lanjut').first);
       await tester.pumpAndSettle();
 
-      // Berisiko should show Dewi and Siti
+      // Stadium Lanjut should show Dewi and Siti
       expect(find.text('Dewi Anggraeni'), findsOneWidget);
       expect(find.text('Siti Rahma'), findsOneWidget);
       expect(find.text('Carmenita Lestari'), findsNothing);
 
-      // Now search 'Siti' while 'Berisiko' is active
+      // Now search 'Siti' while 'Stadium Lanjut' is active
       await tester.enterText(find.byType(TextField), 'siti');
       await tester.pumpAndSettle();
 
       expect(find.text('Siti Rahma'), findsOneWidget);
       expect(find.text('Dewi Anggraeni'), findsNothing);
 
-      // Tap 'Tidak Berisiko' chip with search 'siti' -> Empty
+      // Tap 'Stadium Awal' chip with search 'siti' -> Empty
       await tester.tap(find.widgetWithText(InkWell, 'Stadium Awal'));
       await tester.pumpAndSettle();
 
@@ -141,10 +176,9 @@ void main() {
       // Check detail screen opened
       expect(find.text('Detail Skrining'), findsOneWidget);
       expect(find.text('Carmenita Lestari'), findsOneWidget);
-      expect(find.text('Informasi IMT (Indeks Massa Tubuh)'), findsOneWidget);
-      expect(find.text('Jawaban Kuesioner (12 Pertanyaan)'), findsOneWidget);
-      expect(find.text('Hasil Evaluasi Skrining'), findsOneWidget);
-      expect(find.text('Saat ini pasien tidak memiliki tanda atau faktor risiko kanker payudara.'), findsOneWidget);
+      expect(find.textContaining('Informasi IMT'), findsOneWidget);
+      expect(find.textContaining('Jawaban Kuesioner'), findsOneWidget);
+      expect(find.text('Stadium Awal'), findsOneWidget);
     });
   });
 

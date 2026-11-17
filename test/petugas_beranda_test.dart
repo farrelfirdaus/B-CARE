@@ -1,17 +1,30 @@
 import 'package:b_care/admin/admin_beranda_screen.dart';
+import 'package:b_care/data/pasien_skrining_data.dart';
 import 'package:b_care/models/artikel_model.dart';
-import 'package:b_care/models/post.dart';
+import 'package:b_care/models/skrining_model.dart';
+import 'package:b_care/models/user_model.dart';
 import 'package:b_care/providers/post_provider.dart';
 import 'package:b_care/services/artikel_service.dart';
 import 'package:b_care/services/pasien_skrining_service.dart';
+import 'package:b_care/services/preference_service.dart';
+import 'package:b_care/services/skrining_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _FakeSkriningRepository extends SkriningRepository {
+  final List<SkriningPasien> data;
+  _FakeSkriningRepository(this.data);
+
+  @override
+  Stream<List<SkriningPasien>> streamSemuaPasien() => Stream.value(data);
+}
+
 void main() {
   late ArtikelService artikelService;
   late PostProvider postProvider;
+  late _FakeSkriningRepository fakeSkriningRepository;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -19,8 +32,38 @@ void main() {
       'bcare_user_role': 'admin',
       'bcare_user_email': 'admin12345@gmail.com',
     });
+    await PreferenceService.instance.updateUser(
+      const UserModel(
+        firstName: 'Ayu',
+        lastName: 'Rahma',
+        email: 'admin12345@gmail.com',
+        screeningHistoryCount: 0,
+        latestBmi: 21.0,
+        role: 'admin',
+      ),
+    );
     artikelService = ArtikelService();
     postProvider = PostProvider();
+
+    final dummySkrining = pasienSkriningDummyList.map((p) {
+      return SkriningPasien(
+        uid: p.id,
+        riwayat: SkriningRiwayat(
+          id: p.id,
+          nama: p.nama,
+          tanggal: p.tanggal,
+          berisiko: p.berisiko,
+          jawaban: {
+            ...p.jawaban,
+            1: p.usia.toString(),
+          },
+          beratBadan: p.beratBadan,
+          tinggiBadan: p.tinggiBadan,
+          nilaiIMT: p.imt,
+        ),
+      );
+    }).toList();
+    fakeSkriningRepository = _FakeSkriningRepository(dummySkrining);
   });
 
   Widget buildTestWidget() {
@@ -29,8 +72,8 @@ void main() {
         ChangeNotifierProvider<ArtikelService>.value(value: artikelService),
         ChangeNotifierProvider<PostProvider>.value(value: postProvider),
       ],
-      child: const MaterialApp(
-        home: AdminBerandaScreen(),
+      child: MaterialApp(
+        home: AdminBerandaScreen(repository: fakeSkriningRepository),
       ),
     );
   }
@@ -85,14 +128,16 @@ void main() {
 
       // Tambah artikel dengan status Dipublikasikan -> angka bertambah
       artikelService.tambahArtikel(
-        ArtikelModel(
+        const ArtikelModel(
           id: 'test_artikel_1',
-          judul: 'Artikel Baru',
+          gambar: 'assets/images/default.png',
           kategori: 'Edukasi',
+          judul: 'Artikel Baru',
           tanggal: '10 Nov 2026',
+          waktuBaca: '3 menit',
+          isiKonten: 'Konten baru',
+          penulis: 'Admin',
           status: 'Dipublikasikan',
-          konten: 'Konten baru',
-          gambarUrl: '',
         ),
       );
       await tester.pumpAndSettle();

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../models/pasien_skrining_model.dart';
 import '../screens/kelola_artikel_screen.dart';
 import '../screens/kelola_komunitas_screen.dart';
 import '../screens/petugas_pasien_detail_screen.dart';
@@ -11,6 +10,8 @@ import '../screens/profil_screen.dart';
 import '../services/artikel_service.dart';
 import '../services/community_service.dart';
 import '../services/pasien_skrining_service.dart';
+import '../services/skrining_repository.dart';
+import '../utils/skrining_helper.dart';
 import '../theme/app_colors.dart';
 import '../services/auth_service.dart';
 import 'admin_route_guard.dart';
@@ -20,7 +21,12 @@ import 'admin_route_guard.dart';
 /// Halaman ini hanya diperuntukkan bagi petugas/admin B-Care.
 /// Dilindungi oleh [AdminRouteGuard] agar user biasa tidak dapat mengaksesnya.
 class AdminBerandaScreen extends StatefulWidget {
-  const AdminBerandaScreen({super.key});
+  final SkriningRepository? repository;
+
+  const AdminBerandaScreen({
+    super.key,
+    this.repository,
+  });
 
   @override
   State<AdminBerandaScreen> createState() => _AdminBerandaScreenState();
@@ -36,10 +42,12 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
   // Tab yang aktif: 0 = Beranda (Dashboard Petugas), 1 = Profil
   int _selectedNavIndex = 0;
+  late final SkriningRepository _repository;
 
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? SkriningRepository();
     PasienSkriningService.instance.addListener(_onSkriningDataChanged);
   }
 
@@ -417,7 +425,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => const PetugasPasienScreen(),
+                builder: (_) => PetugasPasienScreen(repository: _repository),
               ),
             );
           },
@@ -449,48 +457,99 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   }
 
   /// 5. AKTIVITAS TERBARU
-  /// Diturunkan dari single source of truth data skrining (maksimal 5 item terbaru).
+  /// Diturunkan dari single source of truth data skrining Firebase (streamSemuaPasien, maksimal 5 item terbaru).
   /// Tiap card putih rounded dengan border pink tipis, berisi:
   /// - Kiri: ikon bunga/lotus pink Image.asset('assets/images/petugas_aktivitas.png'), ukuran sekitar 40
   /// - Kanan: baris 1 judul bold hitam ('Skrining baru - {nama}'),
-  ///   baris 2 status hasil (Stadium Lanjut / Stadium Awal) & waktu relatif.
-  /// - Tap: membuka detail skrining pasien yang bersangkutan.
+  ///   baris 2 status hasil (Stadium Lanjut / Stadium Awal) & tanggal (dd-MM-yyyy).
+  /// - Tap: membuka detail skrining pasien yang bersangkutan (kembaliKeBeranda = false).
   Widget _buildActivityList() {
-    final activities = PasienSkriningService.instance.aktivitasTerbaru;
-
-    if (activities.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFAF9FB),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _cardBorderColor, width: 1.0),
-        ),
-        child: Center(
-          child: Text(
-            'Belum ada aktivitas skrining terbaru',
-            style: GoogleFonts.poppins(
-              fontSize: 12.5,
-              color: const Color(0xFF888888),
-              fontWeight: FontWeight.w500,
+    return StreamBuilder<List<SkriningPasien>>(
+      stream: _repository.streamSemuaPasien(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: _primaryPink,
+                ),
+              ),
             ),
-          ),
-        ),
-      );
-    }
+          );
+        }
 
-    return Column(
-      children: activities.map((item) => _buildActivityCard(item)).toList(),
+        if (snapshot.hasError) {
+          final errorMsg = snapshot.error?.toString() ??
+              'Tidak dapat memuat data skrining. Pastikan akun Anda memiliki izin petugas.';
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF9FB),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _cardBorderColor, width: 1.0),
+            ),
+            child: Center(
+              child: Text(
+                errorMsg,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: const Color(0xFF888888),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        }
+
+        final list = snapshot.data ?? [];
+        if (list.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF9FB),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _cardBorderColor, width: 1.0),
+            ),
+            child: Center(
+              child: Text(
+                'Belum ada aktivitas skrining',
+                style: GoogleFonts.poppins(
+                  fontSize: 12.5,
+                  color: const Color(0xFF888888),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        }
+
+        final activities = list.take(5).toList();
+
+        return Column(
+          children: activities.map((item) => _buildActivityCard(item)).toList(),
+        );
+      },
     );
   }
 
-  Widget _buildActivityCard(PasienSkriningModel item) {
-    final statusLabel = item.berisiko ? 'Stadium Lanjut' : 'Stadium Awal';
-    final statusColor = item.berisiko
-        ? const Color(0xFFD32F2F)
-        : const Color(0xFF2E7D32);
-    final waktuStr = formatRelativeWaktuSkrining(item.tanggal);
+  Widget _buildActivityCard(SkriningPasien item) {
+    final riwayat = item.riwayat;
+    final info = SkriningHasilInfo.fromBerisiko(riwayat.berisiko);
+    final statusLabel = info.label;
+    final statusColor = info.badgeColor;
+
+    final rawNama = riwayat.nama.trim();
+    final nama = rawNama.isNotEmpty ? rawNama : 'Pengguna';
+    final tanggalStr = riwayat.tanggalFormatted;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -513,7 +572,10 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => PetugasPasienDetailScreen(pasien: item),
+                builder: (_) => PetugasPasienDetailScreen(
+                  riwayat: riwayat,
+                  kembaliKeBeranda: false,
+                ),
               ),
             );
           },
@@ -533,7 +595,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Skrining baru - ${item.nama}',
+                        'Skrining baru - $nama',
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -559,7 +621,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                               ),
                             ),
                             TextSpan(
-                              text: ' - $waktuStr',
+                              text: ' - $tanggalStr',
                               style: GoogleFonts.poppins(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,

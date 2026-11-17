@@ -175,7 +175,7 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
                 children: [
                   // 3. Khusus tab "Semua": card statistik kecil di kiri atas
                   if (_selectedTab == _CommunityTab.semua) ...[
-                    _buildStatCard(allPosts.length),
+                    _buildStatCard(service.jumlahPostingan),
                     const SizedBox(height: 16),
                   ],
 

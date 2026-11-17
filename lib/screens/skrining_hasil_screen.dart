@@ -7,7 +7,6 @@ import '../widgets/skrining_button_constants.dart';
 import '../widgets/skrining_header_layout.dart';
 import '../services/auth_service.dart';
 import 'petugas_pasien_detail_screen.dart';
-import 'skrining_riwayat_screen.dart';
 
 /// Halaman Hasil Skrining Kanker Payudara
 class SkriningHasilScreen extends StatelessWidget {
@@ -142,18 +141,16 @@ class SkriningHasilScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Judul "Hasil Pelaksanaan Skrining Kesehatan" (satu baris, Poppins semibold ~13 sp)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
+                  // Judul "Hasil Pelaksanaan Skrining Kesehatan" (dua baris, rata tengah, Poppins bold ~17 sp, crimson)
+                  Center(
                     child: Text(
-                      'Hasil Pelaksanaan Skrining Kesehatan',
-                      maxLines: 1,
-                      softWrap: false,
+                      'Hasil Pelaksanaan\nSkrining Kesehatan',
+                      textAlign: TextAlign.center,
                       style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
                         color: _primaryPink,
+                        height: 1.3,
                       ),
                     ),
                   ),
@@ -163,38 +160,47 @@ class SkriningHasilScreen extends StatelessWidget {
                   const Divider(color: Color(0xFFEFEFEF), thickness: 1),
                   const SizedBox(height: 12),
 
-                  // Teks pengantar
+                  // Teks pengantar (rata kiri-kanan, Poppins regular ~14 sp, abu gelap, height ~1.5)
                   Text(
                     info.pembuka,
+                    textAlign: TextAlign.justify,
                     style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF666666),
-                      height: 1.4,
+                      fontSize: 14,
+                      fontWeight: FontWeight.normal,
+                      color: const Color(0xFF4A4A4A),
+                      height: 1.5,
                     ),
                   ),
                   const SizedBox(height: 14),
 
-                  // Teks Hasil Sesuai Status Risiko
+                  // Teks Hasil Sesuai Status Risiko (rata kiri, bold italic ~14 sp, warna status)
                   Text(
                     info.highlightText,
+                    textAlign: TextAlign.left,
                     style: GoogleFonts.poppins(
-                      fontSize: 14.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.bold,
                       fontStyle: FontStyle.italic,
                       color: statusColor,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    info.anjuranText,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: const Color(0xFF555555),
                       height: 1.45,
                     ),
                   ),
+                  const SizedBox(height: 8),
+
+                  // Paragraf anjuran (rata kiri-kanan, Poppins regular ~14 sp, abu gelap, height ~1.5)
+                  Text(
+                    info.anjuranText,
+                    textAlign: TextAlign.justify,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.normal,
+                      color: const Color(0xFF4A4A4A),
+                      height: 1.5,
+                    ),
+                  ),
                   const SizedBox(height: 10),
+
+                  // Kalimat kecil disclaimer
                   Text(
                     info.disclaimerText,
                     style: GoogleFonts.poppins(
@@ -219,11 +225,13 @@ class SkriningHasilScreen extends StatelessWidget {
                             AppColors.lightPinkCard.withValues(alpha: 0.75),
                         foregroundColor: _maroonDark,
                         elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(24),
                         ),
                       ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Icon(Icons.info_outline_rounded, size: 18),
@@ -253,7 +261,7 @@ class SkriningHasilScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       SizedBox(
-                        width: 85,
+                        width: 75,
                         child: Text(
                           'Status',
                           style: GoogleFonts.poppins(
@@ -266,28 +274,30 @@ class SkriningHasilScreen extends StatelessWidget {
                         ': ',
                         style: GoogleFonts.poppins(fontSize: 13.5),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColor,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: statusColor.withValues(alpha: 0.25),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: statusColor.withValues(alpha: 0.25),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            statusText,
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
                             ),
-                          ],
-                        ),
-                        child: Text(
-                          statusText,
-                          style: GoogleFonts.poppins(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
                           ),
                         ),
                       ),
@@ -356,7 +366,7 @@ class SkriningHasilScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 85,
+          width: 75,
           child: Text(
             label,
             style: GoogleFonts.poppins(

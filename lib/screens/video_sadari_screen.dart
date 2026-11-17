@@ -2,37 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
-import '../theme/app_colors.dart';
+import '../widgets/skrining_blob_background.dart';
 import 'skrining_screen.dart';
-
-// Palet Warna Lokal sesuai spesifikasi Figma (yang tidak ada di AppColors)
-const Color _crimson = Color(0xFFBB4460); // Tombol terpilih & CTA
-const Color _unselectedButtonBg = Color(0xFFD9D9D9);
-const Color _unselectedButtonBorder = Color(0xFFBDBDBD);
-const Color _unselectedButtonText = Color(0xFF6B6B6B);
-const Color _questionCardBorder = Color(0xFFDDDDDD);
-const Color _questionTextColor = Color(0xFF333333);
-
-// Palet Feedback "Tidak" (Hijau)
-const Color _feedbackGreenBg = Color(0xFFD3F6DC);
-const Color _feedbackGreenBorder = Color(0xFF8FD9A5);
-const Color _feedbackGreenAccent = Color(0xFF2FBF5B);
-const Color _feedbackGreenText = Color(0xFF2C5A3A);
-
-// Palet Feedback "Ya" (Merah)
-const Color _feedbackRedBg = Color(0xFFFFD3D3);
-const Color _feedbackRedBorder = Color(0xFFE88A8A);
-const Color _feedbackRedAccent = Color(0xFFE53935);
-const Color _feedbackRedText = Color(0xFF7A2323);
 
 /// Halaman Detail Video Panduan SADARI dengan Pemutar YouTube,
 /// Pertanyaan Interaktif Pemeriksaan, dan Kartu Edukasi
 class VideoSadariScreen extends StatefulWidget {
   final String videoId;
+  final String? title;
 
   const VideoSadariScreen({
     super.key,
     required this.videoId,
+    this.title,
   });
 
   @override
@@ -46,10 +28,17 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
   // State jawaban SADARI: null (awal), "tidak", atau "ya"
   String? _jawabanSadari;
 
+  // Design tokens warna selaras dengan B-CARE
+  static const Color _primary = Color(0xFFB5405E);
+  static const Color _primarySoft = Color(0xFFF0708F);
+  static const Color _textTitle = Color(0xFF3A3A3A);
+  static const Color _textBody = Color(0xFF4A4A4A);
+  static const Color _border = Color(0xFFF0D9DE);
+  static const Color _disclaimerBg = Color(0xFFFFF1F4);
+
   @override
   void initState() {
     super.initState();
-    // Inisialisasi YoutubePlayerController
     _controller = YoutubePlayerController.fromVideoId(
       videoId: widget.videoId,
       autoPlay: false,
@@ -64,14 +53,12 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
   @override
   void dispose() {
     _controller.close();
-    // Pastikan orientasi layar kembali portrait saat keluar
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // YoutubePlayerScaffold untuk menangani fullscreen dan rotasi otomatis
     // ignore: deprecated_member_use
     return YoutubePlayerScaffold(
       controller: _controller,
@@ -85,36 +72,69 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
           ),
           child: Scaffold(
             backgroundColor: Colors.white,
-            body: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  // 1. HEADER PILL (Fixed di atas)
-                  _buildHeaderPill(context),
-
-                  // Konten scrollable dari Headline sampai Kartu Info
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 2. HEADLINE
-                          _buildHeadline(),
-
-                          // 3. VIDEO PLAYER (Lebar penuh, edge-to-edge, rasio 16:9)
-                          _buildVideoPlayer(player),
-
-                          // 4. KARTU PERTANYAAN
-                          _buildQuestionCard(context),
-
-                          // 5. KARTU INFO "Tentang SADARI"
-                          _buildInfoCard(),
-                        ],
+            body: SkriningBlobBackground(
+              variant: SkriningBlobVariant.opening,
+              child: SafeArea(
+                bottom: false,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 36),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Header Bar: Tombol Back Bulat Solid #F0708F
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+                        child: Row(
+                          children: [
+                            _buildBackButton(context),
+                          ],
+                        ),
                       ),
-                    ),
+
+                      // 2. Judul Video Rata Kiri & Subjudul
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24.0,
+                          vertical: 6.0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.title ?? 'Video Panduan SADARI',
+                              style: GoogleFonts.poppins(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: _textTitle,
+                                height: 1.25,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sayangi Dirimu dengan SADARI !',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: _primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      // 3. Video Player dalam Card Radius 20 dengan Shadow Rose
+                      _buildVideoPlayerCard(player),
+
+                      // 4. Kartu Pertanyaan & Feedback
+                      _buildQuestionCard(context),
+
+                      // 5. Kartu Info "Tentang SADARI"
+                      _buildInfoCard(),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -123,162 +143,129 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
     );
   }
 
-  /// 1. Header Pill: Latar putih, pill pink penuh dengan back button dan judul tengah
-  Widget _buildHeaderPill(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 8.0, bottom: 12.0),
+  /// Tombol back bulat solid #F0708F (40px, chevron putih 26px)
+  Widget _buildBackButton(BuildContext context) {
+    return InkWell(
+      onTap: () => Navigator.maybePop(context),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        height: 56,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-          color: AppColors.accentPink,
-          borderRadius: BorderRadius.circular(999),
+          color: _primarySoft,
+          shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 8,
+              color: _primary.withValues(alpha: 0.20),
+              blurRadius: 10,
               offset: const Offset(0, 3),
             ),
           ],
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Lingkaran tombol back di kiri (gaya konsisten dengan EdukasiAppBar / faskes_screen.dart)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 10.0),
-                child: InkWell(
-                  onTap: () => Navigator.pop(context),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.chevron_left_rounded,
-                      size: 28,
-                      color: AppColors.accentPink,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        child: const Center(
+          child: Icon(
+            Icons.chevron_left_rounded,
+            size: 26,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
 
-            // Teks judul "Video Panduan SADARI" di tengah pill (sebanding dengan header menu lain ~18 bold)
-            Center(
-              child: Text(
-                'Video Panduan SADARI',
-                style: GoogleFonts.poppins(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  letterSpacing: 0.2,
-                ),
-              ),
+  /// 3. Video Player Card: Card putih radius 20, border #F0D9DE, shadow rose lembut
+  Widget _buildVideoPlayerCard(Widget player) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _border, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: _primary.withValues(alpha: 0.15),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// 2. Headline: "Sayangi Dirimu dengan SADARI !"
-  Widget _buildHeadline() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14.0, bottom: 14.0, left: 16.0, right: 16.0),
-      child: Text(
-        'Sayangi Dirimu dengan SADARI !',
-        textAlign: TextAlign.center,
-        style: GoogleFonts.poppins(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          color: AppColors.primaryMaroonDark,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(19),
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: player,
+          ),
         ),
       ),
     );
   }
 
-  /// 3. Video Player: Edge-to-edge, tanpa margin samping dan tanpa radius
-  Widget _buildVideoPlayer(Widget player) {
-    return SizedBox(
-      width: double.infinity,
-      child: player,
-    );
-  }
-
-  /// 4. Kartu Pertanyaan: Container pembungkus pertanyaan, tombol jawaban, dan feedback interaktif
+  /// 4. Kartu Pertanyaan: Card putih radius 20, tombol pill, feedback box interaktif
   Widget _buildQuestionCard(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(left: 16.0, right: 16.0, top: 16.0),
-      padding: const EdgeInsets.all(12.0),
+      margin: const EdgeInsets.only(left: 24.0, right: 24.0, top: 16.0),
+      padding: const EdgeInsets.all(18.0),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: _questionCardBorder,
+          color: _border,
           width: 1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: _primary.withValues(alpha: 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // a. Teks Pertanyaan (rata kiri, weight normal, ~13, abu gelap)
+          // Teks Pertanyaan
           Text(
             'Apakah kamu menemukan benjolan atau perubahan lain saat SADARI?',
             style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.normal,
-              color: _questionTextColor,
-              height: 1.4,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: _textTitle,
+              height: 1.45,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
-          // b. Baris Dua Tombol Jawaban: "Tidak" dan "Ya"
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _AnswerButton(
-                    title: 'Tidak',
-                    isSelected: _jawabanSadari == 'tidak',
-                    onTap: () {
-                      setState(() {
-                        _jawabanSadari = 'tidak';
-                      });
-                    },
-                  ),
+          // Baris Dua Tombol Jawaban: "Tidak" dan "Ya" (Pill)
+          Row(
+            children: [
+              Expanded(
+                child: _AnswerButton(
+                  title: 'Tidak',
+                  isSelected: _jawabanSadari == 'tidak',
+                  onTap: () {
+                    setState(() {
+                      _jawabanSadari = 'tidak';
+                    });
+                  },
                 ),
-                const SizedBox(width: 24),
-                Expanded(
-                  child: _AnswerButton(
-                    title: 'Ya',
-                    isSelected: _jawabanSadari == 'ya',
-                    onTap: () {
-                      setState(() {
-                        _jawabanSadari = 'ya';
-                      });
-                    },
-                  ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _AnswerButton(
+                  title: 'Ya',
+                  isSelected: _jawabanSadari == 'ya',
+                  onTap: () {
+                    setState(() {
+                      _jawabanSadari = 'ya';
+                    });
+                  },
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
 
-          // c. Feedback Box Interaktif dengan animasi Fade ~250ms
+          // Feedback Box Interaktif dengan animasi Fade
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
             transitionBuilder: (child, animation) {
@@ -288,18 +275,18 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
                 ? const SizedBox.shrink(key: ValueKey('empty_feedback'))
                 : Padding(
                     key: ValueKey(_jawabanSadari),
-                    padding: const EdgeInsets.only(top: 12.0),
+                    padding: const EdgeInsets.only(top: 16.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Kotak Feedback (Hijau jika "tidak", Merah jika "ya")
+                        // Kotak Feedback
                         _FeedbackBox(
                           isYes: _jawabanSadari == 'ya',
                         ),
 
                         // Tombol CTA Skrining (Hanya jika "ya")
                         if (_jawabanSadari == 'ya') ...[
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _buildCtaButton(context),
                         ],
                       ],
@@ -311,16 +298,15 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
     );
   }
 
-  /// Tombol CTA "Lakukan Skrining Sekarang"
+  /// Tombol CTA "Lakukan Skrining Sekarang" Pill
   Widget _buildCtaButton(BuildContext context) {
     return Center(
       child: FractionallySizedBox(
-        widthFactor: 0.75,
+        widthFactor: 0.85,
         child: SizedBox(
-          height: 42,
+          height: 44,
           child: ElevatedButton(
             onPressed: () {
-              // Navigasi ke awal alur skrining (SkriningScreen) dengan tombol back
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -329,20 +315,20 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: _crimson,
+              backgroundColor: _primary,
               foregroundColor: Colors.white,
-              elevation: 0,
+              elevation: 2,
+              shadowColor: _primary.withValues(alpha: 0.35),
               padding: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(999),
-              ),
+              shape: const StadiumBorder(),
             ),
             child: Text(
               'Lakukan Skrining Sekarang',
               style: GoogleFonts.poppins(
-                fontSize: 13,
+                fontSize: 13.5,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
+                letterSpacing: 0.2,
               ),
             ),
           ),
@@ -351,40 +337,49 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
     );
   }
 
-  /// 5. Kartu Info "Tentang SADARI": Selalu tampil di bawah kartu pertanyaan
+  /// 5. Kartu Info "Tentang SADARI": Card berlatar #FFF1F4, border #F0D9DE, radius 20
   Widget _buildInfoCard() {
     return Container(
-      margin: const EdgeInsets.only(left: 16.0, right: 16.0, top: 12.0, bottom: 24.0),
-      padding: const EdgeInsets.all(12.0),
+      margin: const EdgeInsets.only(
+        left: 24.0,
+        right: 24.0,
+        top: 16.0,
+      ),
+      padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
-        color: AppColors.lightPinkCard,
-        borderRadius: BorderRadius.circular(12),
+        color: _disclaimerBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _border,
+          width: 1,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Lingkaran ikon (diameter ~20, warna aksen pink, huruf "i" putih kecil di tengah)
           Container(
-            width: 20,
-            height: 20,
-            decoration: const BoxDecoration(
-              color: AppColors.accentPink,
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: Colors.white,
               shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: _primary.withValues(alpha: 0.12),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-            alignment: Alignment.center,
-            child: Text(
-              'i',
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-                height: 1.1,
+            child: const Center(
+              child: Icon(
+                Icons.info_outline_rounded,
+                color: _primary,
+                size: 18,
               ),
             ),
           ),
-          const SizedBox(width: 10),
-
-          // Kolom Kanan: Judul & Teks Isi sejajar
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -392,19 +387,19 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
                 Text(
                   'Tentang SADARI',
                   style: GoogleFonts.poppins(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.accentPink,
+                    color: _primary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Lakukan SADARI pada hari ke-7 sampai ke-10 setelah hari pertama haid. Pada periode ini, payudara dalam kondisi paling lunak dan tidak bengkak, sehingga perubahan atau benjolan lebih mudah terdeteksi.',
-                  textAlign: TextAlign.justify,
+                  textAlign: TextAlign.start,
                   style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    height: 1.5,
-                    color: AppColors.textMaroon,
+                    fontSize: 12,
+                    height: 1.55,
+                    color: _textBody,
                   ),
                 ),
               ],
@@ -416,7 +411,7 @@ class _VideoSadariScreenState extends State<VideoSadariScreen> {
   }
 }
 
-/// Widget Tombol Jawaban ("Tidak" / "Ya")
+/// Widget Tombol Jawaban ("Tidak" / "Ya") Pill
 class _AnswerButton extends StatelessWidget {
   final String title;
   final bool isSelected;
@@ -430,29 +425,34 @@ class _AnswerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const primary = Color(0xFFB5405E);
+    const border = Color(0xFFE0D0D4);
+    const unselectedBg = Color(0xFFF7F7F7);
+    const unselectedText = Color(0xFF6B6B6B);
+
     return SizedBox(
-      height: 38,
+      height: 42,
       child: Material(
-        color: isSelected ? _crimson : _unselectedButtonBg,
-        borderRadius: BorderRadius.circular(8),
+        color: isSelected ? primary : unselectedBg,
+        borderRadius: BorderRadius.circular(24),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(24),
           child: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: isSelected ? _crimson : _unselectedButtonBorder,
-                width: 1,
+                color: isSelected ? primary : border,
+                width: 1.2,
               ),
             ),
             child: Text(
               title,
               style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
-                color: isSelected ? Colors.white : _unselectedButtonText,
+                fontSize: 13.5,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected ? Colors.white : unselectedText,
               ),
             ),
           ),
@@ -462,7 +462,7 @@ class _AnswerButton extends StatelessWidget {
   }
 }
 
-/// Widget Kotak Feedback Hasil Pemeriksaan SADARI
+/// Widget Kotak Feedback Hasil Pemeriksaan SADARI dengan Desain Bersih
 class _FeedbackBox extends StatelessWidget {
   final bool isYes;
 
@@ -472,19 +472,31 @@ class _FeedbackBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = isYes ? _feedbackRedBg : _feedbackGreenBg;
-    final borderColor = isYes ? _feedbackRedBorder : _feedbackGreenBorder;
-    final accentColor = isYes ? _feedbackRedAccent : _feedbackGreenAccent;
-    final textColor = isYes ? _feedbackRedText : _feedbackGreenText;
+    // Palet Feedback "Tidak" (Hijau Lembut)
+    const feedbackGreenBg = Color(0xFFEBF9EE);
+    const feedbackGreenBorder = Color(0xFFA3E2B8);
+    const feedbackGreenAccent = Color(0xFF2E7D32);
+    const feedbackGreenText = Color(0xFF1B5E20);
+
+    // Palet Feedback "Ya" (Rose Lembut)
+    const feedbackRedBg = Color(0xFFFFF1F4);
+    const feedbackRedBorder = Color(0xFFF0D9DE);
+    const feedbackRedAccent = Color(0xFFB5405E);
+    const feedbackRedText = Color(0xFF8B213E);
+
+    final bgColor = isYes ? feedbackRedBg : feedbackGreenBg;
+    final borderColor = isYes ? feedbackRedBorder : feedbackGreenBorder;
+    final accentColor = isYes ? feedbackRedAccent : feedbackGreenAccent;
+    final textColor = isYes ? feedbackRedText : feedbackGreenText;
     final textContent = isYes
-        ? 'Kamu menemukan perubahan atau benjolan pada payudara. Ini tidak selalu berarti kanker, tapi sebaiknya periksa lebih lanjut. Lakukan skrining sekarang untuk mengetahui tingkat risikonya'
+        ? 'Kamu menemukan perubahan atau benjolan pada payudara. Ini tidak selalu berarti kanker, tapi sebaiknya periksa lebih lanjut. Lakukan skrining sekarang untuk mengetahui tingkat risikonya.'
         : 'Tidak ditemukan benjolan atau perubahan pada pemeriksaan kali ini. Jangan lupa cek lagi bulan depan!';
 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: borderColor,
           width: 1,
@@ -494,21 +506,24 @@ class _FeedbackBox extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Garis aksen kiri 3px
+            // Garis aksen kiri 4px
             Container(
-              width: 3,
+              width: 4,
               color: accentColor,
             ),
             // Teks pesan feedback
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(10.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14.0,
+                  vertical: 12.0,
+                ),
                 child: Text(
                   textContent,
                   style: GoogleFonts.poppins(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: textColor,
-                    height: 1.4,
+                    height: 1.5,
                   ),
                 ),
               ),

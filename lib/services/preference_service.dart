@@ -144,16 +144,16 @@ class PreferenceService {
     }
 
     // 2. Sinkronkan ke Cloud Firestore jika terhubung dengan akun Firebase
-    final fbUser = FirebaseAuth.instance.currentUser;
-    if (fbUser != null) {
-      try {
+    try {
+      final fbUser = FirebaseAuth.instance.currentUser;
+      if (fbUser != null) {
         await FirebaseFirestore.instance
             .collection('users')
             .doc(fbUser.uid)
             .set(user.toMap(), SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('[PreferenceService] Gagal simpan user ke Firestore: $e');
       }
+    } catch (e) {
+      debugPrint('[PreferenceService] Gagal simpan user ke Firestore: $e');
     }
   }
 

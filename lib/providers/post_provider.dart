@@ -120,6 +120,13 @@ class PostProvider extends ChangeNotifier {
   /// Alias postingan untuk admin (termasuk yang dilaporkan)
   List<Post> get postingan => _posts;
 
+  /// Daftar postingan komunitas yang aktif (tidak terhapus)
+  List<Post> get daftarPostingan =>
+      _posts.where((p) => !p.isDeleted).toList();
+
+  /// Jumlah seluruh postingan di CommunityService
+  int get jumlahPostingan => daftarPostingan.length;
+
   /// Daftar laporan pending dari koleksi community_reports
   List<CommunityReport> get pendingReports => _pendingReports;
 
@@ -173,6 +180,12 @@ class PostProvider extends ChangeNotifier {
       _currentUser = await CommunityFirestoreService.getCurrentAppUser();
       notifyListeners();
     } catch (_) {}
+  }
+
+  /// Memuat ulang komunitas (bila dipicu oleh pull-to-refresh)
+  Future<void> refresh() async {
+    await refreshUser();
+    notifyListeners();
   }
 
   // ─── Post Lookup ──────────────────────────────────────────────────────────

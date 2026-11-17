@@ -233,16 +233,38 @@ class NotifikasiKemoService {
     final String jamStr = DateFormat('HH:mm').format(jadwal.waktu);
     final String payloadData = jadwal.id.toString();
 
-    // 1. Notifikasi Pengingat (30 menit sebelumnya)
-    final waktuPengingat = jadwal.waktu.subtract(const Duration(minutes: 30));
+    // 1. Notifikasi Pengingat (disesuaikan dengan preferensi pengingat)
+    Duration? reminderOffset;
+    String reminderText = 'sebentar lagi';
+    final p = jadwal.pengingat.toLowerCase();
+    if (p.contains('1 hari') || p.contains('24 jam')) {
+      reminderOffset = const Duration(days: 1);
+      reminderText = '1 hari lagi';
+    } else if (p.contains('12 jam')) {
+      reminderOffset = const Duration(hours: 12);
+      reminderText = '12 jam lagi';
+    } else if (p.contains('3 jam')) {
+      reminderOffset = const Duration(hours: 3);
+      reminderText = '3 jam lagi';
+    } else if (p.contains('tidak') || p.contains('none')) {
+      reminderOffset = null;
+    } else {
+      // Default: 30 menit
+      reminderOffset = const Duration(minutes: 30);
+      reminderText = '30 menit lagi';
+    }
+
+    final waktuPengingat = reminderOffset != null
+        ? jadwal.waktu.subtract(reminderOffset)
+        : null;
     bool pengingatDilewati = false;
 
-    if (waktuPengingat.isAfter(now)) {
+    if (waktuPengingat != null && waktuPengingat.isAfter(now)) {
       const AndroidNotificationDetails androidReminderDetails =
           AndroidNotificationDetails(
         'pengingat_kemo_channel',
         'Pengingat Kemoterapi',
-        channelDescription: 'Pengingat 30 menit sebelum jadwal kemoterapi dimulai',
+        channelDescription: 'Pengingat sebelum jadwal kemoterapi dimulai',
         importance: Importance.high,
         priority: Priority.high,
         playSound: true,
@@ -264,8 +286,8 @@ class NotifikasiKemoService {
 
       await _plugin.zonedSchedule(
         id: _idPengingat(jadwal.id),
-        title: 'Pengingat Kemoterapi',
-        body: '30 menit lagi jadwal kemoterapi Anda pukul $jamStr.',
+        title: 'Pengingat ${jadwal.tindakan}',
+        body: '$reminderText: ${jadwal.tindakan} Anda pukul $jamStr.',
         scheduledDate: tz.TZDateTime.from(waktuPengingat, tz.local),
         notificationDetails: reminderDetails,
         androidScheduleMode: scheduleMode,
@@ -273,7 +295,7 @@ class NotifikasiKemoService {
       );
     } else {
       pengingatDilewati = true;
-      debugPrint('[NotifikasiKemoService] Waktu kurang dari 30 menit, pengingat dilewati.');
+      debugPrint('[NotifikasiKemoService] Waktu pengingat sudah lewat atau tidak diaktifkan.');
     }
 
     // 2. Notifikasi Alarm (Tepat pada waktu jadwal)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/jadwal_kemo_model.dart';
@@ -6,14 +7,14 @@ import '../services/jadwal_kemo_service.dart';
 
 /// Palet warna bersama untuk modul Jadwal Kemoterapi B-Care
 class JadwalKemoColors {
-  static const Color primaryPink = Color(0xFFD9536B);
-  static const Color maroonDark = Color(0xFFBD4560);
-  static const Color headerGradientStart = Color(0xFFE86980);
-  static const Color headerGradientEnd = Color(0xFFD9536B);
-  static const Color calendarCardBg = Color(0xFFFFEEF2);
-  static const Color weekendCellBg = Color(0xFFF7E2D6);
-  static const Color textDark = Color(0xFF222222);
-  static const Color textGrey = Color(0xFF757575);
+  static const Color primaryPink = Color(0xFFB5405E);
+  static const Color maroonDark = Color(0xFFB5405E);
+  static const Color headerGradientStart = Color(0xFFF0708F);
+  static const Color headerGradientEnd = Color(0xFFB5405E);
+  static const Color calendarCardBg = Color(0xFFFFE3EA);
+  static const Color weekendCellBg = Color(0xFFFDECEC);
+  static const Color textDark = Color(0xFF3A3A3A);
+  static const Color textGrey = Color(0xFF8A8A8A);
 }
 
 /// Helper bersama untuk operasi Jadwal Kemoterapi
@@ -47,29 +48,29 @@ class JadwalKemoHelper {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: JadwalKemoColors.primaryPink,
+              primary: Color(0xFFB5405E),
               onPrimary: Colors.white,
               surface: Colors.white,
-              onSurface: JadwalKemoColors.textDark,
+              onSurface: Color(0xFF3A3A3A),
             ),
             timePickerTheme: TimePickerThemeData(
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              dialHandColor: JadwalKemoColors.primaryPink,
-              dialBackgroundColor: const Color(0xFFF4F4F6),
+              dialHandColor: const Color(0xFFB5405E),
+              dialBackgroundColor: const Color(0xFFFFF8FA),
               hourMinuteColor: WidgetStateColor.resolveWith((states) =>
                   states.contains(WidgetState.selected)
-                      ? JadwalKemoColors.primaryPink
-                      : const Color(0xFFEFEFF2)),
+                      ? const Color(0xFFB5405E)
+                      : const Color(0xFFFFE3EA)),
               hourMinuteTextColor: WidgetStateColor.resolveWith((states) =>
                   states.contains(WidgetState.selected)
                       ? Colors.white
-                      : JadwalKemoColors.textDark),
-              entryModeIconColor: JadwalKemoColors.primaryPink,
-              helpTextStyle: const TextStyle(
+                      : const Color(0xFF3A3A3A)),
+              entryModeIconColor: const Color(0xFFB5405E),
+              helpTextStyle: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: JadwalKemoColors.primaryPink,
+                color: const Color(0xFFB5405E),
               ),
             ),
           ),
@@ -96,35 +97,48 @@ class JadwalKemoHelper {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(result.pesan),
-        backgroundColor: result.sukses ? JadwalKemoColors.maroonDark : Colors.red.shade700,
+        backgroundColor: result.sukses ? const Color(0xFFB5405E) : const Color(0xFFD32F2F),
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  /// Menghapus jadwal dengan dialog konfirmasi
+  /// Menghapus jadwal dengan dialog konfirmasi bergaya radius 20, tombol pill, tombol hapus merah
   static Future<void> handleHapusJadwal(BuildContext context, JadwalKemo jadwal) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Hapus Jadwal?', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Text(
-          'Apakah Anda yakin ingin menghapus jadwal kemoterapi pukul ${DateFormat('HH:mm').format(jadwal.waktu)} ${DateFormat('d MMMM yyyy', 'id_ID').format(jadwal.waktu)}? Alarm dan pengingat akan dibatalkan.',
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Hapus Jadwal?',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 17, color: const Color(0xFF3A3A3A)),
         ),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus jadwal "${jadwal.tindakan}" pukul ${DateFormat('HH:mm').format(jadwal.waktu)} ${DateFormat('d MMMM yyyy', 'id_ID').format(jadwal.waktu)}? Alarm dan pengingat akan dibatalkan.',
+          style: GoogleFonts.poppins(fontSize: 13.5, color: const Color(0xFF4A4A4A), height: 1.45),
+        ),
+        actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal', style: TextStyle(color: JadwalKemoColors.textGrey)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF8A8A8A),
+              side: const BorderSide(color: Color(0xFFF0D9DE)),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            ),
+            child: Text('Batal', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: JadwalKemoColors.primaryPink,
+              backgroundColor: const Color(0xFFD32F2F),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             ),
-            child: const Text('Hapus'),
+            child: Text('Hapus', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -137,7 +151,7 @@ class JadwalKemoHelper {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Jadwal dan alarm berhasil dihapus'),
-            backgroundColor: JadwalKemoColors.maroonDark,
+            backgroundColor: Color(0xFFB5405E),
             behavior: SnackBarBehavior.floating,
           ),
         );

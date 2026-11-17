@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/jadwal_kemo_model.dart';
 import 'calendar_kemo_service.dart';
 import 'notifikasi_kemo_service.dart';
+import 'preference_service.dart';
 
 /// Hasil operasi penambahan / pengubahan jadwal
 class OperasiJadwalResult {
@@ -25,7 +28,7 @@ class OperasiJadwalResult {
 /// Service ChangeNotifier untuk mengelola daftar jadwal kemoterapi,
 /// sinkronisasi SharedPreferences, dan integrasi NotifikasiKemoService serta CalendarKemoService.
 class JadwalKemoService extends ChangeNotifier {
-  static const String _storageKey = 'bcare_jadwal_kemo_data';
+  static const String _defaultStorageKey = 'bcare_jadwal_kemo_data';
 
   final NotifikasiKemoService _notifikasiService;
   final CalendarKemoService _calendarService;
@@ -47,13 +50,43 @@ class JadwalKemoService extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
 
+  /// Kunci penyimpanan lokal per-pengguna untuk isolasi akun
+  Future<String> _getEffectiveStorageKey() async {
+    try {
+      if (Firebase.apps.isNotEmpty) {
+        final user = FirebaseAuth.instance.currentUser;
+        if (user != null && user.uid.isNotEmpty) {
+          return 'bcare_jadwal_kemo_data_${user.uid}';
+        }
+      }
+    } catch (_) {}
+    try {
+      final email = PreferenceService.instance.currentUser.email;
+      if (email.isNotEmpty && email != 'user@example.com') {
+        return 'bcare_jadwal_kemo_data_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
+      }
+    } catch (_) {}
+    return _defaultStorageKey;
+  }
+
+  /// Memuat ulang data pengguna aktif (misal setelah login/logout)
+  Future<void> reloadUserData() async {
+    await _muatDataDanJadwalkanUlang();
+  }
+
   /// Memuat data dari SharedPreferences dan menjadwalkan ulang notifikasi masa depan
   Future<void> _muatDataDanJadwalkanUlang() async {
     _isLoading = true;
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final String? rawJson = prefs.getString(_storageKey);
+      final key = await _getEffectiveStorageKey();
+      String? rawJson = prefs.getString(key);
+
+      // Fallback ke default key jika belum pernah ada data per user
+      if ((rawJson == null || rawJson.isEmpty) && key != _defaultStorageKey) {
+        rawJson = prefs.getString(_defaultStorageKey);
+      }
 
       final List<JadwalKemo> loaded = [];
       if (rawJson != null && rawJson.isNotEmpty) {
@@ -71,7 +104,7 @@ class JadwalKemoService extends ChangeNotifier {
       // Jadwalkan ulang semua jadwal tersimpan yang masih di masa depan
       final now = DateTime.now();
       for (final jadwal in loaded) {
-        if (jadwal.waktu.isAfter(now)) {
+        if (jadwal.waktu.isAfter(now) && jadwal.status != 'Dibatalkan' && jadwal.status != 'Selesai') {
           await _notifikasiService.jadwalkanNotifikasi(jadwal);
         }
       }
@@ -83,12 +116,13 @@ class JadwalKemoService extends ChangeNotifier {
     }
   }
 
-  /// Menyimpan daftar jadwal aktif ke SharedPreferences
+  /// Menyimpan daftar jadwal aktif ke SharedPreferences pengguna
   Future<void> _simpanKeStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final key = await _getEffectiveStorageKey();
       final listMap = _daftarJadwal.map((j) => j.toJson()).toList();
-      await prefs.setString(_storageKey, jsonEncode(listMap));
+      await prefs.setString(key, jsonEncode(listMap));
     } catch (e) {
       debugPrint('[JadwalKemoService] Gagal menyimpan ke SharedPreferences: $e');
     }
@@ -106,7 +140,13 @@ class JadwalKemoService extends ChangeNotifier {
   /// Menambahkan jadwal kemoterapi baru
   Future<OperasiJadwalResult> tambahJadwal(
     DateTime waktu, {
+    String? tindakan,
     String? catatan,
+    String? rumahSakit,
+    String? alamatFaskes,
+    String? kontakFaskes,
+    String? status,
+    String? pengingat,
   }) async {
     final now = DateTime.now();
 
@@ -136,7 +176,13 @@ class JadwalKemoService extends ChangeNotifier {
     final newJadwal = JadwalKemo(
       id: _generateUniqueId(),
       waktu: waktu,
+      tindakan: (tindakan != null && tindakan.trim().isNotEmpty) ? tindakan.trim() : 'Sesi Kemoterapi',
       catatan: catatan,
+      rumahSakit: rumahSakit,
+      alamatFaskes: alamatFaskes,
+      kontakFaskes: kontakFaskes,
+      status: status ?? 'Akan datang',
+      pengingat: pengingat ?? '30 Menit Sebelumnya',
     );
 
     _daftarJadwal.add(newJadwal);
@@ -144,15 +190,18 @@ class JadwalKemoService extends ChangeNotifier {
     await _simpanKeStorage();
     notifyListeners();
 
-    // Jadwalkan notifikasi
-    final notifResult = await _notifikasiService.jadwalkanNotifikasi(newJadwal);
+    // Jadwalkan notifikasi jika status tidak dibatalkan / selesai dan pengingat aktif
+    JadwalNotifikasiResult? notifResult;
+    if (newJadwal.status != 'Dibatalkan' && newJadwal.status != 'Selesai' && newJadwal.pengingat != 'Tidak Ada') {
+      notifResult = await _notifikasiService.jadwalkanNotifikasi(newJadwal);
+    }
 
     // Sinkronisasi ke Kalender Perangkat (best-effort, tidak membatalkan jadwal jika gagal)
     String? createdEventId;
     try {
       createdEventId = await _calendarService.createEvent(
         waktu: newJadwal.waktu,
-        catatan: newJadwal.catatan,
+        catatan: '${newJadwal.tindakan}${newJadwal.rumahSakit != null ? ' di ${newJadwal.rumahSakit}' : ''}\n${newJadwal.catatan ?? ''}',
       );
       if (createdEventId != null) {
         final index = _daftarJadwal.indexWhere((j) => j.id == newJadwal.id);
@@ -174,7 +223,7 @@ class JadwalKemoService extends ChangeNotifier {
 
     return OperasiJadwalResult(
       sukses: true,
-      pesan: notifResult.pesan ?? 'Jadwal berhasil ditambahkan',
+      pesan: notifResult?.pesan ?? 'Jadwal berhasil ditambahkan',
       jadwal: finalJadwal,
       notifikasiResult: notifResult,
       calendarEventId: createdEventId,
@@ -185,10 +234,16 @@ class JadwalKemoService extends ChangeNotifier {
   Future<OperasiJadwalResult> ubahJadwal(
     int id,
     DateTime waktuBaru, {
+    String? tindakanBaru,
     String? catatanBaru,
+    String? rumahSakitBaru,
+    String? alamatFaskesBaru,
+    String? kontakFaskesBaru,
+    String? statusBaru,
+    String? pengingatBaru,
   }) async {
     final now = DateTime.now();
-    if (waktuBaru.isBefore(now)) {
+    if (waktuBaru.isBefore(now) && statusBaru != 'Selesai') {
       return const OperasiJadwalResult(
         sukses: false,
         pesan: 'Waktu sudah lewat',
@@ -226,7 +281,13 @@ class JadwalKemoService extends ChangeNotifier {
 
     final updatedJadwal = _daftarJadwal[index].copyWith(
       waktu: waktuBaru,
-      catatan: catatanBaru,
+      tindakan: tindakanBaru ?? _daftarJadwal[index].tindakan,
+      catatan: catatanBaru ?? _daftarJadwal[index].catatan,
+      rumahSakit: rumahSakitBaru ?? _daftarJadwal[index].rumahSakit,
+      alamatFaskes: alamatFaskesBaru ?? _daftarJadwal[index].alamatFaskes,
+      kontakFaskes: kontakFaskesBaru ?? _daftarJadwal[index].kontakFaskes,
+      status: statusBaru ?? _daftarJadwal[index].status,
+      pengingat: pengingatBaru ?? _daftarJadwal[index].pengingat,
     );
 
     _daftarJadwal[index] = updatedJadwal;
@@ -234,8 +295,11 @@ class JadwalKemoService extends ChangeNotifier {
     await _simpanKeStorage();
     notifyListeners();
 
-    // Jadwalkan notifikasi baru
-    final notifResult = await _notifikasiService.jadwalkanNotifikasi(updatedJadwal);
+    // Jadwalkan notifikasi baru jika aktif
+    JadwalNotifikasiResult? notifResult;
+    if (updatedJadwal.status != 'Dibatalkan' && updatedJadwal.status != 'Selesai' && updatedJadwal.pengingat != 'Tidak Ada') {
+      notifResult = await _notifikasiService.jadwalkanNotifikasi(updatedJadwal);
+    }
 
     // Sinkronisasi pembaruan ke Kalender Perangkat (best-effort)
     String? newEventId;
@@ -243,7 +307,7 @@ class JadwalKemoService extends ChangeNotifier {
       newEventId = await _calendarService.updateEvent(
         calendarEventId: oldCalendarEventId,
         waktuBaru: updatedJadwal.waktu,
-        catatanBaru: updatedJadwal.catatan,
+        catatanBaru: '${updatedJadwal.tindakan}${updatedJadwal.rumahSakit != null ? ' di ${updatedJadwal.rumahSakit}' : ''}\n${updatedJadwal.catatan ?? ''}',
       );
       if (newEventId != null && newEventId != oldCalendarEventId) {
         final curIdx = _daftarJadwal.indexWhere((j) => j.id == id);
@@ -265,11 +329,31 @@ class JadwalKemoService extends ChangeNotifier {
 
     return OperasiJadwalResult(
       sukses: true,
-      pesan: notifResult.pesan ?? 'Jadwal berhasil diperbarui',
+      pesan: notifResult?.pesan ?? 'Jadwal berhasil diperbarui',
       jadwal: finalJadwal,
       notifikasiResult: notifResult,
       calendarEventId: newEventId ?? oldCalendarEventId,
     );
+  }
+
+  /// Mengubah status jadwal (misal: Selesai, Dibatalkan, Akan datang)
+  Future<bool> ubahStatusJadwal(int id, String statusBaru) async {
+    final index = _daftarJadwal.indexWhere((j) => j.id == id);
+    if (index == -1) return false;
+
+    if (statusBaru == 'Dibatalkan' || statusBaru == 'Selesai') {
+      await _notifikasiService.batalkanNotifikasi(id);
+    } else {
+      // Re-schedule jika kembali ke Akan datang
+      if (_daftarJadwal[index].waktu.isAfter(DateTime.now())) {
+        await _notifikasiService.jadwalkanNotifikasi(_daftarJadwal[index]);
+      }
+    }
+
+    _daftarJadwal[index] = _daftarJadwal[index].copyWith(status: statusBaru);
+    await _simpanKeStorage();
+    notifyListeners();
+    return true;
   }
 
   /// Menghapus jadwal dan membatalkan kedua notifikasinya serta event kalender

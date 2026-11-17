@@ -13,6 +13,15 @@ class ArtikelService extends ChangeNotifier {
   List<ArtikelModel> get artikelDipublikasikan =>
       _daftarArtikel.where((a) => a.status == 'Dipublikasikan').toList();
 
+  /// Jumlah artikel dengan status 'Dipublikasikan'
+  int get jumlahDipublikasikan =>
+      daftarArtikel.where((a) => a.status == 'Dipublikasikan').length;
+
+  /// Memuat ulang listener (bila dipicu oleh pull-to-refresh)
+  Future<void> refresh() async {
+    notifyListeners();
+  }
+
   /// Menambah artikel baru ke daftar
   void tambahArtikel(ArtikelModel artikel) {
     _daftarArtikel.insert(0, artikel);

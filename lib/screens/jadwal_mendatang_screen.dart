@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/jadwal_kemo_model.dart';
 import '../services/jadwal_kemo_service.dart';
 import '../utils/jadwal_kemo_helper.dart';
 import '../widgets/schedule_card.dart';
+import '../widgets/skrining_blob_background.dart';
 
 /// Halaman "Jadwal Mendatang" (Screen B)
 /// Menampilkan daftar jadwal kemoterapi mendatang (hari ini dan masa depan),
-/// dikelompokkan berdasarkan tanggal dengan header bahasa Indonesia.
+/// dikelompokkan berdasarkan tanggal dengan desain selaras B-CARE.
 class JadwalMendatangScreen extends StatelessWidget {
   const JadwalMendatangScreen({super.key});
+
+  static const Color _primary = Color(0xFFB5405E);
+  static const Color _primarySoft = Color(0xFFF0708F);
+  static const Color _tint = Color(0xFFFFE3EA);
+  static const Color _border = Color(0xFFF0D9DE);
+  static const Color _textTitle = Color(0xFF3A3A3A);
+  static const Color _textMuted = Color(0xFF8A8A8A);
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +27,7 @@ class JadwalMendatangScreen extends StatelessWidget {
     final now = DateTime.now();
     final timezoneLabel = JadwalKemoHelper.getTimezoneLabel();
 
-    // Saring hanya jadwal hari ini dan yang akan datang (hide past schedules)
+    // Saring hanya jadwal hari ini dan yang akan datang
     final upcomingJadwal = jadwalService.daftarJadwal
         .where((j) => !j.waktu.isBefore(now))
         .toList()
@@ -35,141 +44,103 @@ class JadwalMendatangScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          // Header Gradient Melengkung Khas B-Care
-          _buildCurvedHeader(context),
-
-          // Konten Daftar Jadwal Mendatang
-          Expanded(
-            child: upcomingJadwal.isEmpty
-                ? _buildEmptyState(context)
-                : SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Label Bulan (Sesuai Reference Screen B)
-                        _buildMonthLabelBanner(currentMonthStr, upcomingJadwal.length),
-
-                        const SizedBox(height: 16),
-
-                        // Judul Section "Jadwal Mendatang"
-                        const Text(
-                          'Jadwal Mendatang',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: JadwalKemoColors.textDark,
+      body: SkriningBlobBackground(
+        variant: SkriningBlobVariant.opening,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header bar: Tombol Back Bulat Solid `#F0708F` & Judul
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                child: Row(
+                  children: [
+                    InkWell(
+                      onTap: () => Navigator.of(context).pop(),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _primarySoft,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: _primary.withValues(alpha: 0.20),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.chevron_left_rounded,
+                            size: 26,
+                            color: Colors.white,
                           ),
                         ),
-
-                        const SizedBox(height: 12),
-
-                        // Grup Jadwal per Tanggal
-                        ...groupedByDate.entries.map((entry) {
-                          final dateKey = entry.key;
-                          final listOnDate = entry.value;
-                          final bool isToday = dateKey.year == now.year &&
-                              dateKey.month == now.month &&
-                              dateKey.day == now.day;
-
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 16.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Header Tanggal (contoh: "Sabtu, 4 Oktober")
-                                _buildDateGroupHeader(dateKey, isToday),
-
-                                const SizedBox(height: 8),
-
-                                // Kartu-kartu Jadwal pada tanggal tersebut
-                                ...listOnDate.map((jadwal) {
-                                  return ScheduleCard(
-                                    jadwal: jadwal,
-                                    timezoneLabel: timezoneLabel,
-                                    onTap: () => JadwalKemoHelper.handleEditJadwal(context, jadwal),
-                                    onEdit: () => JadwalKemoHelper.handleEditJadwal(context, jadwal),
-                                    onDelete: () => JadwalKemoHelper.handleHapusJadwal(context, jadwal),
-                                  );
-                                }),
-                              ],
-                            ),
-                          );
-                        }),
-                      ],
+                      ),
                     ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 1. AppBar Gradient Pink Melengkung dengan Back Button Bulat Putih
-  Widget _buildCurvedHeader(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            JadwalKemoColors.headerGradientStart,
-            JadwalKemoColors.headerGradientEnd,
-          ],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Row(
-            children: [
-              // Tombol Back Bulat Putih dengan Panah Pink
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.12),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                    const SizedBox(width: 14),
+                    Text(
+                      'Jadwal Mendatang',
+                      style: GoogleFonts.poppins(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: _primary,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.chevron_left_rounded,
-                      color: JadwalKemoColors.maroonDark,
-                      size: 28,
-                    ),
-                  ),
+                  ],
                 ),
               ),
 
-              const SizedBox(width: 14),
+              // Konten Daftar
+              Expanded(
+                child: upcomingJadwal.isEmpty
+                    ? _buildEmptyState(context)
+                    : SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Label Banner Bulan
+                            _buildMonthLabelBanner(currentMonthStr, upcomingJadwal.length),
 
-              // Judul Layar
-              const Expanded(
-                child: Text(
-                  'Jadwal Mendatang',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
+                            const SizedBox(height: 18),
+
+                            // Grup Jadwal per Tanggal
+                            ...groupedByDate.entries.map((entry) {
+                              final dateKey = entry.key;
+                              final listOnDate = entry.value;
+                              final bool isToday = dateKey.year == now.year &&
+                                  dateKey.month == now.month &&
+                                  dateKey.day == now.day;
+
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 16.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildDateGroupHeader(dateKey, isToday),
+                                    const SizedBox(height: 8),
+                                    ...listOnDate.map((jadwal) {
+                                      return ScheduleCard(
+                                        jadwal: jadwal,
+                                        timezoneLabel: timezoneLabel,
+                                        onTap: () => JadwalKemoHelper.handleEditJadwal(context, jadwal),
+                                        onEdit: () => JadwalKemoHelper.handleEditJadwal(context, jadwal),
+                                        onDelete: () => JadwalKemoHelper.handleHapusJadwal(context, jadwal),
+                                      );
+                                    }),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
               ),
             ],
           ),
@@ -178,18 +149,14 @@ class JadwalMendatangScreen extends StatelessWidget {
     );
   }
 
-  /// Banner Label Bulan (Screen B reference: bulan label di atas daftar)
   Widget _buildMonthLabelBanner(String monthStr, int totalCount) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: JadwalKemoColors.calendarCardBg,
+        color: _tint,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFFFFD4DC),
-          width: 1,
-        ),
+        border: Border.all(color: _border, width: 1),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -199,15 +166,15 @@ class JadwalMendatangScreen extends StatelessWidget {
               const Icon(
                 Icons.calendar_month_rounded,
                 size: 20,
-                color: JadwalKemoColors.primaryPink,
+                color: _primary,
               ),
               const SizedBox(width: 8),
               Text(
                 monthStr,
-                style: const TextStyle(
-                  fontSize: 15,
+                style: GoogleFonts.poppins(
+                  fontSize: 14.5,
                   fontWeight: FontWeight.bold,
-                  color: JadwalKemoColors.textDark,
+                  color: _textTitle,
                 ),
               ),
             ],
@@ -220,10 +187,10 @@ class JadwalMendatangScreen extends StatelessWidget {
             ),
             child: Text(
               '$totalCount Jadwal',
-              style: const TextStyle(
-                fontSize: 12,
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
                 fontWeight: FontWeight.bold,
-                color: JadwalKemoColors.primaryPink,
+                color: _primary,
               ),
             ),
           ),
@@ -232,7 +199,6 @@ class JadwalMendatangScreen extends StatelessWidget {
     );
   }
 
-  /// Header Grup Tanggal (misal: "Sabtu, 4 Oktober")
   Widget _buildDateGroupHeader(DateTime dateKey, bool isToday) {
     final String formattedDate = DateFormat('EEEE, d MMMM', 'id_ID').format(dateKey);
 
@@ -244,17 +210,17 @@ class JadwalMendatangScreen extends StatelessWidget {
             width: 8,
             height: 8,
             decoration: const BoxDecoration(
-              color: JadwalKemoColors.primaryPink,
+              color: _primary,
               shape: BoxShape.circle,
             ),
           ),
           const SizedBox(width: 8),
           Text(
             formattedDate,
-            style: const TextStyle(
-              fontSize: 15,
+            style: GoogleFonts.poppins(
+              fontSize: 14.5,
               fontWeight: FontWeight.bold,
-              color: JadwalKemoColors.textDark,
+              color: _textTitle,
             ),
           ),
           if (isToday) ...[
@@ -262,19 +228,16 @@ class JadwalMendatangScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: JadwalKemoColors.calendarCardBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFFFFD4DC),
-                  width: 1,
-                ),
+                color: const Color(0xFFFFF3E0),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFFE0B2), width: 1),
               ),
-              child: const Text(
+              child: Text(
                 'Hari Ini',
-                style: TextStyle(
-                  fontSize: 11,
+                style: GoogleFonts.poppins(
+                  fontSize: 10.5,
                   fontWeight: FontWeight.bold,
-                  color: JadwalKemoColors.primaryPink,
+                  color: const Color(0xFFF5A623),
                 ),
               ),
             ),
@@ -284,7 +247,6 @@ class JadwalMendatangScreen extends StatelessWidget {
     );
   }
 
-  /// Tampilan jika tidak ada jadwal mendatang
   Widget _buildEmptyState(BuildContext context) {
     return Center(
       child: Padding(
@@ -293,49 +255,48 @@ class JadwalMendatangScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 84,
-              height: 84,
+              width: 72,
+              height: 72,
               decoration: const BoxDecoration(
-                color: JadwalKemoColors.calendarCardBg,
+                color: _tint,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.event_note_rounded,
-                size: 44,
-                color: JadwalKemoColors.primaryPink,
+                size: 36,
+                color: _primary,
               ),
             ),
-            const SizedBox(height: 20),
-            const Text(
+            const SizedBox(height: 18),
+            Text(
               'Belum Ada Jadwal Mendatang',
-              style: TextStyle(
-                fontSize: 18,
+              style: GoogleFonts.poppins(
+                fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: JadwalKemoColors.textDark,
+                color: _textTitle,
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
+            const SizedBox(height: 6),
+            Text(
               'Saat ini belum ada jadwal kemoterapi mendatang. Anda dapat menambahkan jadwal baru melalui kalender utama.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                color: JadwalKemoColors.textGrey,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: _textMuted,
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              icon: const Icon(Icons.arrow_back_rounded, size: 16),
               label: const Text('Kembali ke Kalender'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: JadwalKemoColors.primaryPink,
-                side: const BorderSide(color: JadwalKemoColors.primaryPink),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
               ),
             ),
           ],

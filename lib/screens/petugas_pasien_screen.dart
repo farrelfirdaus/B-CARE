@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/pasien_skrining_data.dart';
 import '../models/pasien_skrining_model.dart';
+import '../services/pasien_skrining_service.dart';
 import 'petugas_pasien_detail_screen.dart';
 
 /// Opsi pilihan filter status skrining
@@ -32,19 +33,25 @@ class _PetugasPasienScreenState extends State<PetugasPasienScreen> {
     _searchController.addListener(() {
       setState(() {});
     });
+    PasienSkriningService.instance.addListener(_onDataChanged);
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    PasienSkriningService.instance.removeListener(_onDataChanged);
     super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (mounted) setState(() {});
   }
 
   /// Filter gabungan antara pencarian nama pasien & chip filter status
   List<PasienSkriningModel> get _filteredList {
     final query = _searchController.text.trim().toLowerCase();
 
-    return pasienSkriningDummyList.where((pasien) {
+    return PasienSkriningService.instance.semuaPasien.where((pasien) {
       // Filter teks nama (case-insensitive, contains)
       final matchesQuery =
           query.isEmpty || pasien.nama.toLowerCase().contains(query);

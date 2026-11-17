@@ -9,6 +9,7 @@ import '../models/artikel_model.dart';
 import '../models/post.dart';
 import '../models/skrining_model.dart';
 import '../providers/post_provider.dart';
+import '../services/artikel_service.dart';
 import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_avatar.dart';
@@ -229,7 +230,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final forumPosts = postProvider != null
         ? postProvider.posts.where((p) => !p.isDeleted && p.isVisible).take(3).toList()
         : getInitialMockPosts().where((p) => !p.isDeleted && p.isVisible).take(3).toList();
-    final articles = artikelList.take(4).toList();
+    ArtikelService? artikelService;
+    try {
+      artikelService = Provider.of<ArtikelService>(context);
+    } catch (_) {}
+    final articles = (artikelService != null
+            ? artikelService.artikelDipublikasikan
+            : artikelList.where((a) => a.status == 'Dipublikasikan').toList())
+        .take(4)
+        .toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -511,67 +520,37 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// 4. 2 baris x 3 kolom Menu Grid: 85 x 85 dp, ikon 85-90% kartu, label 8 dp di bawah
+  // Warna pastel per kartu menu
+  static const List<Color> _menuCardColors = [
+    Color(0xFFFFECF0), // Skrining – pink
+    Color(0xFFE3F4FF), // Faskes – biru muda
+    Color(0xFFF3E8FF), // SADARI – lavender
+    Color(0xFFFFF8E1), // Edukasi – kuning muda
+    Color(0xFFE8F5E9), // Komunitas – hijau muda
+    Color(0xFFFFF3E0), // Jadwal Kemo – oranye muda
+  ];
+  static const List<Color> _menuCardBorder = [
+    Color(0xFFF8C8D4), // Skrining
+    Color(0xFFB8DDF5), // Faskes
+    Color(0xFFD8C0F0), // SADARI
+    Color(0xFFF5E4A0), // Edukasi
+    Color(0xFFA8D8AA), // Komunitas
+    Color(0xFFF5D8A0), // Jadwal Kemo
+  ];
+
+  /// 4. 2 baris x 3 kolom Menu Grid: 95 x 95 dp, ikon besar, label 8 dp di bawah, animasi scale
   Widget _buildMenuGrid() {
     final row1 = _menuItems.sublist(0, 3);
     final row2 = _menuItems.sublist(3, 6);
 
-    Widget buildMenuItem(MainMenuItem item) {
-      return SizedBox(
-        width: 85,
-        child: InkWell(
-          onTap: () => _onMenuItemTapped(item.title),
-          borderRadius: BorderRadius.circular(14),
-          child: Column(
-            children: [
-              Container(
-                width: 85,
-                height: 85,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFFFF6F7), Color(0xFFFFEAEE)],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFF6DCE2), width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primary.withValues(alpha: 0.12),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.all(6),
-                child: Image.asset(
-                  item.iconAsset,
-                  fit: BoxFit.contain,
-                  errorBuilder: (ctx, err, stack) => const Icon(
-                    Icons.favorite,
-                    color: _primary,
-                    size: 40,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: 85,
-                child: Text(
-                  item.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _menuLabel,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    Widget buildMenuItem(MainMenuItem item, int globalIndex) {
+      final bgColor = _menuCardColors[globalIndex];
+      final borderColor = _menuCardBorder[globalIndex];
+      return _AnimatedMenuCard(
+        item: item,
+        bgColor: bgColor,
+        borderColor: borderColor,
+        onTap: () => _onMenuItemTapped(item.title),
       );
     }
 
@@ -580,13 +559,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: row1.map(buildMenuItem).toList(),
+          children: List.generate(3, (i) => buildMenuItem(row1[i], i)),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: row2.map(buildMenuItem).toList(),
+          children: List.generate(3, (i) => buildMenuItem(row2[i], i + 3)),
         ),
       ],
     );
@@ -795,91 +774,103 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Widget _buildEmptyRiwayatBanner() {
     return Container(
       width: double.infinity,
-      height: 81,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFFFF0F4),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFFFCDD7), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFBD4560).withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.asset(
-                'assets/images/banner_daun_pink.png',
-                fit: BoxFit.cover,
-                errorBuilder: (ctx, err, stack) => Image.asset(
-                  'assets/images/banner_daun_pink.png.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (c, e, s) => Container(
-                    color: const Color(0xFFFFF0F3),
-                  ),
-                ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Ilustrasi/ikon dekoratif
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFE4EC),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFFFB3C6), width: 1.5),
+            ),
+            child: const Center(
+              child: Icon(
+                Icons.favorite_border_rounded,
+                color: Color(0xFFBD4560),
+                size: 30,
               ),
             ),
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Belum Ada Riwayat Skrining',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _accentLink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Mulai skrining untuk mengetahui kondisi\nkesehatan payudaramu sejak dini.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.poppins(
+              fontSize: 11.5,
+              color: const Color(0xFF8A6570),
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 18),
+          InkWell(
+            onTap: () {
+              setState(() {
+                _selectedNavIndex = 1;
+              });
+            },
+            borderRadius: BorderRadius.circular(30),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFBD4560),
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFBD4560).withValues(alpha: 0.30),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Belum ada riwayat skrining',
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: _accentLink,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Mulai skrining sekarang untuk memantau kesehatan payudaramu!',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            color: const Color(0xFF6F6567),
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Mulai Skrining',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        _selectedNavIndex = 1;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      width: 89,
-                      height: 23,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _primary, width: 1),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'Mulai >',
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: _accentLink,
-                        ),
-                      ),
-                    ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Colors.white,
+                    size: 15,
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1346,6 +1337,96 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Widget animasi skala untuk kartu menu ───────────────────────────────────
+class _AnimatedMenuCard extends StatefulWidget {
+  final MainMenuItem item;
+  final Color bgColor;
+  final Color borderColor;
+  final VoidCallback onTap;
+
+  const _AnimatedMenuCard({
+    required this.item,
+    required this.bgColor,
+    required this.borderColor,
+    required this.onTap,
+  });
+
+  @override
+  State<_AnimatedMenuCard> createState() => _AnimatedMenuCardState();
+}
+
+class _AnimatedMenuCardState extends State<_AnimatedMenuCard>
+    with SingleTickerProviderStateMixin {
+  double _scale = 1.0;
+
+  void _onTapDown(TapDownDetails _) => setState(() => _scale = 0.93);
+  void _onTapUp(TapUpDetails _) => setState(() => _scale = 1.0);
+  void _onTapCancel() => setState(() => _scale = 1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: widget.onTap,
+      onTapDown: _onTapDown,
+      onTapUp: _onTapUp,
+      onTapCancel: _onTapCancel,
+      child: AnimatedScale(
+        scale: _scale,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: SizedBox(
+          width: 95,
+          child: Column(
+            children: [
+              Container(
+                width: 95,
+                height: 95,
+                decoration: BoxDecoration(
+                  color: widget.bgColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: widget.borderColor, width: 1.2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: widget.borderColor.withValues(alpha: 0.55),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.all(10),
+                child: Image.asset(
+                  widget.item.iconAsset,
+                  fit: BoxFit.contain,
+                  errorBuilder: (ctx, err, stack) => const Icon(
+                    Icons.favorite,
+                    color: Color(0xFFBD4560),
+                    size: 44,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 95,
+                child: Text(
+                  widget.item.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF4D4D4D),
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

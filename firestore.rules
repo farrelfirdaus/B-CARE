@@ -100,7 +100,27 @@ service cloud.firestore {
     // Koleksi profil pengguna
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && request.auth.uid == userId;
+      
+      // Admin hanya bisa mengubah dokumennya sendiri.
+      // Pengguna biasa dilarang mengubah atau menetapkan field role/peran.
+      allow create: if isAuthenticated() && request.auth.uid == userId &&
+        (
+          isAdmin() ||
+          (
+            (!('role' in request.resource.data) || request.resource.data.role == 'user') &&
+            (!('peran' in request.resource.data) || request.resource.data.peran == 'User')
+          )
+        );
+
+      allow update: if isAuthenticated() && request.auth.uid == userId &&
+        (
+          isAdmin() ||
+          (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'peran'])
+          )
+        );
+
+      allow delete: if false;
     }
 
     // Riwayat skrining mandiri pengguna

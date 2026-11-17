@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-
+import '../widgets/skrining_blob_background.dart';
+import 'skrining_screen.dart';
 import 'tips_screen.dart';
 
 /// Halaman Detail Edukasi Tips Pencegahan Kanker Payudara
+/// Desain selaras dengan B-CARE (Masuk, Skrining, Jadwal Kemo)
 class TipsDetailScreen extends StatelessWidget {
   final TipItem? tip;
   final String? title;
@@ -30,190 +32,309 @@ class TipsDetailScreen extends StatelessWidget {
       sectionTitle ?? tip?.sectionTitle ?? 'Tips sederhana';
   List<String> get effectivePoints => points ?? tip?.points ?? const [];
 
+  // Design tokens
+  static const Color _primary = Color(0xFFB5405E);
+  static const Color _primarySoft = Color(0xFFF0708F);
+  static const Color _border = Color(0xFFF0D9DE);
+  static const Color _tint = Color(0xFFFFE3EA);
+  static const Color _textTitle = Color(0xFF3A3A3A);
+  static const Color _textBody = Color(0xFF4A4A4A);
+  static const Color _disclaimerBg = Color(0xFFFFF1F4);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: _buildAppBar(context),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Ilustrasi Tips
-            SizedBox(
-              height: 200,
-              width: double.infinity,
-              child: Center(
-                child: Image.asset(
-                  effectiveImageAsset,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    final fallback = effectiveImageAsset.endsWith('.png')
-                        ? effectiveImageAsset.replaceAll('.png', '.jpeg')
-                        : effectiveImageAsset.replaceAll('.jpeg', '.png');
-                    return Image.asset(
-                      fallback,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Icon(
-                        Icons.broken_image,
-                        size: 70,
-                        color: Colors.grey,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
+      body: SkriningBlobBackground(
+        variant: SkriningBlobVariant.opening,
+        child: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Tombol Back Bulat Solid #F0708F (40px)
+                _buildBackButton(context),
+                const SizedBox(height: 16),
 
-            // Judul Tips
-            Text(
-              effectiveTitle,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF222222),
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Deskripsi Penjelasan
-            Text(
-              effectiveDescription,
-              textAlign: TextAlign.justify,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.normal,
-                color: const Color(0xFF4A4A4A),
-                height: 1.6,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Subjudul ("Tips sederhana" / "Perhatikan")
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                effectiveSectionTitle,
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFFD9536B),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Card / List Tips
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF7F8),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFF3CBD4), width: 1),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFD9536B).withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                // 2. Badge Kategori Pill Tint
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _tint,
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                ],
-              ),
-              child: Column(
-                children: effectivePoints.map((point) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          margin: const EdgeInsets.only(top: 6),
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFD9536B),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            point,
-                            style: GoogleFonts.poppins(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.normal,
-                              color: const Color(0xFF333333),
-                              height: 1.45,
-                            ),
-                          ),
-                        ),
-                      ],
+                  child: Text(
+                    'Tips Pencegahan',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _primary,
                     ),
-                  );
-                }).toList(),
-              ),
-            ),
+                  ),
+                ),
+                const SizedBox(height: 8),
 
-            const SizedBox(height: 36),
-          ],
+                // 3. Judul Besar Rata Kiri
+                Text(
+                  effectiveTitle,
+                  textAlign: TextAlign.start,
+                  style: GoogleFonts.poppins(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: _textTitle,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // 4. Ilustrasi Utama di Card Radius 20 dengan Shadow Rose Lembut
+                Container(
+                  width: double.infinity,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _border, width: 1),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _primary.withValues(alpha: 0.12),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(19),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Center(
+                        child: Image.asset(
+                          effectiveImageAsset,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) {
+                            final fallback = effectiveImageAsset.endsWith('.png')
+                                ? effectiveImageAsset.replaceAll('.png', '.jpeg')
+                                : effectiveImageAsset.replaceAll('.jpeg', '.png');
+                            return Image.asset(
+                              fallback,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(
+                                Icons.broken_image,
+                                size: 60,
+                                color: Colors.grey,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // 5. Paragraf Deskripsi Penjelasan Rata Kiri
+                Text(
+                  effectiveDescription,
+                  textAlign: TextAlign.start,
+                  style: GoogleFonts.poppins(
+                    fontSize: 15,
+                    fontWeight: FontWeight.normal,
+                    color: _textBody,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // 6. Subjudul Bagian Poin
+                Text(
+                  effectiveSectionTitle,
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: _primary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // 7. Card List Poin Tips
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7F8),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _border, width: 1),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _primary.withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: effectivePoints.map((point) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6.0),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.only(top: 7),
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: _primarySoft,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                point,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.normal,
+                                  color: _textBody,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // 8. Kotak Disclaimer
+                _buildDisclaimerBox(),
+                const SizedBox(height: 20),
+
+                // 9. Tombol Pill "Mulai Skrining Sekarang"
+                _buildCtaButton(context),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  /// Header pink dengan tombol back dan judul "Detail Edukasi"
-  PreferredSizeWidget _buildAppBar(BuildContext context) {
-    return AppBar(
-      backgroundColor: const Color(0xFFE5A4A6),
-      elevation: 0,
-      centerTitle: true,
-      automaticallyImplyLeading: false,
-      leadingWidth: 64,
-      leading: Center(
-        child: Padding(
-          padding: const EdgeInsets.only(left: 14.0),
-          child: InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.chevron_left_rounded,
-                color: Color(0xFFE5A4A6),
-                size: 28,
-              ),
+  /// Tombol back bulat solid #F0708F (40px, chevron putih 26px)
+  Widget _buildBackButton(BuildContext context) {
+    return InkWell(
+      onTap: () => Navigator.maybePop(context),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: _primarySoft,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: _primary.withValues(alpha: 0.20),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
+          ],
+        ),
+        child: const Center(
+          child: Icon(
+            Icons.chevron_left_rounded,
+            size: 26,
+            color: Colors.white,
           ),
         ),
       ),
-      title: Text(
-        'Detail Edukasi',
-        style: GoogleFonts.poppins(
-          color: Colors.white,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.3,
-        ),
+    );
+  }
+
+  /// Kotak Disclaimer #FFF1F4
+  Widget _buildDisclaimerBox() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _disclaimerBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _border, width: 1),
       ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: _primary.withValues(alpha: 0.12),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: const Center(
+              child: Icon(
+                Icons.info_outline_rounded,
+                color: _primary,
+                size: 16,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Informasi ini bersifat edukatif dan tidak menggantikan pemeriksaan atau saran dokter.',
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                color: _textBody,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tombol Pill CTA Skrining
+  Widget _buildCtaButton(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: ElevatedButton(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const SkriningScreen(showBackButton: true),
+            ),
+          );
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _primary,
+          foregroundColor: Colors.white,
+          elevation: 3,
+          shadowColor: _primary.withValues(alpha: 0.35),
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          'Mulai Skrining Sekarang',
+          style: GoogleFonts.poppins(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.2,
+          ),
+        ),
       ),
     );
   }

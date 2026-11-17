@@ -1,192 +1,324 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../data/treatment_data.dart';
-import '../widgets/edukasi_app_bar.dart';
+import '../widgets/skrining_blob_background.dart';
 import 'treatment_detail_screen.dart';
 
 /// Halaman Daftar Macam-Macam Pengobatan Kanker Payudara
+/// Desain selaras dengan B-CARE (Masuk, Skrining, Jadwal Kemo)
 class TreatmentScreen extends StatelessWidget {
   const TreatmentScreen({super.key});
+
+  // Design tokens
+  static const Color _primary = Color(0xFFB5405E);
+  static const Color _primarySoft = Color(0xFFF0708F);
+  static const Color _border = Color(0xFFF0D9DE);
+  static const Color _tint = Color(0xFFFFE3EA);
+  static const Color _textTitle = Color(0xFF3A3A3A);
+  static const Color _textBody = Color(0xFF4A4A4A);
+  static const Color _textMuted = Color(0xFF8A8A8A);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: const EdukasiAppBar(title: 'Edukasi'),
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        children: [
-          // Sub-header
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.0),
-            child: Text(
-              'Macam-macam pengobatan kanker\npayudara',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF222222),
-                height: 1.35,
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
+      body: SkriningBlobBackground(
+        variant: SkriningBlobVariant.opening,
+        child: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Tombol Back Bulat Solid #F0708F (40px)
+                _buildBackButton(context),
+                const SizedBox(height: 16),
 
-          // Grid/Wrap 5 item: Baris pertama 3 item, Baris kedua 2 item (center)
-          _buildTreatmentGrid(context),
-
-          const SizedBox(height: 36),
-
-          // Bagian Penjelasan Tujuan Pengobatan
-          _buildTujuanPengobatanSection(),
-
-          const SizedBox(height: 32),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTreatmentGrid(BuildContext context) {
-    final firstRowItems = treatmentList.take(3).toList();
-    final secondRowItems = treatmentList.skip(3).take(2).toList();
-
-    return Column(
-      children: [
-        // Baris 1: Operasi, Terapi obat, Radiologi
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: firstRowItems
-              .map((item) => _buildTreatmentItem(context, item))
-              .toList(),
-        ),
-        const SizedBox(height: 24),
-
-        // Baris 2: Kemoterapi, Terapi hormon (center)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _buildTreatmentItem(context, secondRowItems[0]),
-            const SizedBox(width: 32),
-            _buildTreatmentItem(context, secondRowItems[1]),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTreatmentItem(BuildContext context, TreatmentModel item) {
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => TreatmentDetailScreen(treatment: item),
-          ),
-        );
-      },
-      borderRadius: BorderRadius.circular(44),
-      child: Padding(
-        padding: const EdgeInsets.all(6.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Container bulat (CircleAvatar) background pink pucat
-            Container(
-              width: 82,
-              height: 82,
-              decoration: const BoxDecoration(
-                color: Color(0xFFF7BDC8),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: ClipOval(
-                  child: Image.asset(
-                    item.iconAsset,
-                    width: 52,
-                    height: 52,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const Icon(Icons.medical_services_rounded,
-                            size: 32, color: Color(0xFFBD4560)),
+                // 2. Judul Besar Rata Kiri & Subjudul
+                Text(
+                  'Pengobatan Kanker',
+                  style: GoogleFonts.poppins(
+                    fontSize: 30,
+                    fontWeight: FontWeight.bold,
+                    color: _primary,
+                    height: 1.2,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                Text(
+                  'Macam-macam metode pengobatan medis kanker payudara.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _textMuted,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 24),
 
-            // Label
-            Text(
-              item.title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1F1F1F),
-              ),
+                // 3. Daftar Kartu Pengobatan
+                ...treatmentList.map((item) => _buildTreatmentCard(context, item)),
+                const SizedBox(height: 12),
+
+                // 4. Bagian Penjelasan Tujuan Pengobatan
+                _buildTujuanPengobatanSection(),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
+  /// Tombol back bulat solid #F0708F (40px, chevron putih 26px)
+  Widget _buildBackButton(BuildContext context) {
+    return InkWell(
+      onTap: () => Navigator.maybePop(context),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: _primarySoft,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: _primary.withValues(alpha: 0.20),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: const Center(
+          child: Icon(
+            Icons.chevron_left_rounded,
+            size: 26,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Kartu Item Treatment
+  Widget _buildTreatmentCard(BuildContext context, TreatmentModel item) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _border, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: _primary.withValues(alpha: 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TreatmentDetailScreen(treatment: item),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(20),
+          splashColor: _primary.withValues(alpha: 0.15),
+          highlightColor: _primarySoft.withValues(alpha: 0.08),
+          child: Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Row(
+              children: [
+                // Thumbnail Lingkaran / Rounded di Kiri (64x64)
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: _tint,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Image.asset(
+                        item.iconAsset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) => const Icon(
+                          Icons.medical_services_rounded,
+                          size: 32,
+                          color: _primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+
+                // Judul & Deskripsi Singkat
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.fullTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: _textTitle,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: _textBody,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+
+                // Chevron di Kanan
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: const BoxDecoration(
+                    color: _tint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      color: _primary,
+                      size: 20,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Card Bagian Tujuan Pengobatan
   Widget _buildTujuanPengobatanSection() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18.0),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _border, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: _primary.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
+        children: [
           Text(
-            'Tujuan Pengobatan :',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF222222),
+            'Tujuan Pengobatan',
+            style: GoogleFonts.poppins(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: _primary,
             ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             'Pengobatan kanker payudara secara umum punya dua tujuan utama:',
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF333333),
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: _textBody,
               height: 1.45,
             ),
           ),
-          SizedBox(height: 14),
-          Text(
-            'A. Mengangkat area yang terkena kanker:',
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF222222),
+          const SizedBox(height: 14),
+
+          // Poin A
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7F8),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _border, width: 1),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'A. Mengangkat area yang terkena kanker',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: _textTitle,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Mengambil/memotong bagian payudara yang terkena kanker, serta kelenjar getah bening di area ketiak jika sudah ikut terkena.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    color: _textBody,
+                    height: 1.45,
+                  ),
+                ),
+              ],
             ),
           ),
-          SizedBox(height: 4),
-          Text(
-            'Mengambil/memotong bagian payudara yang terkena kanker, serta kelenjar getah bening di area ketiak jika sudah ikut terkena.',
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF333333),
-              height: 1.45,
+          const SizedBox(height: 10),
+
+          // Poin B
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7F8),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _border, width: 1),
             ),
-          ),
-          SizedBox(height: 14),
-          Text(
-            'B. Membasmi sel kanker yang menyebar:',
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF222222),
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Membunuh sel-sel kanker yang mungkin sudah terlepas dari payudara dan menyebar ke bagian tubuh lain lewat aliran darah atau sistem getah bening.',
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF333333),
-              height: 1.45,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'B. Membasmi sel kanker yang menyebar',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: _textTitle,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Membunuh sel-sel kanker yang mungkin sudah terlepas dari payudara dan menyebar ke bagian tubuh lain lewat aliran darah atau sistem getah bening.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.5,
+                    color: _textBody,
+                    height: 1.45,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

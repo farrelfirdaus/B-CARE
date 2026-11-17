@@ -215,7 +215,7 @@ class PetugasPasienDetailScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          const Divider(color: Color(0xFFF3ECEE), height: 1),
+          const Divider(color: Color(0xFFF3CBD4), height: 1),
           const SizedBox(height: 12),
 
           // Baris 2 Kolom: Tanggal Skrining & Usia
@@ -231,7 +231,7 @@ class PetugasPasienDetailScreen extends StatelessWidget {
               Container(
                 height: 32,
                 width: 1,
-                color: const Color(0xFFF3ECEE),
+                color: const Color(0xFFF3CBD4),
               ),
               Expanded(
                 child: _buildInfoColumn(
@@ -241,6 +241,24 @@ class PetugasPasienDetailScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(color: Color(0xFFF3CBD4), height: 1),
+          const SizedBox(height: 12),
+
+          // Paragraf Anjuran Saja (dari SkriningHasilInfo)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: Text(
+              info.anjuranText,
+              textAlign: TextAlign.justify,
+              style: GoogleFonts.poppins(
+                fontSize: 13.5,
+                fontWeight: FontWeight.normal,
+                color: const Color(0xFF4A4A4A),
+                height: 1.5,
+              ),
+            ),
           ),
         ],
       ),

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../models/pasien_skrining_model.dart';
 import '../models/skrining_model.dart';
+import '../services/pasien_skrining_service.dart';
 import '../services/skrining_api_service.dart';
 import '../services/skrining_repository.dart';
 import '../services/skrining_service.dart';
@@ -288,6 +290,20 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
       // Simpan ke Provider
       Provider.of<SkriningService>(context, listen: false)
           .tambahRiwayat(riwayatBaru);
+
+      // Sinkronkan ke PasienSkriningService (Admin)
+      final adminPasien = PasienSkriningModel(
+        id: riwayatBaru.id,
+        nama: riwayatBaru.nama,
+        tanggal: riwayatBaru.tanggal,
+        berisiko: riwayatBaru.berisiko,
+        usia: int.tryParse(riwayatBaru.jawaban[1]?.toString() ?? '') ?? 25,
+        beratBadan: riwayatBaru.beratBadan ?? 50.0,
+        tinggiBadan: riwayatBaru.tinggiBadan ?? 160.0,
+        imt: riwayatBaru.nilaiIMT ?? 20.0,
+        jawaban: riwayatBaru.jawaban.map((k, v) => MapEntry(k, v?.toString() ?? '-')),
+      );
+      PasienSkriningService.instance.tambahPasien(adminPasien);
 
       // Simpan ke Firestore tanpa menunggu konfirmasi server
       unawaited(

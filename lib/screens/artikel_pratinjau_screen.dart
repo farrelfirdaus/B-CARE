@@ -6,7 +6,7 @@ import '../services/artikel_service.dart';
 import 'artikel_detail_screen.dart';
 
 /// Halaman Pratinjau Artikel di sisi Petugas (Admin)
-class ArtikelPratinjauScreen extends StatelessWidget {
+class ArtikelPratinjauScreen extends StatefulWidget {
   final ArtikelModel artikel;
   final bool isFromForm;
 
@@ -16,23 +16,80 @@ class ArtikelPratinjauScreen extends StatelessWidget {
     this.isFromForm = false,
   });
 
+  @override
+  State<ArtikelPratinjauScreen> createState() => _ArtikelPratinjauScreenState();
+}
+
+class _ArtikelPratinjauScreenState extends State<ArtikelPratinjauScreen> {
   static const Color _primaryPink = Color(0xFFD9536B);
-  static const Color _darkerPink = Color(0xFFC73E58);
-  static const Color _outlinePinkPucat = Color(0xFFF3CBD4);
+  static const Color _btnPublishColor = Color(0xFFBD4560);
+
+  bool _isPublishing = false;
+
+  void _publikasikan() {
+    if (_isPublishing) return;
+    setState(() {
+      _isPublishing = true;
+    });
+
+    final service = Provider.of<ArtikelService>(
+      context,
+      listen: false,
+    );
+
+    final existing = service.findById(widget.artikel.id);
+    if (existing != null) {
+      service.updateArtikel(
+        widget.artikel.copyWith(status: 'Dipublikasikan'),
+      );
+    } else {
+      service.tambahArtikel(
+        widget.artikel.copyWith(status: 'Dipublikasikan'),
+      );
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Artikel berhasil dipublikasikan',
+          style: GoogleFonts.poppins(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        backgroundColor: _btnPublishColor,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    // Kembali ke kelola_artikel_screen.dart
+    if (widget.isFromForm) {
+      // Pop pratinjau dan form
+      Navigator.of(context).pop(true);
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bool isAlreadyPublished = artikel.status == 'Dipublikasikan';
+    final bool isAlreadyPublished = widget.artikel.status == 'Dipublikasikan';
 
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: _buildPillAppBar(context),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        child: ArtikelBodyContent(artikel: artikel),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          isAlreadyPublished ? 24 : 36,
+        ),
+        child: ArtikelBodyContent(artikel: widget.artikel),
       ),
-      bottomNavigationBar: _buildBottomActions(context, isAlreadyPublished),
+      bottomNavigationBar: isAlreadyPublished ? null : _buildBottomActions(context),
     );
   }
 
@@ -94,137 +151,51 @@ class ArtikelPratinjauScreen extends StatelessWidget {
     );
   }
 
-  /// Tombol aksi bawah: "Kembali" dan "Publikasikan" (jika belum dipublikasikan)
-  Widget _buildBottomActions(BuildContext context, bool isAlreadyPublished) {
+  /// Tombol aksi bawah: Hanya satu tombol "Publikasikan" selebar penuh berbentuk pill
+  Widget _buildBottomActions(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: Colors.white,
+        border: Border(
+          top: BorderSide(color: Color(0xFFF3E1E6), width: 1),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(12),
-            blurRadius: 10,
-            offset: const Offset(0, -3),
+            color: Color(0x0A000000),
+            blurRadius: 4,
+            offset: Offset(0, -2),
           ),
         ],
-        border: const Border(
-          top: BorderSide(color: Color(0xFFF0E4E6), width: 1),
-        ),
       ),
       child: SafeArea(
         top: false,
-        child: isAlreadyPublished
-            ? SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: _primaryPink, width: 1.4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                  child: Text(
-                    'Kembali',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _primaryPink,
-                    ),
-                  ),
-                ),
-              )
-            : Row(
-                children: [
-                  // Tombol "Kembali" (outline pink pucat)
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(
-                            color: _outlinePinkPucat,
-                            width: 1.5,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                        ),
-                        child: Text(
-                          'Kembali',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: _darkerPink,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Tombol "Publikasikan" (pink solid)
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          final service = Provider.of<ArtikelService>(
-                            context,
-                            listen: false,
-                          );
-
-                          final existing = service.findById(artikel.id);
-                          if (existing != null) {
-                            service.updateArtikel(
-                              artikel.copyWith(status: 'Dipublikasikan'),
-                            );
-                          } else {
-                            service.tambahArtikel(
-                              artikel.copyWith(status: 'Dipublikasikan'),
-                            );
-                          }
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Artikel berhasil dipublikasikan'),
-                              backgroundColor: Color(0xFF2E7D32),
-                              behavior: SnackBarBehavior.floating,
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-
-                          // Kembali ke kelola_artikel_screen.dart
-                          if (isFromForm) {
-                            // Pop pratinjau dan form
-                            Navigator.of(context).pop(true);
-                          } else {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _primaryPink,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                        ),
-                        child: Text(
-                          'Publikasikan',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton(
+              onPressed: _isPublishing ? null : _publikasikan,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _btnPublishColor,
+                disabledBackgroundColor: _btnPublishColor.withAlpha(160),
+                foregroundColor: Colors.white,
+                disabledForegroundColor: Colors.white70,
+                elevation: 0,
+                shadowColor: Colors.transparent,
+                shape: const StadiumBorder(),
               ),
+              child: Text(
+                'Publikasikan',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

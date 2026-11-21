@@ -9,7 +9,7 @@ class ArtikelModel {
   final String isiKonten;
   final String penulis;
   final String? ditinjauOleh;
-  final String status; // "Draft", "Dipublikasikan", atau "Ditolak"
+  final String status; // "Draft" atau "Dipublikasikan"
   final bool gambarDariFile; // default false; true jika gambar dari galeri
 
   const ArtikelModel({

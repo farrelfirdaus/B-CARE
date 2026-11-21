@@ -43,7 +43,7 @@ class ArtikelService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengubah status artikel (Draft, Dipublikasikan, Ditolak)
+  /// Mengubah status artikel (Draft, Dipublikasikan)
   void ubahStatus(String id, String statusBaru) {
     final index = _daftarArtikel.indexWhere((a) => a.id == id);
     if (index != -1) {

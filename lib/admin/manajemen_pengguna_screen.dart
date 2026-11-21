@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../services/admin_user_service.dart';
+import '../services/user_service.dart';
 import 'admin_constants.dart';
 import 'admin_route_guard.dart';
 import 'manajemen_pengguna_detail_screen.dart';
@@ -23,6 +25,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
   @override
   void initState() {
     super.initState();
+    UserService.instance.addListener(_onUserDataChanged);
     AdminUserService.instance.addListener(_onUserDataChanged);
     _searchController.addListener(() {
       setState(() {});
@@ -31,6 +34,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
 
   @override
   void dispose() {
+    UserService.instance.removeListener(_onUserDataChanged);
     AdminUserService.instance.removeListener(_onUserDataChanged);
     _searchController.dispose();
     super.dispose();
@@ -55,24 +59,24 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
     );
   }
 
-  List<AdminUserData> _getFilteredUsers() {
+  List<UserAccount> _getFilteredUsers(UserService service) {
     final query = _searchController.text.trim().toLowerCase();
-    final all = AdminUserService.instance.users;
+    final all = service.users;
 
     return all.where((user) {
       // Filter status
-      if (_selectedFilter == _UserFilterStatus.aktif && !user.isActive) {
+      if (_selectedFilter == _UserFilterStatus.aktif && !user.aktif) {
         return false;
       }
-      if (_selectedFilter == _UserFilterStatus.nonaktif && user.isActive) {
+      if (_selectedFilter == _UserFilterStatus.nonaktif && user.aktif) {
         return false;
       }
 
       // Filter query pencarian
       if (query.isNotEmpty) {
-        final matchesName = user.fullName.toLowerCase().contains(query);
+        final matchesName = user.nama.toLowerCase().contains(query);
         final matchesEmail = user.email.toLowerCase().contains(query);
-        final matchesPhone = user.phoneNumber.replaceAll('-', '').contains(query.replaceAll('-', ''));
+        final matchesPhone = user.noHp.replaceAll('-', '').contains(query.replaceAll('-', ''));
         return matchesName || matchesEmail || matchesPhone;
       }
 
@@ -82,8 +86,13 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final userService = AdminUserService.instance;
-    final filteredUsers = _getFilteredUsers();
+    UserService userService;
+    try {
+      userService = Provider.of<UserService?>(context) ?? UserService.instance;
+    } catch (_) {
+      userService = UserService.instance;
+    }
+    final filteredUsers = _getFilteredUsers(userService);
 
     return AdminRouteGuard(
       child: Scaffold(
@@ -194,13 +203,13 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
   }
 
   /// 1. TIGA KARTU RINGKASAN
-  Widget _buildSummaryRow(AdminUserService service) {
+  Widget _buildSummaryRow(UserService service) {
     return Row(
       children: [
         Expanded(
           child: _buildMetricCard(
             title: 'Total',
-            count: service.totalUsers,
+            count: service.total,
             icon: Icons.people_alt_rounded,
             color: AdminColors.primary,
             bgColor: AdminColors.tint,
@@ -210,7 +219,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
         Expanded(
           child: _buildMetricCard(
             title: 'Aktif',
-            count: service.activeUsers,
+            count: service.jumlahAktif,
             icon: Icons.check_circle_rounded,
             color: AdminColors.statusGreen,
             bgColor: AdminColors.statusGreenBg,
@@ -220,7 +229,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
         Expanded(
           child: _buildMetricCard(
             title: 'Nonaktif',
-            count: service.inactiveUsers,
+            count: service.jumlahNonaktif,
             icon: Icons.cancel_rounded,
             color: AdminColors.statusRed,
             bgColor: AdminColors.statusRedBg,
@@ -323,27 +332,27 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
   }
 
   /// 3. FILTER STATUS CHIPS
-  Widget _buildFilterChips(AdminUserService service) {
+  Widget _buildFilterChips(UserService service) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           _buildFilterChip(
             label: 'Semua',
-            count: service.totalUsers,
+            count: service.total,
             status: _UserFilterStatus.semua,
           ),
           const SizedBox(width: 8),
           _buildFilterChip(
             label: 'Aktif',
-            count: service.activeUsers,
+            count: service.jumlahAktif,
             status: _UserFilterStatus.aktif,
             badgeColor: AdminColors.statusGreen,
           ),
           const SizedBox(width: 8),
           _buildFilterChip(
             label: 'Nonaktif',
-            count: service.inactiveUsers,
+            count: service.jumlahNonaktif,
             status: _UserFilterStatus.nonaktif,
             badgeColor: AdminColors.statusRed,
           ),
@@ -416,7 +425,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
   }
 
   /// 4. USER CARD
-  Widget _buildUserCard(AdminUserData user) {
+  Widget _buildUserCard(UserAccount user) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -428,13 +437,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(AdminRadius.cardSmall),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ManajemenPenggunaDetailScreen(user: user),
-              ),
-            );
-          },
+          onTap: () => _showUserDetailBottomSheet(context, user),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -474,9 +477,9 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                           height: 14,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: user.isActive
-                                ? AdminColors.statusGreen
-                                : AdminColors.statusRed,
+                            color: user.aktif
+                                ? const Color(0xFF2E7D32)
+                                : const Color(0xFF9E9E9E),
                             border: Border.all(color: Colors.white, width: 2),
                           ),
                         ),
@@ -493,7 +496,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  user.fullName,
+                                  user.nama,
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
@@ -536,7 +539,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            user.phoneNumber,
+                            user.noHp,
                             style: GoogleFonts.poppins(
                               fontSize: 11,
                               color: AdminColors.textSubtle,
@@ -552,26 +555,26 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: user.isActive
+                        color: user.aktif
                             ? AdminColors.statusGreenBg
-                            : AdminColors.statusRedBg,
+                            : const Color(0xFFFFF0F3),
                         borderRadius:
                             BorderRadius.circular(AdminRadius.pill),
                         border: Border.all(
-                          color: user.isActive
+                          color: user.aktif
                               ? AdminColors.statusGreenBorder
-                              : AdminColors.statusRedBorder,
+                              : const Color(0xFFF3CBD4),
                           width: 1,
                         ),
                       ),
                       child: Text(
-                        user.isActive ? 'Aktif' : 'Nonaktif',
+                        user.aktif ? 'Aktif' : 'Nonaktif',
                         style: GoogleFonts.poppins(
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
-                          color: user.isActive
+                          color: user.aktif
                               ? AdminColors.statusGreen
-                              : AdminColors.statusRed,
+                              : const Color(0xFFD32F2F),
                         ),
                       ),
                     ),
@@ -591,7 +594,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                             size: 13, color: AdminColors.textMuted),
                         const SizedBox(width: 5),
                         Text(
-                          'Terdaftar: ${user.registeredAtFormatted}',
+                          'Terdaftar: ${user.tanggalDaftarFormatted}',
                           style: GoogleFonts.poppins(
                             fontSize: 11,
                             color: AdminColors.textMuted,
@@ -629,6 +632,272 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// BOTTOM SHEET DETAIL PENGGUNA DENGAN SWITCH STATUS
+  void _showUserDetailBottomSheet(
+      BuildContext context, UserAccount initialUser) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (bottomSheetContext) {
+        return StatefulBuilder(
+          builder: (modalContext, setModalState) {
+            final currentUser =
+                UserService.instance.findById(initialUser.id) ?? initialUser;
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Detail Pengguna',
+                          style: GoogleFonts.poppins(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AdminColors.textDark,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                          onPressed: () =>
+                              Navigator.of(bottomSheetContext).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _buildDetailItem(Icons.person_outline_rounded,
+                        'Nama Lengkap', currentUser.nama),
+                    const SizedBox(height: 8),
+                    _buildDetailItem(
+                        Icons.email_outlined, 'Email', currentUser.email),
+                    const SizedBox(height: 8),
+                    _buildDetailItem(
+                        Icons.phone_outlined, 'No. Handphone', currentUser.noHp),
+                    const SizedBox(height: 8),
+                    _buildDetailItem(Icons.calendar_today_outlined,
+                        'Tanggal Daftar', currentUser.tanggalDaftarFormatted),
+                    const SizedBox(height: 8),
+                    _buildDetailItem(Icons.medical_services_outlined,
+                        'Jumlah Skrining', '${currentUser.screeningCount}x Skrining'),
+                    const SizedBox(height: 16),
+                    const Divider(color: AdminColors.border, height: 1),
+                    const SizedBox(height: 14),
+
+                    // Switch Akun aktif
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Akun aktif',
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AdminColors.textDark,
+                              ),
+                            ),
+                            Text(
+                              currentUser.aktif
+                                  ? 'Pengguna dapat masuk ke akun'
+                                  : 'Pengguna tidak dapat masuk ke akun',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                color: AdminColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Switch(
+                          value: currentUser.aktif,
+                          activeThumbColor: const Color(0xFFBD4560),
+                          onChanged: (newValue) async {
+                            if (!newValue) {
+                              // Konfirmasi saat menonaktifkan
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogCtx) => AlertDialog(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  title: Text(
+                                    'Nonaktifkan Akun',
+                                    style: GoogleFonts.poppins(
+                                      fontWeight: FontWeight.bold,
+                                      color: AdminColors.textDark,
+                                    ),
+                                  ),
+                                  content: Text(
+                                    'Nonaktifkan akun ${currentUser.nama}? Pengguna tidak akan bisa masuk sampai diaktifkan kembali.',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      color: AdminColors.textBody,
+                                    ),
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(dialogCtx).pop(false),
+                                      child: Text(
+                                        'Batal',
+                                        style: GoogleFonts.poppins(
+                                          fontWeight: FontWeight.w600,
+                                          color: AdminColors.textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFFBD4560),
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(dialogCtx).pop(true),
+                                      child: Text(
+                                        'Nonaktifkan',
+                                        style: GoogleFonts.poppins(
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+
+                              if (confirm == true) {
+                                await UserService.instance
+                                    .setAktif(currentUser.id, false);
+                                setModalState(() {});
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                          'Akun ${currentUser.nama} dinonaktifkan'),
+                                      duration: const Duration(seconds: 2),
+                                      backgroundColor: const Color(0xFFBD4560),
+                                    ),
+                                  );
+                                }
+                              }
+                            } else {
+                              // Mengaktifkan kembali tanpa konfirmasi
+                              await UserService.instance
+                                  .setAktif(currentUser.id, true);
+                              setModalState(() {});
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        'Akun ${currentUser.nama} berhasil diaktifkan'),
+                                    duration: const Duration(seconds: 2),
+                                    backgroundColor: AdminColors.statusGreen,
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Tombol Lihat Detail Lengkap
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AdminColors.primary,
+                          side: const BorderSide(color: AdminColors.primary),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(bottomSheetContext).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ManajemenPenggunaDetailScreen(
+                                user: AdminUserData.fromUserAccount(currentUser),
+                              ),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Lihat Detail Lengkap',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailItem(IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: AdminColors.textMuted),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 120,
+          child: Text(
+            label,
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              color: AdminColors.textMuted,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: GoogleFonts.poppins(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AdminColors.textDark,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

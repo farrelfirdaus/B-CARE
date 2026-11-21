@@ -8,7 +8,7 @@ import 'artikel_form_screen.dart';
 import 'artikel_pratinjau_screen.dart';
 
 /// Pilihan filter status artikel
-enum _FilterStatus { semua, draft, dipublikasikan, ditolak }
+enum _FilterStatus { semua, draft, dipublikasikan }
 
 /// Halaman Kelola Artikel di sisi Petugas (Admin)
 class KelolaArtikelScreen extends StatefulWidget {
@@ -124,7 +124,6 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
         _FilterStatus.semua => true,
         _FilterStatus.draft => item.status == 'Draft',
         _FilterStatus.dipublikasikan => item.status == 'Dipublikasikan',
-        _FilterStatus.ditolak => item.status == 'Ditolak',
       };
 
       return matchesQuery && matchesFilter;
@@ -148,7 +147,7 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
 
             const SizedBox(height: 12),
 
-            // 3. 4 Chip filter: Semua, Draft, Dipublikasikan, Ditolak
+            // 3. 3 Chip filter: Semua, Draft, Dipublikasikan
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: _buildFilterChips(),
@@ -162,7 +161,7 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
                   ? _buildEmptyState()
                   : ListView.separated(
                       physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                       itemCount: filtered.length,
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: 12),
@@ -304,9 +303,9 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
     );
   }
 
-  /// 3. 4 chip filter sejajar: "Semua", "Draft", "Dipublikasikan", "Ditolak"
+  /// 3. 3 chip filter sejajar: "Semua", "Draft", "Dipublikasikan"
   /// Sesuai instruksi spesifik:
-  /// "Chip yang AKTIF berwarna abu-abu, chip TIDAK aktif berwarna pink. Default aktif Semua."
+  /// disusun dalam satu Row dengan lebar sama (Expanded, jarak antar chip 8 dp) supaya rapi
   Widget _buildFilterChips() {
     return Row(
       children: [
@@ -316,25 +315,18 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
             status: _FilterStatus.semua,
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
           child: _buildFilterChipItem(
             label: 'Draft',
             status: _FilterStatus.draft,
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
           child: _buildFilterChipItem(
             label: 'Dipublikasikan',
             status: _FilterStatus.dipublikasikan,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: _buildFilterChipItem(
-            label: 'Ditolak',
-            status: _FilterStatus.ditolak,
           ),
         ),
       ],
@@ -385,7 +377,7 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: GoogleFonts.poppins(
-            fontSize: 10.5,
+            fontSize: 11.5,
             fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
             color: textColor,
           ),

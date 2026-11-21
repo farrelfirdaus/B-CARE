@@ -10,6 +10,7 @@ import 'package:image/image.dart' as img;
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/preference_service.dart';
+import '../widgets/konfirmasi_keluar_dialog.dart';
 import '../widgets/pink_blob_background.dart';
 import 'bantuan_screen.dart';
 import 'edit_profil_screen.dart';
@@ -688,131 +689,20 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   // ─── MODAL KONFIRMASI LOGOUT ───────────────────────────────────────────────
 
-  void _showLogoutDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) {
-        return Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Ikon Logout Melingkar
-                Container(
-                  width: 68,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    color: _lightPinkBg,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.logout_rounded,
-                      size: 34,
-                      color: _primaryPink,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // Judul
-                Text(
-                  'Konfirmasi Keluar',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Pesan
-                Text(
-                  'Apakah Anda yakin ingin keluar dari akun B-CARE?',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: Colors.black54,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // 2 Tombol: Batal & Keluar
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _primaryPink,
-                          side: const BorderSide(
-                            color: _borderColor,
-                            width: 1.4,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: Text(
-                          'Batal',
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await AuthService.logout();
-                          if (!mounted) return;
-                          // Navigasi ke Welcome/Login Screen dan bersihkan seluruh backstack
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const LoginScreen(),
-                            ),
-                            (route) => false,
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _primaryPink,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: Text(
-                          'Keluar',
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Future<void> _showLogoutDialog() async {
+    final shouldLogout = await showKonfirmasiKeluar(context);
+    if (shouldLogout && mounted) {
+      await AuthService.logout();
+      if (!mounted) return;
+      // Navigasi ke Welcome/Login Screen dan bersihkan seluruh backstack
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(),
+        ),
+        (route) => false,
+      );
+    }
   }
 
   // ─── BUILD UTAMA ───────────────────────────────────────────────────────────

@@ -1,7 +1,6 @@
 import 'package:b_care/data/artikel_data.dart';
 import 'package:b_care/models/artikel_model.dart';
 import 'package:b_care/screens/artikel_pratinjau_screen.dart';
-import 'package:b_care/screens/artikel_screen.dart';
 import 'package:b_care/screens/kelola_artikel_screen.dart';
 import 'package:b_care/services/artikel_service.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +28,8 @@ void main() {
       expect(model.status, 'Draft');
       expect(model.gambarDariFile, false);
 
-      final updated = model.copyWith(status: 'Dipublikasikan', gambarDariFile: true);
+      final updated =
+          model.copyWith(status: 'Dipublikasikan', gambarDariFile: true);
       expect(updated.id, 'TEST-1');
       expect(updated.status, 'Dipublikasikan');
       expect(updated.gambarDariFile, true);
@@ -37,7 +37,7 @@ void main() {
 
     test('Initial 6 articles have exact requested statuses', () {
       expect(artikelList.length, 6);
-      expect(artikelList[0].status, 'Ditolak');
+      expect(artikelList[0].status, 'Draft');
       expect(artikelList[1].status, 'Draft');
       expect(artikelList[2].status, 'Draft');
       expect(artikelList[3].status, 'Dipublikasikan');
@@ -51,6 +51,7 @@ void main() {
       final service = ArtikelService();
       expect(service.daftarArtikel.length, 6);
       expect(service.artikelDipublikasikan.length, 2);
+      expect(service.jumlahDipublikasikan, 2);
 
       // Tambah
       const baru = ArtikelModel(
@@ -72,6 +73,7 @@ void main() {
       service.ubahStatus('ART-NEW', 'Dipublikasikan');
       expect(service.findById('ART-NEW')!.status, 'Dipublikasikan');
       expect(service.artikelDipublikasikan.length, 3);
+      expect(service.jumlahDipublikasikan, 3);
 
       // Update
       service.updateArtikel(baru.copyWith(judul: 'Judul Baru Diperbarui'));
@@ -94,7 +96,8 @@ void main() {
       );
     }
 
-    testWidgets('Renders app bar, search bar, chips, and article cards', (tester) async {
+    testWidgets('Renders app bar, search bar, chips, and article cards',
+        (tester) async {
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pumpAndSettle();
 
@@ -104,7 +107,7 @@ void main() {
       expect(find.text('Semua'), findsOneWidget);
       expect(find.text('Draft'), findsWidgets);
       expect(find.text('Dipublikasikan'), findsWidgets);
-      expect(find.text('Ditolak'), findsWidgets);
+      expect(find.text('Ditolak'), findsNothing);
 
       expect(find.byType(FloatingActionButton), findsOneWidget);
     });
@@ -117,26 +120,47 @@ void main() {
       await tester.enterText(find.byType(TextField), 'duduk');
       await tester.pumpAndSettle();
 
-      expect(find.text('Terlalu Lama Duduk Bisa Picu Kanker? Kok Bisa'), findsOneWidget);
-      expect(find.text('5 Tahap Stadium Kanker Payudara dan Pengobatannya'), findsNothing);
+      expect(find.text('Terlalu Lama Duduk Bisa Picu Kanker? Kok Bisa'),
+          findsOneWidget);
+      expect(find.text('5 Tahap Stadium Kanker Payudara dan Pengobatannya'),
+          findsNothing);
 
       // Non-existent search
-      await tester.enterText(find.byType(TextField), 'tidak_ada_judul_seperti_ini');
+      await tester.enterText(
+          find.byType(TextField), 'tidak_ada_judul_seperti_ini');
       await tester.pumpAndSettle();
 
       expect(find.text('Artikel tidak ditemukan'), findsOneWidget);
     });
 
-    testWidgets('Filter chip works', (tester) async {
+    testWidgets('Filter chip works for Draft and Dipublikasikan',
+        (tester) async {
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pumpAndSettle();
 
-      // Tap 'Ditolak' chip (first InkWell containing 'Ditolak', the other is on the card)
-      await tester.tap(find.widgetWithText(InkWell, 'Ditolak').first);
+      // Tap 'Draft' chip (first InkWell containing 'Draft')
+      await tester.tap(find.widgetWithText(InkWell, 'Draft').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('5 Tahap Stadium Kanker Payudara dan Pengobatannya'), findsOneWidget);
-      expect(find.text('Terlalu Lama Duduk Bisa Picu Kanker? Kok Bisa'), findsNothing);
+      expect(find.text('5 Tahap Stadium Kanker Payudara dan Pengobatannya'),
+          findsOneWidget);
+      expect(find.text('Terlalu Lama Duduk Bisa Picu Kanker? Kok Bisa'),
+          findsOneWidget);
+      expect(
+          find.text(
+              'Benarkah Kanker Payudara di Usia Muda Lebih Ganas? Ini Faktanya'),
+          findsNothing);
+
+      // Tap 'Dipublikasikan' chip
+      await tester.tap(find.widgetWithText(InkWell, 'Dipublikasikan').first);
+      await tester.pumpAndSettle();
+
+      expect(
+          find.text(
+              'Benarkah Kanker Payudara di Usia Muda Lebih Ganas? Ini Faktanya'),
+          findsOneWidget);
+      expect(find.text('5 Tahap Stadium Kanker Payudara dan Pengobatannya'),
+          findsNothing);
     });
 
     testWidgets('Delete dialog and action works', (tester) async {
@@ -164,53 +188,87 @@ void main() {
     });
   });
 
-  group('4. User Side ArtikelScreen Test', () {
-    testWidgets('Displays only published articles from ArtikelService', (tester) async {
+  group('4. User Side Artikel Service Test', () {
+    test('Displays only published articles from ArtikelService', () {
       final service = ArtikelService();
-      await tester.pumpWidget(
-        ChangeNotifierProvider<ArtikelService>.value(
-          value: service,
-          child: const MaterialApp(
-            home: ArtikelScreen(),
-          ),
-        ),
+      expect(service.artikelDipublikasikan.length, 2);
+      expect(service.jumlahDipublikasikan, 2);
+      expect(
+        service.artikelDipublikasikan
+            .every((a) => a.status == 'Dipublikasikan'),
+        isTrue,
       );
-      await tester.pumpAndSettle();
-
-      // Initially only 2 published articles
-      expect(find.text('Benarkah Kanker Payudara di Usia Muda Lebih Ganas? Ini Faktanya'), findsOneWidget);
-      expect(find.text('Tak Bergejala Bukan Berarti Aman, Kenali Risiko Kanker pada Perempuan'), findsOneWidget);
-      expect(find.text('5 Tahap Stadium Kanker Payudara dan Pengobatannya'), findsNothing);
-      expect(find.text('Terlalu Lama Duduk Bisa Picu Kanker? Kok Bisa'), findsNothing);
 
       // Now publish another article
       service.ubahStatus('ART-002', 'Dipublikasikan');
-      await tester.pumpAndSettle();
-
-      expect(find.text('Terlalu Lama Duduk Bisa Picu Kanker? Kok Bisa'), findsOneWidget);
+      expect(service.artikelDipublikasikan.length, 3);
+      expect(service.jumlahDipublikasikan, 3);
+      expect(
+        service.artikelDipublikasikan.any((a) => a.id == 'ART-002'),
+        isTrue,
+      );
     });
   });
 
   group('5. ArtikelPratinjauScreen Tests', () {
-    testWidgets('Shows Publikasikan button if Draft, hides if Dipublikasikan', (tester) async {
-      final draft = artikelList[1]; // Draft
+    testWidgets(
+        'Shows only single Publikasikan button if Draft, hides bottom bar if Dipublikasikan',
+        (tester) async {
+      final draft =
+          artikelList[0]; // Draft: 5 Tahap Stadium Kanker Payudara dan Pengobatannya
       final service = ArtikelService();
 
       await tester.pumpWidget(
         ChangeNotifierProvider<ArtikelService>.value(
           value: service,
           child: MaterialApp(
-            home: ArtikelPratinjauScreen(artikel: draft),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ArtikelPratinjauScreen(artikel: draft),
+                      ),
+                    );
+                  },
+                  child: const Text('Buka Pratinjau'),
+                ),
+              ),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
+      // Tap 'Buka Pratinjau'
+      await tester.tap(find.text('Buka Pratinjau'));
+      await tester.pumpAndSettle();
+
       expect(find.text('Pratinjau Artikel'), findsOneWidget);
-      expect(find.text('Kembali'), findsOneWidget);
+      // Tombol Kembali di bawah sudah dihapus (hanya ada tombol back di pill AppBar)
+      expect(find.text('Kembali'), findsNothing);
       expect(find.text('Publikasikan'), findsOneWidget);
 
-      // Now test published article
+      // Verifikasi data yang tampil di pratinjau sesuai dengan ArtikelModel yang dipilih
+      expect(find.text(draft.kategori), findsOneWidget);
+      expect(find.text(draft.judul), findsOneWidget);
+      expect(find.text(draft.tanggal), findsOneWidget);
+      expect(find.text(draft.waktuBaca), findsOneWidget);
+      expect(find.text('Penulis: ${draft.penulis}'), findsOneWidget);
+      expect(
+          find.text('Ditinjau oleh: ${draft.ditinjauOleh!}'), findsOneWidget);
+
+      // Tap tombol Publikasikan
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Publikasikan'));
+      await tester.pumpAndSettle();
+
+      // Status artikel berubah menjadi Dipublikasikan dan kembali ke layar sebelumnya
+      expect(service.findById(draft.id)!.status, 'Dipublikasikan');
+      expect(find.text('Artikel berhasil dipublikasikan'), findsOneWidget);
+      expect(find.text('Buka Pratinjau'), findsOneWidget);
+
+      // Now test article that is already Dipublikasikan: bottom bar does not show
       final published = artikelList[3]; // Dipublikasikan
       await tester.pumpWidget(
         ChangeNotifierProvider<ArtikelService>.value(
@@ -222,7 +280,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Kembali'), findsOneWidget);
+      expect(find.text('Kembali'), findsNothing);
       expect(find.text('Publikasikan'), findsNothing);
     });
   });

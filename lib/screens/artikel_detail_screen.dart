@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
 import '../data/dummy_articles.dart';
 import '../models/article.dart';
@@ -71,12 +73,17 @@ class ArtikelDetailScreen extends StatelessWidget {
       );
     }
 
+    DateTime published = DateTime(2026, 8, 14, 8, 2);
+    try {
+      published = DateFormat('dd MMMM yyyy', 'id_ID').parse(m.tanggal);
+    } catch (_) {}
+
     return Article(
       id: m.id,
       title: m.judul,
       category: m.kategori.replaceAll('Artikel ', '').trim(),
       imageUrl: m.gambar,
-      publishedAt: DateTime(2026, 8, 14, 8, 2),
+      publishedAt: published,
       readMinutes: 4,
       summary: m.isiKonten.length > 120
           ? '${m.isiKonten.substring(0, 120)}...'
@@ -402,49 +409,121 @@ class ArtikelBodyContent extends StatelessWidget {
     required this.artikel,
   });
 
+  List<ArticleSection> _parseSections(String content) {
+    final blocks = content.split('\n\n');
+    final List<ArticleSection> sections = [];
+    String? currentHeading;
+    List<String> currentParagraphs = [];
+
+    for (final block in blocks) {
+      final lines = block.split('\n');
+      if (lines.length > 1 &&
+          !lines[0].trim().endsWith('.') &&
+          lines[0].trim().length < 65) {
+        if (currentParagraphs.isNotEmpty || currentHeading != null) {
+          sections.add(
+            ArticleSection(
+              heading: currentHeading,
+              paragraphs: List<String>.from(currentParagraphs),
+            ),
+          );
+          currentParagraphs.clear();
+        }
+        currentHeading = lines[0].trim();
+        currentParagraphs
+            .addAll(lines.sublist(1).where((l) => l.trim().isNotEmpty));
+      } else {
+        if (block.trim().isNotEmpty) {
+          currentParagraphs.add(block.trim());
+        }
+      }
+    }
+
+    if (currentParagraphs.isNotEmpty || currentHeading != null) {
+      sections.add(
+        ArticleSection(
+          heading: currentHeading,
+          paragraphs: List<String>.from(currentParagraphs),
+        ),
+      );
+    }
+
+    return sections.isNotEmpty
+        ? sections
+        : [ArticleSection(heading: null, paragraphs: [content])];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final article = ArtikelDetailScreen._convertFromModel(artikel);
+    final sections = _parseSections(artikel.isiKonten);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ArtikelCategoryBadge(category: article.category),
+        // 1. Kategori
+        ArtikelCategoryBadge(category: artikel.kategori),
         const SizedBox(height: 10),
+
+        // 2. Judul
         Text(
-          article.title,
+          artikel.judul,
           style: GoogleFonts.poppins(
             fontSize: 22,
             fontWeight: FontWeight.bold,
             color: ArtikelColors.textTitle,
+            height: 1.25,
           ),
         ),
         const SizedBox(height: 8),
+
+        // 3. Tanggal & Waktu Baca langsung dari data ArtikelModel yang dipilih
         Wrap(
           spacing: 12,
           runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ArtikelMetaItem(
               icon: Icons.calendar_today_rounded,
-              text: ArtikelDateFormatter.formatLongDate(article.publishedAt),
+              text: artikel.tanggal,
             ),
             ArtikelMetaItem(
               icon: Icons.access_time_rounded,
-              text: ArtikelDateFormatter.formatTime(article.publishedAt),
+              text: artikel.waktuBaca,
             ),
           ],
         ),
         const SizedBox(height: 16),
+
+        // 4. Gambar (Asset atau File dari galeri)
         AspectRatio(
           aspectRatio: 16 / 9,
-          child: ArtikelImageWidget(
-            imageUrl: article.imageUrl,
-            fit: BoxFit.cover,
+          child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
+            child: artikel.gambarDariFile
+                ? Image.file(
+                    File(artikel.gambar),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _buildPlaceholderImage(),
+                  )
+                : Image.asset(
+                    artikel.gambar,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) {
+                      final fallback =
+                          artikel.gambar.replaceAll('.png', '.jpeg');
+                      return Image.asset(
+                        fallback,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _buildPlaceholderImage(),
+                      );
+                    },
+                  ),
           ),
         ),
         const SizedBox(height: 20),
-        ...article.sections.map((section) {
+
+        // 5. Isi Artikel (Heading & Paragraf)
+        ...sections.map((section) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Column(
@@ -479,7 +558,45 @@ class ArtikelBodyContent extends StatelessWidget {
             ),
           );
         }),
+
+        // 6. Penulis dan Ditinjau Oleh
+        const SizedBox(height: 12),
+        const Divider(color: Color(0xFFF0E4E6), thickness: 1),
+        const SizedBox(height: 12),
+        Text(
+          'Penulis: ${artikel.penulis}',
+          style: GoogleFonts.poppins(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF555555),
+          ),
+        ),
+        if (artikel.ditinjauOleh != null &&
+            artikel.ditinjauOleh!.trim().isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Ditinjau oleh: ${artikel.ditinjauOleh!}',
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF555555),
+            ),
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildPlaceholderImage() {
+    return Container(
+      color: ArtikelColors.tint,
+      child: const Center(
+        child: Icon(
+          Icons.article_rounded,
+          color: ArtikelColors.primarySoft,
+          size: 40,
+        ),
+      ),
     );
   }
 }

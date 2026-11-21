@@ -46,6 +46,26 @@ class AuthService {
     return 'Pengguna';
   }
 
+  /// Mengambil email pengguna aktif sesuai urutan prioritas:
+  /// 1. Firebase Authentication currentUser.email (jika tersedia dan tidak kosong)
+  /// 2. Email dari profil pengguna tersimpan (PreferenceService.instance.currentUser.email)
+  static String get activeUserEmail {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final fbEmail = user?.email?.trim();
+      if (fbEmail != null && fbEmail.isNotEmpty) {
+        return fbEmail;
+      }
+    } catch (_) {}
+
+    final prefEmail = PreferenceService.instance.currentUser.email.trim();
+    if (prefEmail.isNotEmpty) {
+      return prefEmail;
+    }
+
+    return '';
+  }
+
   /// Menghapus seluruh sesi:
   /// - Mengosongkan sesi di memori (AuthSession)
   /// - Mengosongkan cache skrining lokal (SkriningService)

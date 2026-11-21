@@ -18,6 +18,7 @@ import 'services/deep_link_service.dart';
 import 'services/jadwal_kemo_service.dart';
 import 'services/notifikasi_kemo_service.dart';
 import 'services/skrining_service.dart';
+import 'services/user_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -91,6 +92,7 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => UserService.instance),
         ChangeNotifierProvider(create: (_) => ArtikelService()),
         ChangeNotifierProvider(create: (_) => SkriningService()),
         ChangeNotifierProvider(
@@ -117,11 +119,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   String? _pendingDeepLinkPostId;
   DateTime? _pausedAt;
   bool _isHandlingSessionTimeout = false;
+  bool _isHandlingDeactivation = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    UserService.instance.addListener(_checkActiveUserStatus);
 
     // Cek deep link awal saat cold start dari platformDispatcher
     final defaultRoute =
@@ -150,6 +154,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    UserService.instance.removeListener(_checkActiveUserStatus);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -165,6 +170,67 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _pausedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       _checkSessionTimeout();
+      _checkActiveUserStatus();
+    }
+  }
+
+  Future<void> _checkActiveUserStatus() async {
+    if (!AuthService.isLoggedIn || _isHandlingDeactivation) return;
+
+    final email = AuthService.activeUserEmail;
+    if (email.isEmpty) return;
+
+    final account = UserService.instance.cariByEmail(email);
+    if (account != null && !account.aktif) {
+      _isHandlingDeactivation = true;
+      try {
+        await AuthService.logout();
+
+        final navState = navigatorKey.currentState;
+        if (navState != null) {
+          navState.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+            (route) => false,
+          );
+
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final dialogContext = navigatorKey.currentContext;
+            if (dialogContext != null && dialogContext.mounted) {
+              showDialog(
+                context: dialogContext,
+                barrierDismissible: false,
+                builder: (ctx) => AlertDialog(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  title: const Text(
+                    'Akun Dinonaktifkan',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  content: const Text(
+                    'Akun Anda dinonaktifkan. Silakan hubungi petugas.',
+                  ),
+                  actions: [
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFBD4560),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('OK'),
+                    ),
+                  ],
+                ),
+              );
+            }
+          });
+        }
+      } finally {
+        _isHandlingDeactivation = false;
+      }
     }
   }
 

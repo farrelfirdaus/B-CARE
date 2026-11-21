@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'user_service.dart';
 
 /// Model Pengguna untuk modul Manajemen Pengguna Admin
 class AdminUserData {
@@ -58,6 +59,26 @@ class AdminUserData {
 
   String get registeredAtFormatted {
     return DateFormat('dd MMM yyyy', 'id_ID').format(registeredAt);
+  }
+
+  factory AdminUserData.fromUserAccount(UserAccount u) {
+    final parts = u.nama.trim().split(' ');
+    final first = parts.isNotEmpty ? parts.first : '';
+    final last = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+    return AdminUserData(
+      uid: u.id,
+      firstName: first,
+      lastName: last,
+      email: u.email,
+      phoneNumber: u.noHp,
+      photoUrl: u.photoUrl,
+      role: u.role,
+      isActive: u.aktif,
+      registeredAt: u.tanggalDaftar,
+      screeningCount: u.screeningCount,
+      latestBmi: u.latestBmi,
+      latestBmiCategory: u.latestBmiCategory,
+    );
   }
 
   factory AdminUserData.fromMap(String id, Map<String, dynamic> data) {
@@ -151,6 +172,19 @@ class AdminUserData {
 class AdminUserService extends ChangeNotifier {
   AdminUserService._internal() {
     _initDefaultUsers();
+    _syncWithUserService();
+    UserService.instance.addListener(_syncWithUserService);
+  }
+
+  void _syncWithUserService() {
+    final userAccounts = UserService.instance.users;
+    if (userAccounts.isNotEmpty) {
+      _users.clear();
+      for (final u in userAccounts) {
+        _users.add(AdminUserData.fromUserAccount(u));
+      }
+      notifyListeners();
+    }
   }
 
   static final AdminUserService instance = AdminUserService._internal();
@@ -342,6 +376,8 @@ class AdminUserService extends ChangeNotifier {
       _users[index] = _users[index].copyWith(isActive: nextStatus);
       notifyListeners();
     }
+
+    await UserService.instance.setAktif(uid, nextStatus);
 
     if (!_isFirebaseAvailable) {
       debugPrint('[AdminUserService] Firebase belum diinisialisasi. Perubahan status hanya disimpan di memori lokal.');

@@ -6,6 +6,7 @@ import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
 import '../services/auth_session.dart';
 import '../services/preference_service.dart';
+import '../services/user_service.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_styles.dart';
 import '../widgets/auth_text_field.dart';
@@ -98,6 +99,22 @@ class _MasukScreenState extends State<MasukScreen> {
         return;
       }
 
+      // Periksa apakah akun dinonaktifkan sebelum memulai sesi login
+      final account = UserService.instance.cariByEmail(email);
+      if (account != null && !account.aktif) {
+        setState(() {
+          _isLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Akun Anda dinonaktifkan. Silakan hubungi petugas.'),
+            backgroundColor: AuthColors.primary,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
       // Berhasil autentikasi -> Catat sesi in-memory
       final assignedRole = (result.role.toLowerCase() == 'admin' ||
               result.role.toLowerCase() == 'petugas')
@@ -180,6 +197,20 @@ Future<void> _handleGoogleLogin() async {
                 ? errorMessage
                 : 'Gagal masuk menggunakan Google.',
           ),
+          backgroundColor: AuthColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // Periksa apakah akun dinonaktifkan sebelum memulai sesi login
+    final googleEmail = authResult.email ?? authResult.user?.email ?? '';
+    final account = UserService.instance.cariByEmail(googleEmail);
+    if (account != null && !account.aktif) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Akun Anda dinonaktifkan. Silakan hubungi petugas.'),
           backgroundColor: AuthColors.primary,
           behavior: SnackBarBehavior.floating,
         ),

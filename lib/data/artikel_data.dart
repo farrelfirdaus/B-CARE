@@ -2,7 +2,7 @@ import '../models/artikel_model.dart';
 
 /// Daftar data 6 artikel edukasi kesehatan B-Care
 const List<ArtikelModel> artikelList = [
-  // ARTIKEL 1: Ditolak
+  // ARTIKEL 1: Draft
   ArtikelModel(
     id: 'ART-001',
     gambar: 'assets/images/artikel_stadium_kanker.png',
@@ -14,7 +14,7 @@ const List<ArtikelModel> artikelList = [
         'Setiap pasien kanker payudara mendapatkan pengobatan sesuai dengan stadium penyakitnya. Stadium kanker menunjukkan sejauh mana sel kanker berkembang dan menyebar ke bagian tubuh lainnya.\n\nPembagian Stadium Kanker Payudara\nStadium kanker payudara ditentukan berdasarkan metode TNM, yaitu ukuran tumor, penyebaran ke kelenjar getah bening, dan penyebaran ke organ tubuh lainnya.\n\nStadium 0\nSel abnormal masih berada di saluran jaringan payudara dan belum menyebar ke jaringan sehat di sekitarnya. Stadium ini dikenal sebagai kanker non-invasif.\n\nStadium I\nKanker masih berada pada tahap awal. Tumor umumnya berukuran kurang dari 2 cm dan belum menyebar luas ke kelenjar getah bening. Deteksi dini melalui SADARI dan skrining rutin dapat membantu menemukan kanker lebih cepat.\n\nStadium II\nTumor biasanya berukuran sekitar 2-5 cm dan dapat mulai menyebar ke beberapa kelenjar getah bening, tetapi belum menyebar ke organ tubuh yang jauh.\n\nStadium III\nKanker sudah lebih lanjut secara lokal. Tumor dapat berukuran lebih dari 5 cm dan telah menyebar ke kelenjar getah bening, tetapi belum mencapai organ tubuh lainnya.\n\nStadium IV\nPada tahap ini, kanker telah menyebar atau bermetastasis ke organ lain, seperti paru-paru, hati, atau otak. Pengobatan bertujuan mengurangi gejala, meningkatkan kualitas hidup, dan memperpanjang harapan hidup.\n\nPentingnya Deteksi Dini\nSemakin cepat kanker payudara ditemukan, semakin besar peluang untuk mendapatkan penanganan yang tepat. Oleh karena itu, lakukan SADARI secara rutin dan segera periksa ke tenaga kesehatan jika menemukan perubahan pada payudara.',
     penulis: 'Ihda Fadila',
     ditinjauOleh: 'dr. Bob Andinata Sp.B (K) Onk',
-    status: 'Ditolak',
+    status: 'Draft',
     gambarDariFile: false,
   ),
 

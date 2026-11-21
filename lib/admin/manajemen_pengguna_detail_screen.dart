@@ -49,67 +49,65 @@ class _ManajemenPenggunaDetailScreenState
 
   Future<void> _handleToggleStatus() async {
     final isCurrentlyActive = _currentUser.isActive;
-    final actionText = isCurrentlyActive ? 'menonaktifkan' : 'mengaktifkan kembali';
-    final actionTitle = isCurrentlyActive ? 'Nonaktifkan Akun' : 'Aktifkan Akun';
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AdminRadius.card),
-        ),
-        title: Text(
-          actionTitle,
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: AdminColors.textDark,
-            fontSize: 18,
+    if (isCurrentlyActive) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-        ),
-        content: Text(
-          'Apakah Anda yakin ingin $actionText akun ${_currentUser.fullName}? '
-          '${isCurrentlyActive ? "Pengguna akan dibatasi dari melakukan skrining dan berinteraksi di komunitas B-CARE." : "Pengguna akan dapat kembali menggunakan seluruh layanan B-CARE."}',
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            color: AdminColors.textBody,
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(
-              'Batal',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                color: AdminColors.textMuted,
-              ),
+          title: Text(
+            'Nonaktifkan Akun',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.bold,
+              color: AdminColors.textDark,
+              fontSize: 18,
             ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isCurrentlyActive
-                  ? AdminColors.statusRed
-                  : AdminColors.statusGreen,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AdminRadius.pill),
-              ),
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              isCurrentlyActive ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
+          content: Text(
+            'Nonaktifkan akun ${_currentUser.fullName}? Pengguna tidak akan bisa masuk sampai diaktifkan kembali.',
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: AdminColors.textBody,
+              height: 1.4,
             ),
           ),
-        ],
-      ),
-    );
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(
+                'Batal',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.w600,
+                  color: AdminColors.textMuted,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFBD4560),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(
+                'Nonaktifkan',
+                style: GoogleFonts.poppins(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 
-    if (confirmed != true || !mounted) return;
+      if (confirmed != true || !mounted) return;
+    }
 
     setState(() => _isProcessing = true);
 
@@ -129,14 +127,18 @@ class _ManajemenPenggunaDetailScreenState
       SnackBar(
         content: Text(
           success
-              ? 'Status akun ${_currentUser.fullName} berhasil diperbarui'
+              ? (_currentUser.isActive
+                  ? 'Akun ${_currentUser.fullName} berhasil diaktifkan'
+                  : 'Akun ${_currentUser.fullName} dinonaktifkan')
               : 'Gagal memperbarui status akun',
           style: GoogleFonts.poppins(
             color: Colors.white,
             fontWeight: FontWeight.w500,
           ),
         ),
-        backgroundColor: success ? AdminColors.primary : AdminColors.statusRed,
+        backgroundColor: success
+            ? (_currentUser.isActive ? AdminColors.statusGreen : const Color(0xFFBD4560))
+            : AdminColors.statusRed,
         duration: const Duration(seconds: 2),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/preference_service.dart';
+import '../services/user_service.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// Hasil proses autentikasi
@@ -169,6 +170,8 @@ class RoleService {
         'role': 'user',
         'screeningHistoryCount': 0,
         'latestBmi': 0,
+        'aktif': true,
+        'isActive': true,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -190,6 +193,21 @@ class RoleService {
           email: cleanEmail,
           screeningHistoryCount: 0,
           latestBmi: 0.0,
+          role: 'user',
+        ),
+      );
+
+      // Tambahkan ke UserService agar Total Pengguna bertambah realtime
+      UserService.instance.tambahAkun(
+        UserAccount(
+          id: user.uid,
+          nama: '$cleanFirst $cleanLast'.trim().isEmpty
+              ? 'Pengguna B-CARE'
+              : '$cleanFirst $cleanLast'.trim(),
+          email: cleanEmail,
+          noHp: '',
+          tanggalDaftar: DateTime.now(),
+          aktif: true,
           role: 'user',
         ),
       );
@@ -387,6 +405,8 @@ class RoleService {
           'role': 'user',
           'screeningHistoryCount': 0,
           'latestBmi': 0,
+          'aktif': true,
+          'isActive': true,
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
 
@@ -397,6 +417,19 @@ class RoleService {
             email: email,
             screeningHistoryCount: 0,
             latestBmi: 0.0,
+            role: 'user',
+          ),
+        );
+
+        // Tambahkan ke UserService
+        UserService.instance.tambahAkun(
+          UserAccount(
+            id: user.uid,
+            nama: displayName.trim().isEmpty ? 'Pengguna B-CARE' : displayName.trim(),
+            email: email,
+            noHp: '',
+            tanggalDaftar: DateTime.now(),
+            aktif: true,
             role: 'user',
           ),
         );

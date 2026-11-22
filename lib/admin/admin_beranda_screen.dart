@@ -19,11 +19,10 @@ import '../services/pasien_skrining_service.dart';
 import '../services/skrining_repository.dart';
 import '../services/user_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/artikel_common.dart';
 import 'admin_constants.dart';
 import 'admin_route_guard.dart';
 import 'manajemen_pengguna_screen.dart';
-
-enum _PeriodFilter { mingguan, bulanan, tahunan }
 
 /// Halaman Dashboard Admin & Petugas B-CARE
 class AdminBerandaScreen extends StatefulWidget {
@@ -38,7 +37,6 @@ class AdminBerandaScreen extends StatefulWidget {
 class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   int _selectedNavIndex = 0;
   bool _isExitDialogShowing = false;
-  _PeriodFilter _selectedPeriod = _PeriodFilter.bulanan;
   late final SkriningRepository _repository;
 
   SkriningRepository get repository => _repository;
@@ -460,15 +458,15 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
       ),
       child: RefreshIndicator(
         color: AdminColors.primary,
         backgroundColor: Colors.white,
         strokeWidth: 3,
-        displacement: 56,
-        edgeOffset: topPadding + 8,
+        displacement: 40,
+        edgeOffset: topPadding,
         onRefresh: _handleRefresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(
@@ -476,24 +474,20 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           ),
           child: Stack(
             children: [
-              // 1. HEADER DASHBOARD DENGAN BACKGROUND GRADIENT PINK
-              _buildHeader(topPadding, needReviewCount),
+              // Latar dekoratif lingkaran gradien pink lembut di pojok kiri atas
+              const ArtikelTopBlobDecoration(),
 
-              // BODY DASHBOARD DENGAN SUDUT MELENGKUNG DAN SHADOW HALUS
-              Container(
-                margin: EdgeInsets.only(top: topPadding + 115),
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(28),
-                    topRight: Radius.circular(28),
-                  ),
-                ),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              // Konten dashboard
+              Padding(
+                padding: EdgeInsets.fromLTRB(18, topPadding + 14, 18, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 1. HEADER DASHBOARD
+                    _buildHeader(needReviewCount),
+
+                    const SizedBox(height: 14),
+
                     // 2. STATISTIK UTAMA (4 KARTU)
                     _buildMainStatisticsGrid(
                       totalUsers: userService.total,
@@ -504,21 +498,16 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
                     const SizedBox(height: 12),
 
-                    // 3. GRAFIK STATISTIK TREN SKRINING
-                    _buildScreeningTrendChart(skriningService),
+                    // 3. GRAFIK STATISTIK TREN SKRINING AI (BULANAN)
+                    _buildScreeningTrendChart(),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
 
-                    // 4. DISTRIBUSI HASIL SKRINING AI
-                    _buildScreeningDistributionCard(skriningService),
-
-                    const SizedBox(height: 12),
-
-                    // 5. MENU AKSES CEPAT (QUICK ACTIONS GRID)
+                    // 4. MENU AKSES CEPAT (QUICK ACTIONS GRID)
                     Text(
                       'Menu Akses Cepat',
                       style: GoogleFonts.poppins(
-                        fontSize: 16,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.bold,
                         color: AdminColors.textDark,
                       ),
@@ -526,14 +515,14 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     const SizedBox(height: 10),
                     _buildQuickActionsGrid(),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 18),
 
-                    // 6. PEMERIKSAAN YANG PERLU DITINJAU
+                    // 5. PEMERIKSAAN YANG PERLU DITINJAU
                     _buildScreeningsNeedingReviewCard(skriningService),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 18),
 
-                    // 7. AKTIVITAS TERBARU
+                    // 6. AKTIVITAS TERBARU
                     _buildRecentActivitiesSection(skriningService),
                   ],
                 ),
@@ -545,157 +534,90 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// 1. HEADER DASHBOARD
-  Widget _buildHeader(double topPadding, int needReviewCount) {
+  /// 1. HEADER DASHBOARD (SEPERTI HEADER HOME FEED PASIEN)
+  Widget _buildHeader(int needReviewCount) {
     final adminName = AuthService.activeUserName != 'Pengguna'
         ? AuthService.activeUserName
         : 'Admin B-CARE';
 
-    return Container(
-      width: double.infinity,
-      height: topPadding + 140,
-      decoration: const BoxDecoration(
-        gradient: AdminGradients.header,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(24),
-          bottomRight: Radius.circular(24),
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Row(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Identitas & Salam
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Identitas & Salam
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Selamat Datang di Dashboard Admin',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.92),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      adminName,
-                      style: GoogleFonts.poppins(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Kelola dan pantau aktivitas B-CARE',
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+              Text(
+                'Selamat datang,',
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: AdminColors.textMuted,
                 ),
               ),
-              const SizedBox(width: 8),
-
-              // Aksi Kanan: Notifikasi & Avatar
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Lonceng Notifikasi
-                  Stack(
-                    alignment: Alignment.topRight,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(
-                            Icons.notifications_outlined,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                          onPressed: _showNotificationSheet,
-                        ),
-                      ),
-                      if (needReviewCount > 0)
-                        Positioned(
-                          right: 2,
-                          top: 2,
-                          child: Container(
-                            width: 10,
-                            height: 10,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFFD54F),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Avatar Admin
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedNavIndex = 1;
-                      });
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.1),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text(
-                          adminName.isNotEmpty
-                              ? adminName[0].toUpperCase()
-                              : 'A',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AdminColors.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 1),
+              Text(
+                adminName,
+                style: GoogleFonts.poppins(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AdminColors.primary,
+                  letterSpacing: -0.2,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                'Kelola dan pantau aktivitas B-CARE',
+                style: GoogleFonts.poppins(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w400,
+                  color: AdminColors.textMuted,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(width: 8),
+
+        // Aksi Kanan: Hanya Ikon Lonceng Notifikasi Saja
+        InkWell(
+          onTap: _showNotificationSheet,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(4.0),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(
+                  Icons.notifications_rounded,
+                  color: AdminColors.primary,
+                  size: 28,
+                ),
+                if (needReviewCount > 0)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(
+                        color: AdminColors.statusRed,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -708,85 +630,91 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   }) {
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricClickableCard(
-                title: 'Total Pengguna',
-                value: '$totalUsers',
-                subtitle: 'Pengguna terdaftar',
-                icon: Icons.people_alt_rounded,
-                iconColor: AdminColors.primary,
-                bgColor: AdminColors.tint,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const ManajemenPenggunaScreen(),
-                    ),
-                  );
-                },
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildMetricClickableCard(
+                  title: 'Total Pengguna',
+                  value: '$totalUsers',
+                  subtitle: 'Pengguna terdaftar',
+                  icon: Icons.people_alt_rounded,
+                  iconColor: AdminColors.primary,
+                  bgColor: AdminColors.tint,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ManajemenPenggunaScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildMetricClickableCard(
-                title: 'Total Skrining',
-                value: '$totalScreening',
-                subtitle: 'Pemeriksaan AI',
-                icon: Icons.medical_services_rounded,
-                iconColor: AdminColors.statusBlue,
-                bgColor: AdminColors.statusBlueBg,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const PetugasPasienScreen(),
-                    ),
-                  );
-                },
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildMetricClickableCard(
+                  title: 'Total Skrining',
+                  value: '$totalScreening',
+                  subtitle: 'Pemeriksaan AI',
+                  icon: Icons.medical_services_rounded,
+                  iconColor: AdminColors.statusBlue,
+                  bgColor: AdminColors.statusBlueBg,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PetugasPasienScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricClickableCard(
-                title: 'Perlu Ditinjau',
-                value: '$needReview',
-                subtitle: 'Kasus berisiko',
-                icon: Icons.warning_amber_rounded,
-                iconColor: AdminColors.statusRed,
-                bgColor: AdminColors.statusRedBg,
-                hasWarningBadge: needReview > 0,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const PetugasPasienScreen(),
-                    ),
-                  );
-                },
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildMetricClickableCard(
+                  title: 'Perlu Ditinjau',
+                  value: '$needReview',
+                  subtitle: 'Kasus berisiko',
+                  icon: Icons.warning_amber_rounded,
+                  iconColor: AdminColors.statusRed,
+                  bgColor: AdminColors.statusRedBg,
+                  hasWarningBadge: needReview > 0,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PetugasPasienScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildMetricClickableCard(
-                title: 'Artikel Edukasi',
-                value: '$totalArticles',
-                subtitle: 'Artikel terbit',
-                icon: Icons.article_rounded,
-                iconColor: AdminColors.statusGreen,
-                bgColor: AdminColors.statusGreenBg,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const KelolaArtikelScreen(),
-                    ),
-                  );
-                },
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildMetricClickableCard(
+                  title: 'Artikel Edukasi',
+                  value: '$totalArticles',
+                  subtitle: 'Artikel terbit',
+                  icon: Icons.article_rounded,
+                  iconColor: AdminColors.statusGreen,
+                  bgColor: AdminColors.statusGreenBg,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const KelolaArtikelScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -803,10 +731,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     bool hasWarningBadge = false,
   }) {
     return Container(
-      height: 72,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AdminRadius.card),
         border: Border.all(
           color: hasWarningBadge
               ? AdminColors.statusRedBorder
@@ -818,137 +745,115 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AdminRadius.card),
           onTap: onTap,
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
                         color: bgColor,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: Icon(icon, color: iconColor, size: 18),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            value,
-                            style: GoogleFonts.inter(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: hasWarningBadge
-                                  ? AdminColors.statusRed
-                                  : AdminColors.primary,
-                              height: 1.0,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            title,
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AdminColors.textDark,
-                              height: 1.15,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            subtitle,
-                            style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              color: AdminColors.textMuted,
-                              height: 1.15,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
                     if (hasWarningBadge)
-                      const SizedBox(width: 42)
-                    else
-                      const SizedBox(width: 14),
-                  ],
-                ),
-              ),
-              Positioned(
-                top: 6,
-                right: 6,
-                child: hasWarningBadge
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AdminColors.statusRed,
-                          borderRadius: BorderRadius.circular(
-                            AdminRadius.pill,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
                           ),
-                        ),
-                        child: Text(
-                          'Perlu Tinjau',
-                          style: GoogleFonts.poppins(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            height: 1.0,
+                          decoration: BoxDecoration(
+                            color: AdminColors.statusRed,
+                            borderRadius: BorderRadius.circular(
+                              AdminRadius.pill,
+                            ),
                           ),
-                          maxLines: 1,
+                          child: Text(
+                            'Perlu Tinjau',
+                            style: GoogleFonts.poppins(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
-                    : const Icon(
-                        Icons.chevron_right_rounded,
-                        size: 16,
+                    else
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 12,
                         color: AdminColors.textSubtle,
                       ),
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      style: GoogleFonts.poppins(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: hasWarningBadge
+                            ? AdminColors.statusRed
+                            : AdminColors.primary,
+                        height: 1.1,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      title,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: AdminColors.textDark,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: AdminColors.textMuted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// 3. GRAFIK STATISTIK TREN SKRINING
-  Widget _buildScreeningTrendChart(PasienSkriningService service) {
-    List<double> trendValues;
-    List<String> xLabels;
-    String periodSummary;
-
-    if (_selectedPeriod == _PeriodFilter.mingguan) {
-      trendValues = [2.0, 3.0, 1.0, 4.0, 3.0, 5.0, 4.0];
-      xLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-      periodSummary = '22 Skrining minggu ini (+12%)';
-    } else if (_selectedPeriod == _PeriodFilter.bulanan) {
-      trendValues = [12.0, 18.0, 15.0, 24.0, 28.0, 35.0];
-      xLabels = ['Sep', 'Okt', 'Nov', 'Des', 'Jan', 'Feb'];
-      periodSummary = '132 Skrining semester ini (+18%)';
-    } else {
-      trendValues = [85.0, 140.0, 210.0];
-      xLabels = ['2024', '2025', '2026'];
-      periodSummary = 'Total 435 Skrining tercatat';
-    }
+  /// 3. GRAFIK STATISTIK TREN SKRINING (BULANAN)
+  Widget _buildScreeningTrendChart() {
+    const trendValues = [12.0, 18.0, 15.0, 24.0, 28.0, 35.0];
+    const xLabels = ['Sep', 'Okt', 'Nov', 'Des', 'Jan', 'Feb'];
+    const periodSummary = '132 Skrining semester ini (+18%)';
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AdminRadius.card),
@@ -968,18 +873,18 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     Text(
                       'Tren Skrining AI',
                       style: GoogleFonts.poppins(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                         color: AdminColors.textDark,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       periodSummary,
                       style: GoogleFonts.poppins(
-                        fontSize: 11,
+                        fontSize: 10.5,
                         color: AdminColors.statusGreen,
                         fontWeight: FontWeight.w600,
                       ),
@@ -989,30 +894,13 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              // Segmented Tabs: Mingguan, Bulanan, Tahunan
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F5F7),
-                  borderRadius: BorderRadius.circular(AdminRadius.pill),
-                ),
-                padding: const EdgeInsets.all(2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildPeriodTab('Mgg', _PeriodFilter.mingguan),
-                    _buildPeriodTab('Bln', _PeriodFilter.bulanan),
-                    _buildPeriodTab('Thn', _PeriodFilter.tahunan),
-                  ],
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
 
-          // Custom Painter Chart
+          // Custom Painter Chart (Tinggi diperkecil ke 90 dp)
           SizedBox(
-            height: 135,
+            height: 90,
             width: double.infinity,
             child: CustomPaint(
               painter: _TrendChartPainter(
@@ -1025,7 +913,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
           // Label Sumbu X dengan Expanded rata agar tidak ada overflow
           Row(
@@ -1035,7 +923,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   child: Text(
                     lbl,
                     style: GoogleFonts.poppins(
-                      fontSize: 10.5,
+                      fontSize: 9.5,
                       fontWeight: FontWeight.w500,
                       color: AdminColors.textMuted,
                     ),
@@ -1043,281 +931,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                 ),
               );
             }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPeriodTab(String label, _PeriodFilter period) {
-    final isSelected = _selectedPeriod == period;
-
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedPeriod = period;
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected ? AdminColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(AdminRadius.pill),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.poppins(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? Colors.white : AdminColors.textDark,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 4. DISTRIBUSI HASIL SKRINING AI (DESAIN BARU BEBAS OVERFLOW)
-  Widget _buildScreeningDistributionCard(PasienSkriningService service) {
-    final list = service.semuaPasien;
-    final total = list.length;
-    final stadiumLanjut = list.where((p) => p.berisiko).length;
-    final stadiumAwal = total - stadiumLanjut;
-
-    final double lanjutPct = total > 0 ? (stadiumLanjut / total) : 0.0;
-    final double awalPct = total > 0 ? (stadiumAwal / total) : 0.0;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AdminRadius.card),
-        border: Border.all(color: AdminColors.border, width: 1.2),
-        boxShadow: AdminShadows.subtle,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: Judul dan Badge (dengan Wrap / Expanded agar tidak bertabrakan)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Distribusi Hasil Skrining AI',
-                      style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AdminColors.textDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Estimasi risiko berdasarkan model AI B-CARE',
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: AdminColors.textMuted,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3.5,
-                ),
-                decoration: BoxDecoration(
-                  color: AdminColors.tint,
-                  borderRadius: BorderRadius.circular(AdminRadius.pill),
-                  border: Border.all(color: AdminColors.border, width: 0.8),
-                ),
-                child: Text(
-                  '$total Data Teranalisis',
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: AdminColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Progress Bar Segmented
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              height: 14,
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: (awalPct * 100).toInt().clamp(1, 100),
-                    child: Container(color: AdminColors.statusGreen),
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    flex: (lanjutPct * 100).toInt().clamp(1, 100),
-                    child: Container(color: AdminColors.statusRed),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Legend & Counts Cards dalam IntrinsicHeight agar seragam
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Kartu Stadium Awal (Risiko Rendah)
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AdminColors.statusGreenBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AdminColors.statusGreenBorder),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AdminColors.statusGreen,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Stadium Awal',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: AdminColors.statusGreen,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$stadiumAwal Kasus (${(awalPct * 100).toStringAsFixed(0)}%)',
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AdminColors.statusGreen,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Estimasi risiko rendah',
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            color: const Color(0xFF388E3C),
-                            fontWeight: FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-
-                // Kartu Stadium Lanjut (Risiko Tinggi / Perlu Rujukan)
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AdminColors.statusRedBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AdminColors.statusRedBorder),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AdminColors.statusRed,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Stadium Lanjut',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: AdminColors.statusRed,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$stadiumLanjut Kasus (${(lanjutPct * 100).toStringAsFixed(0)}%)',
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AdminColors.statusRed,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Perlu rujukan klinis',
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            color: const Color(0xFFC62828),
-                            fontWeight: FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),

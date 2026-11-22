@@ -28,7 +28,10 @@ class _AdminRouteGuardState extends State<AdminRouteGuard> {
   }
 
   Future<void> _checkAdminAccess() async {
-    final isAdmin = await RoleService.instance.isAdmin();
+    bool isAdmin = false;
+    try {
+      isAdmin = await RoleService.instance.isAdmin();
+    } catch (_) {}
     final currentRole = PreferenceService.instance.currentUser.role;
 
     if (!mounted) return;

@@ -180,7 +180,13 @@ class PreferenceService {
 
     /// Sinkronisasi data pengguna dari Cloud Firestore berdasarkan user login saat ini
   Future<void> syncUserDataFromFirestore() async {
-    final user = FirebaseAuth.instance.currentUser;
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      await loadLocalPreferences();
+      return;
+    }
     if (user == null) {
       await loadLocalPreferences();
       return;

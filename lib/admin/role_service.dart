@@ -267,11 +267,15 @@ class RoleService {
 
   /// Memeriksa role aktif pengguna saat ini dari Cloud Firestore
   Future<String> getCurrentRole() async {
-    final user = _auth.currentUser;
-    if (user == null) {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) {
+        return 'user';
+      }
+      return await _fetchAndSyncUserRole(user.uid, user.email ?? '');
+    } catch (_) {
       return 'user';
     }
-    return await _fetchAndSyncUserRole(user.uid, user.email ?? '');
   }
 
   /// Memeriksa apakah pengguna yang sedang login memiliki role admin

@@ -58,8 +58,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (widget.isAdmin != null) return widget.isAdmin!;
     if (_user.isAdmin) return true;
     if (PreferenceService.instance.currentUser.isAdmin) return true;
-    final fbEmail = FirebaseAuth.instance.currentUser?.email?.toLowerCase() ?? '';
-    if (fbEmail == 'admin12345@gmail.com' || fbEmail.contains('admin')) return true;
+    try {
+      final fbEmail = FirebaseAuth.instance.currentUser?.email?.toLowerCase() ?? '';
+      if (fbEmail == 'admin12345@gmail.com' || fbEmail.contains('admin')) return true;
+    } catch (_) {}
     return false;
   }
 
@@ -74,13 +76,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (_adminCustomName != null && _adminCustomName!.isNotEmpty) {
       return _adminCustomName!;
     }
-    final authName = FirebaseAuth.instance.currentUser?.displayName?.trim();
-    if (authName != null &&
-        authName.isNotEmpty &&
-        authName.toLowerCase() != 'user' &&
-        authName.toLowerCase() != 'pengguna') {
-      return authName;
-    }
+    try {
+      final authName = FirebaseAuth.instance.currentUser?.displayName?.trim();
+      if (authName != null &&
+          authName.isNotEmpty &&
+          authName.toLowerCase() != 'user' &&
+          authName.toLowerCase() != 'pengguna') {
+        return authName;
+      }
+    } catch (_) {}
     final prefName = PreferenceService.instance.currentUser.fullName.trim();
     if (prefName.isNotEmpty &&
         prefName.toLowerCase() != 'carmenita lestari' &&
@@ -106,10 +110,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   String get _currentAdminEmail {
-    final authEmail = FirebaseAuth.instance.currentUser?.email?.trim();
-    if (authEmail != null && authEmail.isNotEmpty) {
-      return authEmail;
-    }
+    try {
+      final authEmail = FirebaseAuth.instance.currentUser?.email?.trim();
+      if (authEmail != null && authEmail.isNotEmpty) {
+        return authEmail;
+      }
+    } catch (_) {}
     final prefEmail = PreferenceService.instance.currentUser.email.trim();
     if (prefEmail.isNotEmpty && prefEmail.toLowerCase() != 'carmenita@bcare.id') {
       return prefEmail;

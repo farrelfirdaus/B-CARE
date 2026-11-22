@@ -1,10 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
 import '../services/auth_session.dart';
+import '../services/jadwal_kemo_service.dart';
 import '../services/preference_service.dart';
 import '../services/user_service.dart';
 import '../widgets/auth_scaffold.dart';
@@ -129,10 +131,28 @@ class _MasukScreenState extends State<MasukScreen> {
                   PreferenceService.instance.currentUser.fullName.toLowerCase() != 'user'
               ? PreferenceService.instance.currentUser.fullName
               : null);
+      final currentUid = result.user?.uid ?? email;
+      final newSessionId =
+          'sess_${DateTime.now().millisecondsSinceEpoch}_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
+
       AuthSession.instance.login(
         role: assignedRole,
         nama: resolvedName,
+        userId: currentUid,
+        sessionId: newSessionId,
       );
+
+      // Simpan session info ke SharedPreferences
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('bcare_user_id', currentUid);
+        await prefs.setString('bcare_session_id', newSessionId);
+      } catch (_) {}
+
+      // Muat ulang jadwal kemo dan jadwalkan alarm khusus user ini
+      try {
+        JadwalKemoService.activeInstance?.reloadUserData();
+      } catch (_) {}
 
       // Arahkan sesuai role
       if (assignedRole == 'petugas') {
@@ -234,11 +254,29 @@ Future<void> _handleGoogleLogin() async {
             ? googleName
             : null;
 
+    final currentUid = authResult.user?.uid ?? googleEmail;
+    final newSessionId =
+        'sess_${DateTime.now().millisecondsSinceEpoch}_${googleEmail.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
+
     // Simpan sesi login
     AuthSession.instance.login(
       role: assignedRole,
       nama: resolvedName,
+      userId: currentUid,
+      sessionId: newSessionId,
     );
+
+    // Simpan session info ke SharedPreferences
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bcare_user_id', currentUid);
+      await prefs.setString('bcare_session_id', newSessionId);
+    } catch (_) {}
+
+    // Muat ulang jadwal kemo dan jadwalkan alarm khusus user ini
+    try {
+      JadwalKemoService.activeInstance?.reloadUserData();
+    } catch (_) {}
 
     // Arahkan pengguna sesuai hak akses
     if (assignedRole == 'petugas') {

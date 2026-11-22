@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_session.dart';
+import 'jadwal_kemo_service.dart';
+import 'notifikasi_kemo_service.dart';
 import 'preference_service.dart';
 import 'skrining_service.dart';
 
@@ -12,6 +14,33 @@ class AuthService {
 
   /// Memeriksa status login aktif dari sesi in-memory (bukan dari persistent storage).
   static bool get isLoggedIn => AuthSession.instance.isLoggedIn;
+
+  /// Mengambil user ID pengguna aktif (UID Firebase, Session User ID, atau Email)
+  static String get currentUserId {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && user.uid.isNotEmpty) {
+        return user.uid;
+      }
+    } catch (_) {}
+
+    final sessionUserId = AuthSession.instance.userId;
+    if (sessionUserId != null && sessionUserId.isNotEmpty) {
+      return sessionUserId;
+    }
+
+    final prefEmail = PreferenceService.instance.currentUser.email.trim();
+    if (prefEmail.isNotEmpty && prefEmail != 'user@example.com') {
+      return prefEmail;
+    }
+
+    return '';
+  }
+
+  /// Mengambil Session ID aktif di perangkat
+  static String get currentSessionId {
+    return AuthSession.instance.sessionId ?? '';
+  }
 
   /// Mengambil nama pengguna aktif sesuai urutan prioritas:
   /// 1. Firebase Authentication currentUser.displayName (jika tersedia dan tidak kosong)
@@ -67,42 +96,63 @@ class AuthService {
   }
 
   /// Menghapus seluruh sesi:
+  /// - Membatalkan seluruh alarm dan notifikasi lokal kemoterapi
   /// - Mengosongkan sesi di memori (AuthSession)
   /// - Mengosongkan cache skrining lokal (SkriningService)
   /// - Sign out Firebase Authentication
   /// - Mengosongkan state pengguna di memori (PreferenceService)
   /// - Menghapus seluruh kunci sesi dan data pengguna di SharedPreferences
   static Future<void> logout() async {
-    // 1. Reset state in-memory
+    final prevUserId = currentUserId;
+    final prevSessionId = currentSessionId;
+
+    // 1. Batalkan seluruh alarm dan notifikasi lokal kemoterapi agar tidak bocor ke akun lain
+    try {
+      await NotifikasiKemoService().batalkanSemua();
+      debugPrint('[AuthService] Seluruh alarm/notifikasi dibatalkan saat logout untuk user: $prevUserId, session: $prevSessionId');
+    } catch (e) {
+      debugPrint('[AuthService] Gagal membatalkan notifikasi kemo saat logout: $e');
+    }
+
+    // 2. Bersihkan memori jadwal kemoterapi
+    try {
+      JadwalKemoService.activeInstance?.bersihkanDataMemori();
+    } catch (e) {
+      debugPrint('[AuthService] Gagal membersihkan memori JadwalKemoService: $e');
+    }
+
+    // 3. Reset state in-memory
     AuthSession.instance.logout();
 
-    // 2. Bersihkan cache skrining lokal agar data tidak tertukar ke akun berikutnya
+    // 4. Bersihkan cache skrining lokal agar data tidak tertukar ke akun berikutnya
     try {
       SkriningService.instance.clear();
     } catch (e) {
       debugPrint('[AuthService] Gagal membersihkan SkriningService: $e');
     }
 
-    // 3. Sign out Firebase Authentication
+    // 5. Sign out Firebase Authentication
     try {
       await FirebaseAuth.instance.signOut();
     } catch (e) {
       debugPrint('[AuthService] Gagal signOut FirebaseAuth: $e');
     }
 
-    // 3. Reset PreferenceService in-memory state
+    // 6. Reset PreferenceService in-memory state
     try {
       await PreferenceService.instance.clearSession();
     } catch (e) {
       debugPrint('[AuthService] Gagal clearSession PreferenceService: $e');
     }
 
-    // 4. Hapus seluruh data sesi/kredensial lokal di SharedPreferences
+    // 7. Hapus seluruh data sesi/kredensial lokal di SharedPreferences
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('bcare_is_logged_in');
       await prefs.remove('bcare_user_email');
       await prefs.remove('bcare_user_role');
+      await prefs.remove('bcare_user_id');
+      await prefs.remove('bcare_session_id');
       await prefs.remove('user_token');
       await prefs.remove('user_role');
       await prefs.remove('is_logged_in');
@@ -110,6 +160,6 @@ class AuthService {
       debugPrint('[AuthService] Gagal membersihkan SharedPreferences: $e');
     }
 
-    debugPrint('[AuthService] Sesi logout terpusat telah selesai');
+    debugPrint('[AuthService] Sesi logout terpusat telah selesai untuk user: $prevUserId');
   }
 }

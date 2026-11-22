@@ -10,17 +10,28 @@ class AuthSession extends ChangeNotifier {
   bool _isLoggedIn = false;
   String? _role; // "user" atau "petugas"
   String? _nama;
+  String? _userId;
+  String? _sessionId;
 
   bool get isLoggedIn => _isLoggedIn;
   String? get role => _role;
   String? get nama => _nama;
+  String? get userId => _userId;
+  String? get sessionId => _sessionId;
 
   /// Menandai sesi pengguna aktif setelah login berhasil di layar Masuk Akun.
-  void login({required String role, String? nama}) {
+  void login({
+    required String role,
+    String? nama,
+    String? userId,
+    String? sessionId,
+  }) {
     _isLoggedIn = true;
     final r = role.toLowerCase();
     _role = (r == 'admin' || r == 'petugas') ? 'petugas' : 'user';
     _nama = nama;
+    _userId = userId;
+    _sessionId = sessionId ?? 'sess_${DateTime.now().millisecondsSinceEpoch}';
     notifyListeners();
   }
 
@@ -29,6 +40,8 @@ class AuthSession extends ChangeNotifier {
     _isLoggedIn = false;
     _role = null;
     _nama = null;
+    _userId = null;
+    _sessionId = null;
     notifyListeners();
   }
 }

@@ -205,6 +205,25 @@ class CommunityFirestoreService {
       'deletedAt': Timestamp.fromDate(DateTime.now()),
     });
 
+    // Cascade soft-delete seluruh komentar aktif pada postingan ini
+    try {
+      final commentsQuery = await _db
+          .collection(_comments)
+          .where('postId', isEqualTo: postId)
+          .where('deletedAt', isNull: true)
+          .get();
+      if (commentsQuery.docs.isNotEmpty) {
+        final commentBatch = _db.batch();
+        final now = Timestamp.fromDate(DateTime.now());
+        for (final cDoc in commentsQuery.docs) {
+          commentBatch.update(cDoc.reference, {'deletedAt': now});
+        }
+        await commentBatch.commit();
+      }
+    } catch (e) {
+      debugPrint('[CommunityFirestoreService] cascade soft-delete comments error: $e');
+    }
+
     // Tandai seluruh laporan aktif pada postingan ini menjadi 'removed'
     try {
       await resolveReportsForPost(postId, status: 'removed');
@@ -442,7 +461,7 @@ class CommunityFirestoreService {
     return docRef.id;
   }
 
-  /// Soft delete komentar (hanya oleh pemilik)
+  /// Soft delete komentar (oleh pemilik atau admin)
   static Future<void> softDeleteComment(String commentId) async {
     final uid = currentUserId;
     if (uid.isEmpty) throw Exception('Tidak terautentikasi');
@@ -451,8 +470,9 @@ class CommunityFirestoreService {
     if (!doc.exists) throw Exception('Komentar tidak ditemukan');
 
     final data = doc.data()!;
-    if (data['authorId'] != uid) {
-      throw Exception('Tidak diizinkan: bukan milik Anda');
+    final isAdmin = await RoleService.instance.isAdmin();
+    if (data['authorId'] != uid && !isAdmin) {
+      throw Exception('Tidak diizinkan: bukan milik Anda dan bukan admin');
     }
 
     final batch = _db.batch();

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -362,7 +363,30 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       return;
     }
 
-    final int? jadwalId = int.tryParse(payload);
+    int? jadwalId;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map<String, dynamic>) {
+        final payloadUserId = decoded['userId'] as String?;
+        final currentUserId = AuthService.currentUserId;
+        if (payloadUserId != null &&
+            payloadUserId.isNotEmpty &&
+            currentUserId.isNotEmpty &&
+            payloadUserId != currentUserId) {
+          debugPrint(
+              '[MyApp] Mengabaikan ketukan notifikasi: userId payload ($payloadUserId) tidak cocok dengan sesi aktif ($currentUserId)');
+          return;
+        }
+        jadwalId = decoded['jadwalId'] is int
+            ? decoded['jadwalId'] as int
+            : int.tryParse(decoded['jadwalId'].toString());
+      } else {
+        jadwalId = int.tryParse(payload);
+      }
+    } catch (_) {
+      jadwalId = int.tryParse(payload);
+    }
+
     navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => JadwalKemoScreen(initialJadwalId: jadwalId),

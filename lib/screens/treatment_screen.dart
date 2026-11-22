@@ -58,12 +58,12 @@ class TreatmentScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
 
-                // 3. Daftar Kartu Pengobatan
-                ...treatmentList.map((item) => _buildTreatmentCard(context, item)),
-                const SizedBox(height: 12),
-
-                // 4. Bagian Penjelasan Tujuan Pengobatan
+                // 3. Bagian Penjelasan Tujuan Pengobatan
                 _buildTujuanPengobatanSection(),
+                const SizedBox(height: 18),
+
+                // 4. Daftar Kartu Pengobatan (Saran Pengobatan)
+                ...treatmentList.map((item) => _buildTreatmentCard(context, item)),
               ],
             ),
           ),

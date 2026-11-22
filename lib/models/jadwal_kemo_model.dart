@@ -30,6 +30,12 @@ class JadwalKemo {
   /// ID event di kalender perangkat Android (Google Calendar). Null jika belum tersinkronisasi.
   final String? calendarEventId;
 
+  /// User ID pemilik jadwal untuk isolasi sesi notifikasi
+  final String? userId;
+
+  /// Session ID saat jadwal dibuat/dijadwalkan
+  final String? sessionId;
+
   const JadwalKemo({
     required this.id,
     required this.waktu,
@@ -41,6 +47,8 @@ class JadwalKemo {
     this.status = 'Akan datang',
     this.pengingat = '30 Menit Sebelumnya',
     this.calendarEventId,
+    this.userId,
+    this.sessionId,
   });
 
   /// Mengonversi instance ke format Map/JSON untuk penyimpanan lokal.
@@ -56,6 +64,8 @@ class JadwalKemo {
       'status': status,
       'pengingat': pengingat,
       'calendarEventId': calendarEventId,
+      'userId': userId,
+      'sessionId': sessionId,
     };
   }
 
@@ -72,6 +82,8 @@ class JadwalKemo {
       status: (json['status'] as String?) ?? 'Akan datang',
       pengingat: (json['pengingat'] as String?) ?? '30 Menit Sebelumnya',
       calendarEventId: json['calendarEventId'] as String?,
+      userId: json['userId'] as String?,
+      sessionId: json['sessionId'] as String?,
     );
   }
 
@@ -87,6 +99,8 @@ class JadwalKemo {
     String? status,
     String? pengingat,
     String? calendarEventId,
+    String? userId,
+    String? sessionId,
   }) {
     return JadwalKemo(
       id: id ?? this.id,
@@ -99,6 +113,8 @@ class JadwalKemo {
       status: status ?? this.status,
       pengingat: pengingat ?? this.pengingat,
       calendarEventId: calendarEventId ?? this.calendarEventId,
+      userId: userId ?? this.userId,
+      sessionId: sessionId ?? this.sessionId,
     );
   }
 

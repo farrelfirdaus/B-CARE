@@ -18,12 +18,16 @@ class PostCard extends StatelessWidget {
   final Post post;
   final bool isDetail;
   final String currentUserId;
+  final bool isAdmin;
+  final Future<void> Function(Post post)? onDelete;
 
   const PostCard({
     super.key,
     required this.post,
     this.isDetail = false,
     this.currentUserId = '',
+    this.isAdmin = false,
+    this.onDelete,
   });
 
   String _formatTimeAgo(DateTime dateTime) {
@@ -80,13 +84,95 @@ class PostCard extends StatelessWidget {
   }
 
   Future<void> _deletePost(BuildContext context) async {
-    final confirmed = await ConfirmDeleteDialog.show(context, isComment: false);
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      isComment: false,
+      title: isAdmin ? 'Hapus postingan?' : null,
+      message: isAdmin
+          ? 'Postingan dari ${post.author.name} akan dihapus dan tidak tampil lagi di komunitas.'
+          : null,
+    );
     if (confirmed != true || !context.mounted) return;
+
+    if (onDelete != null) {
+      await onDelete!(post);
+      if (isDetail && context.mounted) {
+        Navigator.pop(context);
+      }
+      return;
+    }
 
     final postProvider = context.read<PostProvider>();
 
     try {
-      await postProvider.softDeletePost(post.id);
+      if (isAdmin) {
+        await postProvider.hapusPostingan(post.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Postingan berhasil dihapus',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              backgroundColor: const Color(0xFFD32F2F),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 2),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          );
+        }
+      } else {
+        await postProvider.softDeletePost(post.id);
+        if (!context.mounted) return;
+
+        final snackBar = SnackBar(
+          content: Text(
+            'Pesan telah dihapus',
+            style: GoogleFonts.poppins(
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          duration: const Duration(seconds: 6),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF323232),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          action: SnackBarAction(
+            label: 'Batalkan',
+            textColor: ArtikelColors.primarySoft,
+            onPressed: () async {
+              try {
+                await postProvider.restorePost(post.id);
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Gagal memulihkan: $e',
+                        style: GoogleFonts.poppins(),
+                      ),
+                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  );
+                }
+              }
+            },
+          ),
+        );
+
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(snackBar);
+      }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -105,51 +191,6 @@ class PostCard extends StatelessWidget {
       }
       return;
     }
-
-    if (!context.mounted) return;
-
-    final snackBar = SnackBar(
-      content: Text(
-        'Pesan telah dihapus',
-        style: GoogleFonts.poppins(
-          color: Colors.white,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      duration: const Duration(seconds: 6),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xFF323232),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      action: SnackBarAction(
-        label: 'Batalkan',
-        textColor: ArtikelColors.primarySoft,
-        onPressed: () async {
-          try {
-            await postProvider.restorePost(post.id);
-          } catch (e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Gagal memulihkan: $e',
-                    style: GoogleFonts.poppins(),
-                  ),
-                  backgroundColor: Colors.redAccent,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              );
-            }
-          }
-        },
-      ),
-    );
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(snackBar);
 
     if (isDetail && context.mounted) {
       Navigator.pop(context);
@@ -374,7 +415,10 @@ class PostCard extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => PostDetailScreen(postId: post.id),
+                      builder: (_) => PostDetailScreen(
+                        postId: post.id,
+                        isAdmin: isAdmin,
+                      ),
                     ),
                   );
                 },
@@ -506,7 +550,7 @@ class PostCard extends StatelessWidget {
                         }
                       },
                       itemBuilder: (ctx) => [
-                        if (_isOwner)
+                        if (isAdmin || _isOwner)
                           PopupMenuItem(
                             value: 'delete',
                             child: Row(
@@ -527,8 +571,8 @@ class PostCard extends StatelessWidget {
                                 ),
                               ],
                             ),
-                          )
-                        else
+                          ),
+                        if (!isAdmin && !_isOwner)
                           PopupMenuItem(
                             value: 'report',
                             child: Row(

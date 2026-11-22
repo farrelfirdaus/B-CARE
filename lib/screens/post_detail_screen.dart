@@ -14,10 +14,12 @@ import '../widgets/post_card.dart';
 /// Halaman Detail Postingan Komunitas B-Care — Redesign Selaras dengan Skrining & Artikel
 class PostDetailScreen extends StatefulWidget {
   final String postId;
+  final bool isAdmin;
 
   const PostDetailScreen({
     super.key,
     required this.postId,
+    this.isAdmin = false,
   });
 
   @override
@@ -477,6 +479,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                           post: post,
                           isDetail: true,
                           currentUserId: currentUserId,
+                          isAdmin: widget.isAdmin,
                         ),
                       ),
 
@@ -541,7 +544,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                             comment: root,
                             currentUserId: currentUserId,
                             onReplyTap: () => _startReply(root),
-                            onDeleteTap: currentUserId == root.author.id
+                            onDeleteTap: (currentUserId == root.author.id || widget.isAdmin)
                                 ? () => _deleteComment(root)
                                 : null,
                           ),
@@ -552,7 +555,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                               comment: reply,
                               currentUserId: currentUserId,
                               onReplyTap: () => _startReply(reply),
-                              onDeleteTap: currentUserId == reply.author.id
+                              onDeleteTap: (currentUserId == reply.author.id || widget.isAdmin)
                                   ? () => _deleteComment(reply)
                                   : null,
                             ),

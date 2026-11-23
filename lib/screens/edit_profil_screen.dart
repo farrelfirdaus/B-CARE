@@ -451,27 +451,40 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Input 7: Nomor Handphone (Tidak wajib, Kosong default)
-                    _buildFieldLabel('Nomor Handphone (Opsional)'),
+                    // Input 7: Nomor Handphone (Wajib)
+                    _buildFieldLabel('Nomor Handphone', isRequired: true),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                            RegExp(r'[0-9+\-\s]')),
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
                       ],
                       style: GoogleFonts.poppins(fontSize: 14),
                       decoration: _buildInputDecoration(
-                        hint: '08xxxxxxxxxx',
+                        hint: '08xxxxxxxxxx atau +62xxxxxxxxxx',
                         prefixIcon: Icons.phone_outlined,
                       ),
                       validator: (val) {
-                        if (val != null && val.trim().isNotEmpty) {
-                          final digits = val.replaceAll(RegExp(r'\D'), '');
-                          if (digits.length < 9 || digits.length > 15) {
-                            return 'Nomor handphone harus antara 9-15 digit';
-                          }
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Nomor handphone tidak boleh kosong';
+                        }
+                        final clean = val.trim();
+                        if (!clean.startsWith('08') &&
+                            !clean.startsWith('+62')) {
+                          return 'Nomor handphone harus diawali 08 atau +62';
+                        }
+                        final digits = clean.startsWith('+')
+                            ? clean.substring(1)
+                            : clean;
+                        if (!RegExp(r'^\d+$').hasMatch(digits)) {
+                          return 'Nomor handphone hanya boleh berisi angka';
+                        }
+                        final totalDigits =
+                            clean.replaceAll(RegExp(r'\D'), '');
+                        if (totalDigits.length < 10 ||
+                            totalDigits.length > 14) {
+                          return 'Nomor handphone harus 10-14 digit';
                         }
                         return null;
                       },
@@ -480,7 +493,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
                     const SizedBox(height: 16),
 
                     // Input 8: Email (Read-only, Abu-abu, Tidak bisa diedit/fokus)
-                    _buildFieldLabel('Email (Tidak dapat diubah)'),
+                    _buildFieldLabel('Email'),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _emailController,

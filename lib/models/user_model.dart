@@ -20,7 +20,7 @@ class UserModel {
     required this.lastName,
     required this.email,
     this.phoneNumber = '',
-    this.photoUrl = 'assets/images/profiles/carmenita_lestari.png',
+    this.photoUrl,
     required this.screeningHistoryCount,
     required this.latestBmi,
     this.role = 'user',
@@ -36,30 +36,33 @@ class UserModel {
   /// Nama lengkap gabungan nama depan & belakang
   String get fullName => '$firstName $lastName'.trim();
 
-  /// Apakah identitas wajib (NIK, tanggal lahir, jenis kelamin, alamat) sudah lengkap
+  /// Apakah identitas wajib (NIK, tanggal lahir, jenis kelamin, alamat, no HP) sudah lengkap
   bool get isIdentitasLengkap {
     final hasNik = nik != null && nik!.trim().isNotEmpty;
     final hasTanggalLahir = tanggalLahir != null;
     final hasJenisKelamin =
         jenisKelamin != null && jenisKelamin!.trim().isNotEmpty;
     final hasAlamat = alamat != null && alamat!.trim().isNotEmpty;
-    return hasNik && hasTanggalLahir && hasJenisKelamin && hasAlamat;
+    final hasPhone = phoneNumber.trim().isNotEmpty;
+    return hasNik &&
+        hasTanggalLahir &&
+        hasJenisKelamin &&
+        hasAlamat &&
+        hasPhone;
   }
 
-  /// Inisial 2 huruf untuk Avatar lingkaran (misal: "CL", "AD", "PG")
+  /// Inisial untuk Avatar lingkaran (misal: "Louis Ingshot" -> "LI", nama 1 kata -> 1 huruf awal)
   String get initials {
-    final cleanFirst = firstName.trim();
-    final cleanLast = lastName.trim();
-    if (cleanFirst.isNotEmpty && cleanLast.isNotEmpty) {
-      return '${cleanFirst[0]}${cleanLast[0]}'.toUpperCase();
+    final nameToUse = fullName.trim().isNotEmpty
+        ? fullName.trim()
+        : (firstName.trim().isNotEmpty ? firstName.trim() : '');
+    if (nameToUse.isEmpty) return 'P';
+    final parts =
+        nameToUse.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     }
-    if (cleanFirst.length >= 2) {
-      return cleanFirst.substring(0, 2).toUpperCase();
-    }
-    if (cleanFirst.isNotEmpty) {
-      return cleanFirst[0].toUpperCase();
-    }
-    return 'P';
+    return parts[0][0].toUpperCase();
   }
 
   /// Data bawaan awal netral pengguna
@@ -69,6 +72,7 @@ class UserModel {
       lastName: '',
       email: '',
       phoneNumber: '',
+      photoUrl: null,
       screeningHistoryCount: 0,
       latestBmi: 0.0,
       role: 'user',
@@ -89,6 +93,15 @@ class UserModel {
       parsedTanggalLahir = DateTime.tryParse(rawTgl);
     }
 
+    final rawPhoto = (data['photoUrl'] ??
+            data['avatarUrl'] ??
+            data['photoPath']) as String?;
+    final photoVal = (rawPhoto != null &&
+            rawPhoto.trim().isNotEmpty &&
+            !rawPhoto.contains('carmenita_lestari'))
+        ? rawPhoto.trim()
+        : null;
+
     return UserModel(
       firstName: (data['firstName'] as String?) ?? '',
       lastName: (data['lastName'] as String?) ?? '',
@@ -97,10 +110,7 @@ class UserModel {
               data['phone'] ??
               data['nomorHandphone'] as String?) ??
           '',
-      photoUrl: (data['photoUrl'] ??
-              data['avatarUrl'] ??
-              data['photoPath'] as String?) ??
-          'assets/images/profiles/carmenita_lestari.png',
+      photoUrl: photoVal,
       screeningHistoryCount:
           (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
       latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,

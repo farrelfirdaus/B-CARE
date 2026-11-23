@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('UserModel Unit Tests', () {
-    test('default phoneNumber is empty string', () {
+    test('default phoneNumber is empty string and identitas is incomplete', () {
       const user = UserModel(
         firstName: 'Ayu',
         lastName: 'Lestari',
@@ -21,12 +21,47 @@ void main() {
       expect(user.isIdentitasLengkap, isFalse);
     });
 
-    test('isIdentitasLengkap returns true only when all 4 fields are filled', () {
+    test('isIdentitasLengkap returns false if phoneNumber is empty', () {
+      final tgl = DateTime(1995, 5, 20);
+      final user = UserModel(
+        firstName: 'Ayu',
+        lastName: 'Lestari',
+        email: 'ayu@gmail.com',
+        phoneNumber: '', // No HP kosong
+        screeningHistoryCount: 0,
+        latestBmi: 20.0,
+        nik: '1234567890123456',
+        tanggalLahir: tgl,
+        jenisKelamin: 'Perempuan',
+        alamat: 'Jl. Merdeka No. 10',
+      );
+      expect(user.isIdentitasLengkap, isFalse);
+    });
+
+    test('isIdentitasLengkap returns false if phoneNumber is only whitespace', () {
+      final tgl = DateTime(1995, 5, 20);
+      final user = UserModel(
+        firstName: 'Ayu',
+        lastName: 'Lestari',
+        email: 'ayu@gmail.com',
+        phoneNumber: '   ',
+        screeningHistoryCount: 0,
+        latestBmi: 20.0,
+        nik: '1234567890123456',
+        tanggalLahir: tgl,
+        jenisKelamin: 'Perempuan',
+        alamat: 'Jl. Merdeka No. 10',
+      );
+      expect(user.isIdentitasLengkap, isFalse);
+    });
+
+    test('isIdentitasLengkap returns true only when all 5 fields are filled', () {
       final tgl = DateTime(1995, 5, 20);
       final incomplete1 = UserModel(
         firstName: 'Ayu',
         lastName: 'Lestari',
         email: 'ayu@gmail.com',
+        phoneNumber: '081234567890',
         screeningHistoryCount: 0,
         latestBmi: 20.0,
         nik: '1234567890123456',
@@ -70,6 +105,61 @@ void main() {
       expect(exportedMap['jenisKelamin'], 'Laki-laki');
       expect(exportedMap['alamat'], 'Jl. Sudirman No. 5');
       expect(exportedMap['tanggalLahir'], isA<Timestamp>());
+    });
+
+    test('initials returns 2 letters for two words and 1 letter for single word', () {
+      const user1 = UserModel(
+        firstName: 'Louis',
+        lastName: 'Ingshot',
+        email: 'louis@gmail.com',
+        screeningHistoryCount: 0,
+        latestBmi: 21.0,
+      );
+      expect(user1.initials, 'LI');
+
+      const user2 = UserModel(
+        firstName: 'Louis',
+        lastName: '',
+        email: 'louis@gmail.com',
+        screeningHistoryCount: 0,
+        latestBmi: 21.0,
+      );
+      expect(user2.initials, 'L');
+
+      const user3 = UserModel(
+        firstName: 'Budi',
+        lastName: '',
+        email: 'budi@gmail.com',
+        screeningHistoryCount: 0,
+        latestBmi: 21.0,
+      );
+      expect(user3.initials, 'B');
+    });
+
+    test('photoUrl is null by default and does not fallback to carmenita_lestari.png', () {
+      const user = UserModel(
+        firstName: 'Louis',
+        lastName: 'Ingshot',
+        email: 'louis@gmail.com',
+        screeningHistoryCount: 0,
+        latestBmi: 21.0,
+      );
+      expect(user.photoUrl, isNull);
+
+      final fromMapNoPhoto = UserModel.fromFirestore({
+        'firstName': 'Louis',
+        'lastName': 'Ingshot',
+        'email': 'louis@gmail.com',
+      });
+      expect(fromMapNoPhoto.photoUrl, isNull);
+
+      final fromMapWithPhoto = UserModel.fromFirestore({
+        'firstName': 'Louis',
+        'lastName': 'Ingshot',
+        'email': 'louis@gmail.com',
+        'photoUrl': 'https://firebasestorage.googleapis.com/photo.jpg',
+      });
+      expect(fromMapWithPhoto.photoUrl, 'https://firebasestorage.googleapis.com/photo.jpg');
     });
   });
 }

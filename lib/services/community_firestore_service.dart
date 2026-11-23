@@ -49,54 +49,57 @@ class CommunityFirestoreService {
       await RoleService.instance.ensureAuthenticatedUser();
     }
 
+    final prefUser = PreferenceService.instance.currentUser;
     final fbUser = currentFirebaseUser;
-    if (fbUser == null) {
-      final activeName = AuthService.activeUserName;
-      return AppUser(
-        id: 'guest',
-        name: activeName,
-        avatarUrl: '',
-      );
-    }
+    final uid = fbUser?.uid ?? 'guest';
 
-    // 1. Coba displayName dari Firebase Auth aktif
-    final fbDisplayName = fbUser.displayName?.trim() ?? '';
-    if (fbDisplayName.isNotEmpty &&
-        fbDisplayName.toLowerCase() != 'carmenita lestari') {
-      return AppUser(
-        id: fbUser.uid,
-        name: fbDisplayName,
-        avatarUrl: fbUser.photoURL ?? '',
-      );
-    }
-
-    // 2. Coba profil dari Cloud Firestore 'users/{uid}'
-    try {
-      final doc = await _db.collection('users').doc(fbUser.uid).get();
-      if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        final firstName = (data['firstName'] as String?)?.trim() ?? '';
-        final lastName = (data['lastName'] as String?)?.trim() ?? '';
-        final fullName = '$firstName $lastName'.trim();
-        if (fullName.isNotEmpty &&
-            fullName.toLowerCase() != 'carmenita lestari') {
-          return AppUser(
-            id: fbUser.uid,
-            name: fullName,
-            avatarUrl:
-                (data['avatarUrl'] as String?) ?? (fbUser.photoURL ?? ''),
-          );
-        }
+    // Nama: prioritas dari UserModel / Firebase Auth / AuthService
+    String name = prefUser.fullName.trim();
+    if (name.isEmpty ||
+        name.toLowerCase() == 'carmenita lestari' ||
+        name.toLowerCase() == 'user') {
+      final fbDisplayName = fbUser?.displayName?.trim() ?? '';
+      if (fbDisplayName.isNotEmpty &&
+          fbDisplayName.toLowerCase() != 'carmenita') {
+        name = fbDisplayName;
+      } else {
+        name = AuthService.activeUserName;
       }
-    } catch (_) {}
+    }
 
-    // 3. Fallback nama pengguna aktif terpusat
-    final activeName = AuthService.activeUserName;
+    // AvatarUrl: sinkron dengan PreferenceService.currentUser.photoUrl
+    final rawPhoto = prefUser.photoUrl?.trim() ??
+        (fbUser?.photoURL?.trim() ?? '');
+    final avatarUrl =
+        (rawPhoto.isNotEmpty && !rawPhoto.contains('carmenita_lestari'))
+            ? rawPhoto
+            : '';
+
     return AppUser(
-      id: fbUser.uid,
-      name: activeName,
-      avatarUrl: fbUser.photoURL ?? '',
+      id: uid,
+      name: name,
+      avatarUrl: avatarUrl,
     );
+  }
+
+  /// Memperbarui avatar pengguna pada seluruh postingan miliknya di komunitas
+  static Future<void> updateUserAvatarInCommunity(
+      String uid, String avatarUrl) async {
+    try {
+      final postsQuery = await _db
+          .collection(_posts)
+          .where('authorId', isEqualTo: uid)
+          .get();
+      if (postsQuery.docs.isEmpty) return;
+
+      final batch = _db.batch();
+      for (final doc in postsQuery.docs) {
+        batch.update(doc.reference, {'authorAvatarUrl': avatarUrl});
+      }
+      await batch.commit();
+    } catch (e) {
+      debugPrint('[Community] Gagal update avatar postingan pengguna: $e');
+    }
   }
 
   // ─── POSTS ────────────────────────────────────────────────────────────────

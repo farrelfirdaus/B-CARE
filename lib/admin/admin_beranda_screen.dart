@@ -21,6 +21,7 @@ import '../services/user_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/artikel_common.dart';
 import 'admin_constants.dart';
+import 'admin_laporan_screen.dart';
 import 'admin_route_guard.dart';
 import 'manajemen_pengguna_screen.dart';
 
@@ -429,6 +430,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
             index: _selectedNavIndex,
             children: [
               _buildAdminDashboardContent(),
+              const AdminLaporanScreen(),
               ProfilScreen(
                 isAdmin: true,
                 onTabSelected: (index) {
@@ -1492,7 +1494,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           top: BorderSide(color: Color(0xFFF0F0F0), width: 1),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: SafeArea(
         top: false,
         child: Row(
@@ -1505,6 +1507,11 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
             ),
             _buildAdminNavItem(
               index: 1,
+              label: 'Laporan',
+              icon: Icons.bar_chart_rounded,
+            ),
+            _buildAdminNavItem(
+              index: 2,
               label: 'Profil',
               icon: Icons.person_outline_rounded,
             ),

@@ -17,6 +17,7 @@ import '../services/auth_service.dart';
 import '../services/community_service.dart';
 import '../services/pasien_skrining_service.dart';
 import '../services/skrining_repository.dart';
+import '../services/skrining_statistik_service.dart';
 import '../services/user_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/artikel_common.dart';
@@ -49,6 +50,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     PasienSkriningService.instance.addListener(_onDataChanged);
     AdminUserService.instance.addListener(_onDataChanged);
     UserService.instance.addListener(_onDataChanged);
+    SkriningStatistikService.instance.addListener(_onDataChanged);
   }
 
   @override
@@ -56,6 +58,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     PasienSkriningService.instance.removeListener(_onDataChanged);
     AdminUserService.instance.removeListener(_onDataChanged);
     UserService.instance.removeListener(_onDataChanged);
+    SkriningStatistikService.instance.removeListener(_onDataChanged);
     super.dispose();
   }
 
@@ -256,138 +259,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  void _showReportSheet() {
-    final skriningService = PasienSkriningService.instance;
-    final total = skriningService.semuaPasien.length;
-    final risiko = skriningService.semuaPasien.where((p) => p.berisiko).length;
-    final aman = total - risiko;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0E0E0),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Laporan & Ringkasan Sistem B-CARE',
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AdminColors.textDark,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Ringkasan performa deteksi dini kanker payudara berbasis AI.',
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: AdminColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildReportKPI(
-                'Total Pemeriksaan',
-                '$total Kasus',
-                Icons.analytics_outlined,
-              ),
-              _buildReportKPI(
-                'Akurasi & Konsistensi AI',
-                '98.4%',
-                Icons.verified_outlined,
-              ),
-              _buildReportKPI(
-                'Tingkat Stadium Lanjut (Risiko)',
-                '${total > 0 ? ((risiko / total) * 100).toStringAsFixed(1) : "0"}%',
-                Icons.warning_amber_rounded,
-              ),
-              _buildReportKPI(
-                'Tingkat Stadium Awal (Aman)',
-                '${total > 0 ? ((aman / total) * 100).toStringAsFixed(1) : "0"}%',
-                Icons.check_circle_outline_rounded,
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AdminColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AdminRadius.pill),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    'Tutup Laporan',
-                    style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildReportKPI(String label, String val, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: AdminColors.primary),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: GoogleFonts.poppins(
-                  fontSize: 12.5,
-                  color: AdminColors.textDark,
-                ),
-              ),
-            ],
-          ),
-          Text(
-            val,
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AdminColors.primary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _handleBackPress() async {
     if (_isExitDialogShowing) return;
 
@@ -430,7 +301,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
             index: _selectedNavIndex,
             children: [
               _buildAdminDashboardContent(),
-              const AdminLaporanScreen(),
               ProfilScreen(
                 isAdmin: true,
                 onTabSelected: (index) {
@@ -452,7 +322,8 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     final userService = UserService.instance;
     final artikelService = context.watch<ArtikelService>();
 
-    final totalScreening = skriningService.semuaPasien.length;
+    final skriningStatsService = SkriningStatistikService.instance;
+    final totalScreening = skriningStatsService.semuaSkrining.length;
     final needReviewCount = skriningService.semuaPasien
         .where((p) => p.berisiko)
         .length;
@@ -849,9 +720,15 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
   /// 3. GRAFIK STATISTIK TREN SKRINING (BULANAN)
   Widget _buildScreeningTrendChart() {
-    const trendValues = [12.0, 18.0, 15.0, 24.0, 28.0, 35.0];
-    const xLabels = ['Sep', 'Okt', 'Nov', 'Des', 'Jan', 'Feb'];
-    const periodSummary = '132 Skrining semester ini (+18%)';
+    final stats = SkriningStatistikService.instance.hitungStatistik(
+      periode: PeriodeFilter.enamBulan,
+    );
+    final trendValues =
+        stats.trenBulanan.map((b) => b.count.toDouble()).toList();
+    final xLabels = stats.trenBulanan.map((b) => b.label).toList();
+    final periodSummary =
+        '${stats.totalSkrining} skrining dalam 6 bulan terakhir';
+    final isEmpty = stats.isEmpty || trendValues.every((v) => v == 0);
 
     return Container(
       width: double.infinity,
@@ -873,7 +750,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tren Skrining AI',
+                      'Tren Skrining',
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
@@ -900,40 +777,56 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Custom Painter Chart (Tinggi diperkecil ke 90 dp)
-          SizedBox(
-            height: 90,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _TrendChartPainter(
-                values: trendValues,
-                lineColor: AdminColors.primary,
-                fillGradientStart: AdminColors.primarySoft.withValues(
-                  alpha: 0.35,
-                ),
-                fillGradientEnd: AdminColors.primary.withValues(alpha: 0.02),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-
-          // Label Sumbu X dengan Expanded rata agar tidak ada overflow
-          Row(
-            children: xLabels.map((lbl) {
-              return Expanded(
-                child: Center(
-                  child: Text(
-                    lbl,
-                    style: GoogleFonts.poppins(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w500,
-                      color: AdminColors.textMuted,
-                    ),
+          if (isEmpty)
+            const SizedBox(
+              height: 90,
+              child: Center(
+                child: Text(
+                  'Belum ada data',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    color: AdminColors.textMuted,
                   ),
                 ),
-              );
-            }).toList(),
-          ),
+              ),
+            )
+          else ...[
+            // Custom Painter Chart (Tinggi diperkecil ke 90 dp)
+            SizedBox(
+              height: 90,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _TrendChartPainter(
+                  values: trendValues,
+                  lineColor: AdminColors.primary,
+                  fillGradientStart: AdminColors.primarySoft.withValues(
+                    alpha: 0.35,
+                  ),
+                  fillGradientEnd: AdminColors.primary.withValues(alpha: 0.02),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+
+            // Label Sumbu X dengan Expanded rata agar tidak ada overflow
+            Row(
+              children: xLabels.map((lbl) {
+                return Expanded(
+                  child: Center(
+                    child: Text(
+                      lbl,
+                      style: GoogleFonts.poppins(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w500,
+                        color: AdminColors.textMuted,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
         ],
       ),
     );
@@ -1043,7 +936,14 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   icon: Icons.insights_rounded,
                   color: AdminColors.primaryDark,
                   bgColor: AdminColors.tint,
-                  onTap: _showReportSheet,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const AdminLaporanScreen(showBackButton: true),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -1494,7 +1394,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           top: BorderSide(color: Color(0xFFF0F0F0), width: 1),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
       child: SafeArea(
         top: false,
         child: Row(
@@ -1507,11 +1407,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
             ),
             _buildAdminNavItem(
               index: 1,
-              label: 'Laporan',
-              icon: Icons.bar_chart_rounded,
-            ),
-            _buildAdminNavItem(
-              index: 2,
               label: 'Profil',
               icon: Icons.person_outline_rounded,
             ),

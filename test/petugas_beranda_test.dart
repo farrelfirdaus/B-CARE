@@ -136,9 +136,12 @@ void main() {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
-      // Tren Skrining Section (Bulanan saja, toggle dihapus)
-      expect(find.text('Tren Skrining AI'), findsOneWidget);
-      expect(find.text('132 Skrining semester ini (+18%)'), findsOneWidget);
+      // Tren Skrining Section (Bulanan, dihitung dari SkriningStatistikService)
+      expect(find.text('Tren Skrining'), findsOneWidget);
+      expect(
+        find.textContaining('skrining dalam 6 bulan terakhir'),
+        findsOneWidget,
+      );
       expect(find.text('Mgg'), findsNothing);
       expect(find.text('Bln'), findsNothing);
       expect(find.text('Thn'), findsNothing);
@@ -180,6 +183,24 @@ void main() {
 
       expect(find.text('Beranda'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
+    });
+
+    testWidgets('Tapping Laporan & Statistik pushes AdminLaporanScreen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestWidget());
+      await tester.pumpAndSettle();
+
+      final menuLaporan = find.text('Laporan &\nStatistik');
+      expect(menuLaporan, findsOneWidget);
+      await tester.ensureVisible(menuLaporan);
+      await tester.tap(menuLaporan);
+      await tester.pumpAndSettle();
+
+      // Memastikan AdminLaporanScreen terbuka dengan tombol kembali
+      expect(find.text('Laporan & Statistik'), findsOneWidget);
+      expect(find.text('Hasil skrining kanker payudara'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
     });
   });
 }

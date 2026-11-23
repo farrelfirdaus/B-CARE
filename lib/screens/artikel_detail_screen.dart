@@ -7,6 +7,7 @@ import '../data/dummy_articles.dart';
 import '../models/article.dart';
 import '../models/artikel_model.dart';
 import '../widgets/artikel_common.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import 'skrining_screen.dart';
 
 /// Layar Detail Artikel Kesehatan B-CARE (Desain baru selaras dengan Skrining)
@@ -311,15 +312,19 @@ class ArtikelDetailScreen extends StatelessWidget {
                         boxShadow: ArtikelColors.softRoseShadow,
                       ),
                       child: ElevatedButton(
-                        onPressed: () {
-                          // Menuju layar Skrining sungguhan proyek ini
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  const SkriningScreen(showBackButton: true),
-                            ),
-                          );
+                        onPressed: () async {
+                          final canProceed =
+                              await checkIdentitasLengkap(context);
+                          if (canProceed && context.mounted) {
+                            // Menuju layar Skrining sungguhan proyek ini
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const SkriningScreen(showBackButton: true),
+                              ),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: ArtikelColors.primary,

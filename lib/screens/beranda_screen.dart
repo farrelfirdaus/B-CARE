@@ -14,6 +14,7 @@ import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/auth_guard.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import '../widgets/konfirmasi_keluar_dialog.dart';
 import '../widgets/pink_blob_background.dart';
 import '../services/auth_service.dart';
@@ -508,10 +509,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedNavIndex = 1;
-                              });
+                            onTap: () async {
+                              final canProceed =
+                                  await checkIdentitasLengkap(context);
+                              if (canProceed && mounted) {
+                                setState(() {
+                                  _selectedNavIndex = 1;
+                                });
+                              }
                             },
                             borderRadius: BorderRadius.circular(24),
                             child: Container(
@@ -866,10 +871,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ),
           const SizedBox(height: 18),
           InkWell(
-            onTap: () {
-              setState(() {
-                _selectedNavIndex = 1;
-              });
+            onTap: () async {
+              final canProceed = await checkIdentitasLengkap(context);
+              if (canProceed && mounted) {
+                setState(() {
+                  _selectedNavIndex = 1;
+                });
+              }
             },
             borderRadius: BorderRadius.circular(30),
             child: Container(

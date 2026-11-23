@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/treatment_data.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import '../widgets/skrining_blob_background.dart';
 import 'skrining_screen.dart';
 
@@ -230,13 +231,16 @@ class TreatmentDetailScreen extends StatelessWidget {
       width: double.infinity,
       height: 52,
       child: ElevatedButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const SkriningScreen(showBackButton: true),
-            ),
-          );
+        onPressed: () async {
+          final canProceed = await checkIdentitasLengkap(context);
+          if (canProceed && context.mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const SkriningScreen(showBackButton: true),
+              ),
+            );
+          }
         },
         style: ElevatedButton.styleFrom(
           backgroundColor: _primary,

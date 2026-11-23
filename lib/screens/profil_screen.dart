@@ -2122,6 +2122,76 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
             const SizedBox(height: 14),
 
+            // Banner peringatan jika identitas belum lengkap
+            if (!_user.isIdentitasLengkap) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0F3),
+                  borderRadius: BorderRadius.circular(14),
+                  border:
+                      Border.all(color: const Color(0xFFF4C6D0), width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: _primaryPink,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Lengkapi informasi pribadi terlebih dahulu',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: _primaryPink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final updatedUser = await Navigator.push<UserModel>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => EditProfilScreen(user: _user),
+                          ),
+                        );
+                        if (updatedUser != null && mounted) {
+                          setState(() {
+                            _user = updatedUser;
+                          });
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryPink,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        'Lengkapi',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // Baris 1: Nama Pengguna
             _buildInfoRow(
               icon: Icons.person_outline_rounded,
@@ -2133,7 +2203,52 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
             Divider(color: _lightPinkBg, height: 18, thickness: 1),
 
-            // Baris 2: Email Pengguna
+            // Baris 2: NIK
+            _buildInfoRow(
+              icon: Icons.badge_outlined,
+              label: 'NIK',
+              value: (_user.nik != null && _user.nik!.trim().isNotEmpty)
+                  ? _user.nik!
+                  : 'Belum diisi',
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 3: Tanggal Lahir
+            _buildInfoRow(
+              icon: Icons.calendar_today_outlined,
+              label: 'Tanggal Lahir',
+              value: _user.tanggalLahir != null
+                  ? _formatTanggalDisplay(_user.tanggalLahir!)
+                  : 'Belum diisi',
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 4: Jenis Kelamin
+            _buildInfoRow(
+              icon: Icons.wc_rounded,
+              label: 'Jenis Kelamin',
+              value: (_user.jenisKelamin != null &&
+                      _user.jenisKelamin!.trim().isNotEmpty)
+                  ? _user.jenisKelamin!
+                  : 'Belum diisi',
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 5: Alamat
+            _buildInfoRow(
+              icon: Icons.home_outlined,
+              label: 'Alamat',
+              value: (_user.alamat != null && _user.alamat!.trim().isNotEmpty)
+                  ? _user.alamat!
+                  : 'Belum diisi',
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 6: Email Pengguna
             _buildInfoRow(
               icon: Icons.mail_outline_rounded,
               label: 'Email',
@@ -2144,7 +2259,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
             Divider(color: _lightPinkBg, height: 18, thickness: 1),
 
-            // Baris 3: Nomor Handphone
+            // Baris 7: Nomor Handphone
             _buildInfoRow(
               icon: Icons.phone_outlined,
               label: 'Nomor Handphone',
@@ -2156,6 +2271,16 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
       ),
     );
+  }
+
+  String _formatTanggalDisplay(DateTime dt) {
+    const bulan = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = bulan[dt.month - 1];
+    return '$d $m ${dt.year}';
   }
 
   Widget _buildInfoRow({

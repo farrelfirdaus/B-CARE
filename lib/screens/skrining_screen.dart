@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import '../widgets/skrining_blob_background.dart';
 import '../widgets/skrining_button_constants.dart';
 import '../widgets/skrining_round_back_button.dart';
@@ -133,13 +134,17 @@ class SkriningScreen extends StatelessWidget {
                           width: screenWidth * 0.62,
                           height: 48,
                           child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      const SkriningPersetujuanScreen(),
-                                ),
-                              );
+                            onPressed: () async {
+                              final canProceed =
+                                  await checkIdentitasLengkap(context);
+                              if (canProceed && context.mounted) {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const SkriningPersetujuanScreen(),
+                                  ),
+                                );
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _raspberryBtn,

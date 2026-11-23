@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../utils/imt_helper.dart';
 import '../widgets/artikel_common.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import 'imt_screen.dart';
 import 'skrining_pertanyaan_screen.dart';
 
@@ -324,16 +325,20 @@ class ImtHasilScreen extends StatelessWidget {
                           width: double.infinity,
                           height: 54,
                           child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => SkriningPertanyaanScreen(
-                                    beratBadan: beratBadan,
-                                    tinggiBadan: tinggiBadan,
-                                    nilaiIMT: imt,
+                            onPressed: () async {
+                              final canProceed =
+                                  await checkIdentitasLengkap(context);
+                              if (canProceed && context.mounted) {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => SkriningPertanyaanScreen(
+                                      beratBadan: beratBadan,
+                                      tinggiBadan: tinggiBadan,
+                                      nilaiIMT: imt,
+                                    ),
                                   ),
-                                ),
-                              );
+                                );
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: ArtikelColors.primary,

@@ -488,11 +488,10 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
                     const SizedBox(height: 14),
 
-                    // 2. STATISTIK UTAMA (4 KARTU)
+                    // 2. STATISTIK UTAMA (3 KARTU)
                     _buildMainStatisticsGrid(
                       totalUsers: userService.total,
                       totalScreening: totalScreening,
-                      needReview: needReviewCount,
                       totalArticles: artikelService.jumlahDipublikasikan,
                     ),
 
@@ -621,102 +620,71 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// 2. STATISTIK UTAMA (4 KARTU SERAGAM & RESPONSIF)
+  /// 2. STATISTIK UTAMA (3 KARTU SERAGAM & RESPONSIF)
   Widget _buildMainStatisticsGrid({
     required int totalUsers,
     required int totalScreening,
-    required int needReview,
     required int totalArticles,
   }) {
-    return Column(
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _buildMetricClickableCard(
-                  title: 'Total Pengguna',
-                  value: '$totalUsers',
-                  subtitle: 'Pengguna terdaftar',
-                  icon: Icons.people_alt_rounded,
-                  iconColor: AdminColors.primary,
-                  bgColor: AdminColors.tint,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ManajemenPenggunaScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildMetricClickableCard(
-                  title: 'Total Skrining',
-                  value: '$totalScreening',
-                  subtitle: 'Pemeriksaan AI',
-                  icon: Icons.medical_services_rounded,
-                  iconColor: AdminColors.statusBlue,
-                  bgColor: AdminColors.statusBlueBg,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PetugasPasienScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _buildMetricClickableCard(
+              title: 'Total Pengguna',
+              value: '$totalUsers',
+              subtitle: 'Pengguna terdaftar',
+              icon: Icons.people_alt_rounded,
+              iconColor: AdminColors.primary,
+              bgColor: AdminColors.tint,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ManajemenPenggunaScreen(),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _buildMetricClickableCard(
-                  title: 'Perlu Ditinjau',
-                  value: '$needReview',
-                  subtitle: 'Kasus berisiko',
-                  icon: Icons.warning_amber_rounded,
-                  iconColor: AdminColors.statusRed,
-                  bgColor: AdminColors.statusRedBg,
-                  hasWarningBadge: needReview > 0,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PetugasPasienScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildMetricClickableCard(
-                  title: 'Artikel Edukasi',
-                  value: '$totalArticles',
-                  subtitle: 'Artikel terbit',
-                  icon: Icons.article_rounded,
-                  iconColor: AdminColors.statusGreen,
-                  bgColor: AdminColors.statusGreenBg,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const KelolaArtikelScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: _buildMetricClickableCard(
+              title: 'Total Skrining',
+              value: '$totalScreening',
+              subtitle: 'Pemeriksaan AI',
+              icon: Icons.medical_services_rounded,
+              iconColor: AdminColors.statusBlue,
+              bgColor: AdminColors.statusBlueBg,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PetugasPasienScreen(),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: _buildMetricClickableCard(
+              title: 'Artikel Edukasi',
+              value: '$totalArticles',
+              subtitle: 'Artikel terbit',
+              icon: Icons.article_rounded,
+              iconColor: AdminColors.statusGreen,
+              bgColor: AdminColors.statusGreenBg,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const KelolaArtikelScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -728,17 +696,14 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     required Color iconColor,
     required Color bgColor,
     required VoidCallback onTap,
-    bool hasWarningBadge = false,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AdminRadius.card),
         border: Border.all(
-          color: hasWarningBadge
-              ? AdminColors.statusRedBorder
-              : AdminColors.border,
-          width: hasWarningBadge ? 1.4 : 1.1,
+          color: AdminColors.border,
+          width: 1.1,
         ),
         boxShadow: AdminShadows.subtle,
       ),
@@ -748,7 +713,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
           borderRadius: BorderRadius.circular(AdminRadius.card),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -757,74 +722,52 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      width: 32,
-                      height: 32,
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
                         color: bgColor,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(icon, color: iconColor, size: 18),
+                      child: Icon(icon, color: iconColor, size: 16),
                     ),
-                    if (hasWarningBadge)
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AdminColors.statusRed,
-                            borderRadius: BorderRadius.circular(
-                              AdminRadius.pill,
-                            ),
-                          ),
-                          child: Text(
-                            'Perlu Tinjau',
-                            style: GoogleFonts.poppins(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                    else
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 12,
-                        color: AdminColors.textSubtle,
-                      ),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 10,
+                      color: AdminColors.textSubtle,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      value,
-                      style: GoogleFonts.poppins(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: hasWarningBadge
-                            ? AdminColors.statusRed
-                            : AdminColors.primary,
-                        height: 1.1,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        value,
+                        style: GoogleFonts.poppins(
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                          color: AdminColors.primary,
+                          height: 1.1,
+                        ),
+                        maxLines: 1,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      title,
-                      style: GoogleFonts.poppins(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: AdminColors.textDark,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AdminColors.textDark,
+                        ),
+                        maxLines: 1,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       subtitle,

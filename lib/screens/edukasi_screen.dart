@@ -30,13 +30,10 @@ class EdukasiScreen extends StatelessWidget {
           bottom: false,
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Header Bar: Tombol Back Bulat Solid #F0708F (40px)
-                _buildBackButton(context),
-                const SizedBox(height: 16),
 
                 // 2. Judul Besar Rata Kiri & Subjudul
                 Text(
@@ -200,8 +197,9 @@ class EdukasiScreen extends StatelessWidget {
             );
           },
           borderRadius: BorderRadius.circular(20),
-          splashColor: _primary.withValues(alpha: 0.15),
-          highlightColor: _primarySoft.withValues(alpha: 0.08),
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
             child: Row(
@@ -261,24 +259,6 @@ class EdukasiScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-
-                // Ikon Chevron Kanan
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFE3EA),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      color: _primary,
-                      size: 22,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -319,7 +299,7 @@ class _EdukasiGridCardState extends State<_EdukasiGridCard> {
   void _onTapDown(TapDownDetails details) {
     if (_isNavigating) return;
     setState(() {
-      _scale = 0.97;
+      _scale = 1.0;
     });
   }
 

@@ -215,10 +215,6 @@ class TipsDetailScreen extends StatelessWidget {
 
                 // 8. Kotak Disclaimer
                 _buildDisclaimerBox(),
-                const SizedBox(height: 20),
-
-                // 9. Tombol Pill "Mulai Skrining Sekarang"
-                _buildCtaButton(context),
               ],
             ),
           ),

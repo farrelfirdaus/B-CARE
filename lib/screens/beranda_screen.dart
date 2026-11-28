@@ -504,51 +504,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
                             height: 1.3,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        // Tombol "Mulai sekarang" + ikon panah kanan
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () async {
-                              final canProceed =
-                                  await checkIdentitasLengkap(context);
-                              if (canProceed && mounted) {
-                                setState(() {
-                                  _selectedNavIndex = 1;
-                                });
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(24),
-                            child: Container(
-                              height: 26,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: _primary,
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Mulai sekarang',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 11,
-                                    color: Colors.white,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -867,51 +822,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
               fontSize: 11.5,
               color: const Color(0xFF8A6570),
               height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 18),
-          InkWell(
-            onTap: () async {
-              final canProceed = await checkIdentitasLengkap(context);
-              if (canProceed && mounted) {
-                setState(() {
-                  _selectedNavIndex = 1;
-                });
-              }
-            },
-            borderRadius: BorderRadius.circular(30),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFBD4560),
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFBD4560).withValues(alpha: 0.30),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Mulai Skrining',
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 15,
-                  ),
-                ],
-              ),
             ),
           ),
         ],

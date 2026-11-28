@@ -302,53 +302,6 @@ class ArtikelDetailScreen extends StatelessWidget {
 
                   const SizedBox(height: 24),
 
-                  // 6. Tombol pill "Mulai Skrining Sekarang"
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: ArtikelColors.softRoseShadow,
-                      ),
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          final canProceed =
-                              await checkIdentitasLengkap(context);
-                          if (canProceed && context.mounted) {
-                            // Menuju layar Skrining sungguhan proyek ini
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const SkriningScreen(showBackButton: true),
-                              ),
-                            );
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: ArtikelColors.primary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(28),
-                          ),
-                        ),
-                        child: Text(
-                          'Mulai Skrining Sekarang',
-                          style: GoogleFonts.poppins(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 36),
-
                   // 7. Bagian "Artikel Lainnya" (3 artikel terkait)
                   if (related.isNotEmpty) ...[
                     Row(

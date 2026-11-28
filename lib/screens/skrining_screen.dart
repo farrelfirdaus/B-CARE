@@ -15,7 +15,7 @@ class SkriningScreen extends StatelessWidget {
 
   const SkriningScreen({
     super.key,
-    this.showBackButton = true,
+    this.showBackButton = false,
     this.onBackToBeranda,
     this.isTabActive = true,
   });
@@ -63,16 +63,6 @@ class SkriningScreen extends StatelessWidget {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        // 1. Tombol Kembali di kiri atas (pusatnya ~10% tinggi body dari atas, margin kiri 14 dp)
-                        if (showBackButton)
-                          Positioned(
-                            left: SkriningButtonConstants.backButtonLeftMargin,
-                            top: effectiveHeight * 0.10 -
-                                (SkriningButtonConstants.backButtonDiameter / 2),
-                            child: SkriningRoundBackButton(
-                              onTap: () => _handleBack(context),
-                            ),
-                          ),
 
                         // 2. Judul & Paragraf Deskripsi (bagian atas judul di ~23.5% tinggi body)
                         Positioned(

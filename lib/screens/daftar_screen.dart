@@ -128,6 +128,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
     final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
 
     return AuthScaffold(
+      showBackButton: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

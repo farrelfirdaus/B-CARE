@@ -135,8 +135,6 @@ class TreatmentDetailScreen extends StatelessWidget {
                 _buildDisclaimerBox(),
                 const SizedBox(height: 20),
 
-                // 7. Tombol Pill "Mulai Skrining Sekarang"
-                _buildCtaButton(context),
               ],
             ),
           ),

@@ -672,9 +672,7 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
     });
 
     try {
-      await service.refresh();
-
-      final semuaKasus = service.getKasusUntukPeriode(
+      final semuaKasus = await service.fetchKasusSekaliJalan(
         periode: _selectedPeriode,
         customRange: _customDateRange,
       );
@@ -775,9 +773,7 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
     });
 
     try {
-      await service.refresh();
-
-      final semuaKasus = service.getKasusUntukPeriode(
+      final semuaKasus = await service.fetchKasusSekaliJalan(
         periode: _selectedPeriode,
         customRange: _customDateRange,
       );

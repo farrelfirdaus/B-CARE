@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../models/skrining_model.dart';
 import '../models/user_model.dart';
 import 'pasien_skrining_service.dart';
 import 'skrining_repository.dart';
@@ -227,6 +228,12 @@ class SkriningStatistikService extends ChangeNotifier {
   }
 
   void _syncFallbackData() {
+    // Jika data Firestore (_rawPasienList) sudah terisi atau aplikasi terhubung ke Firebase dengan items ada,
+    // jangan pernah menimpa _items dengan data lokal fallback kosong!
+    if (_rawPasienList.isNotEmpty || (_items.isNotEmpty && Firebase.apps.isNotEmpty)) {
+      return;
+    }
+
     final fallback = PasienSkriningService.instance.semuaPasien;
     final seenIds = <String>{};
     final list = <SkriningDataModel>[];
@@ -505,12 +512,85 @@ class SkriningStatistikService extends ChangeNotifier {
     return result;
   }
 
+  /// Mengambil data kasus untuk unduh laporan (PDF / Excel) secara terpisah
+  /// dengan pembacaan langsung tanpa merusak atau mereset state/stream/cache layar.
+  Future<List<LaporanKasusModel>> fetchKasusSekaliJalan({
+    required PeriodeFilter periode,
+    DateTimeRange? customRange,
+    DateTime? clockNow,
+  }) async {
+    final now = clockNow ?? DateTime.now();
+
+    // Jika data in-memory sudah tersedia, pastikan profil pengguna termuat
+    if (_rawPasienList.isNotEmpty) {
+      await _fetchUsersForPasienList(_rawPasienList);
+      return getKasusUntukPeriode(
+        periode: periode,
+        customRange: customRange,
+        clockNow: now,
+      );
+    }
+
+    // Jika _rawPasienList kosong (misal baru pertama dibuka), lakukan pembacaan Firestore sekali jalan (get)
+    final firestore = _firestore ??
+        (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null);
+
+    if (firestore != null) {
+      try {
+        final snapshot = await firestore.collectionGroup('skrining').get();
+        final rawList = snapshot.docs.map((doc) {
+          final uid = doc.reference.parent.parent?.id ?? '';
+          final riwayat = SkriningRiwayat.fromFirestore(doc);
+          return SkriningPasien(uid: uid, riwayat: riwayat);
+        }).toList();
+
+        rawList.sort((a, b) => b.riwayat.tanggal.compareTo(a.riwayat.tanggal));
+
+        // Sinkronkan ke cache internal agar layar juga mendapatkan data
+        _rawPasienList = rawList;
+        final seenIds = <String>{};
+        final list = <SkriningDataModel>[];
+        for (final sp in rawList) {
+          if (seenIds.add(sp.riwayat.id)) {
+            list.add(SkriningDataModel(
+              id: sp.riwayat.id,
+              nama: sp.riwayat.nama,
+              tanggal: sp.riwayat.tanggal,
+              berisiko: sp.riwayat.berisiko,
+            ));
+          }
+        }
+        _items = list;
+        _isLoading = false;
+
+        await _fetchUsersForPasienList(rawList);
+        notifyListeners();
+
+        return getKasusUntukPeriode(
+          periode: periode,
+          customRange: customRange,
+          clockNow: now,
+        );
+      } catch (e) {
+        debugPrint('[SkriningStatistikService] fetchKasusSekaliJalan Firestore error: $e');
+      }
+    }
+
+    // Fallback bila Firestore tidak dapat diakses
+    return getKasusUntukPeriode(
+      periode: periode,
+      customRange: customRange,
+      clockNow: now,
+    );
+  }
+
   /// Sinkronisasi manual data Firestore & lokal (pull-to-refresh)
   Future<void> refresh() async {
     if (_rawPasienList.isNotEmpty) {
       await _fetchUsersForPasienList(_rawPasienList);
+    } else {
+      _syncFallbackData();
     }
-    _syncFallbackData();
     notifyListeners();
   }
 

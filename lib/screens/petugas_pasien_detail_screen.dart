@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../admin/admin_constants.dart';
 import '../models/pasien_skrining_model.dart';
 import '../models/skrining_model.dart';
 import '../utils/imt_helper.dart';
 import '../utils/skrining_helper.dart';
-import '../widgets/skrining_header_layout.dart';
+import '../widgets/artikel_common.dart';
 import '../services/auth_service.dart';
 import 'beranda_screen.dart';
 
@@ -66,45 +67,123 @@ class PetugasPasienDetailScreen extends StatelessWidget {
         if (didPop) return;
         _handleBack(context);
       },
-      child: SkriningHeaderLayout(
-        title: 'Detail Skrining',
-        onBack: () => _handleBack(context),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. Kartu Profil Pasien
-              _buildProfilCard(),
-              const SizedBox(height: 14),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: Stack(
+          children: [
+            // Background dekoratif khas admin
+            const ArtikelTopBlobDecoration(),
 
-              // 2. Kartu Informasi IMT
-              _buildImtCard(),
-              const SizedBox(height: 14),
-
-              // 3. Kartu Jawaban Kuesioner (12 Pertanyaan)
-              _buildKuesionerCard(),
-              const SizedBox(height: 18),
-
-              // 4. Catatan kecil disclaimer di bawah
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: Text(
-                  SkriningHasilInfo.disclaimer,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(
-                    fontSize: 11.5,
-                    color: const Color(0xFF888888),
-                    height: 1.45,
+            SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Header atas gaya Admin terbaru
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+                    child: _buildHeader(context),
                   ),
+
+                  // Isi rincian detail skrining
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0, vertical: 12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. Kartu Profil Pasien
+                          _buildProfilCard(),
+                          const SizedBox(height: 14),
+
+                          // 2. Kartu Informasi IMT
+                          _buildImtCard(),
+                          const SizedBox(height: 14),
+
+                          // 3. Kartu Jawaban Kuesioner (12 Pertanyaan)
+                          _buildKuesionerCard(),
+                          const SizedBox(height: 18),
+
+                          // 4. Catatan kecil disclaimer di bawah
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                            child: Text(
+                              SkriningHasilInfo.disclaimer,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11.5,
+                                color: const Color(0xFF888888),
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Header gaya Admin terbaru dengan tombol kembali rounded 12 dan tipografi Poppins
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12, top: 2),
+          child: InkWell(
+            onTap: () => _handleBack(context),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AdminColors.tint,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AdminColors.border),
+              ),
+              child: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 16,
+                color: AdminColors.primaryDark,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Detail Skrining',
+                style: GoogleFonts.poppins(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                  color: AdminColors.textDark,
+                  letterSpacing: -0.3,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 2),
+              Text(
+                'Informasi hasil pemeriksaan pasien',
+                style: GoogleFonts.poppins(
+                  fontSize: 12.5,
+                  color: AdminColors.textMuted,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_session.dart';
 import 'jadwal_kemo_service.dart';
@@ -100,6 +102,7 @@ class AuthService {
   /// - Mengosongkan sesi di memori (AuthSession)
   /// - Mengosongkan cache skrining lokal (SkriningService)
   /// - Sign out Firebase Authentication
+  /// - Sign out Google Sign-In
   /// - Mengosongkan state pengguna di memori (PreferenceService)
   /// - Menghapus seluruh kunci sesi dan data pengguna di SharedPreferences
   static Future<void> logout() async {
@@ -108,7 +111,11 @@ class AuthService {
 
     // 1. Batalkan seluruh alarm dan notifikasi lokal kemoterapi agar tidak bocor ke akun lain
     try {
-      await NotifikasiKemoService().batalkanSemua();
+      await NotifikasiKemoService()
+          .batalkanSemua()
+          .timeout(const Duration(seconds: 2), onTimeout: () {
+        debugPrint('[AuthService] batalkanSemua notifikasi timeout 2 detik');
+      });
       debugPrint('[AuthService] Seluruh alarm/notifikasi dibatalkan saat logout untuk user: $prevUserId, session: $prevSessionId');
     } catch (e) {
       debugPrint('[AuthService] Gagal membatalkan notifikasi kemo saat logout: $e');
@@ -131,23 +138,41 @@ class AuthService {
       debugPrint('[AuthService] Gagal membersihkan SkriningService: $e');
     }
 
-    // 5. Sign out Firebase Authentication
+    // 5. Sign out Firebase Authentication secara terpisah dengan timeout 2 detik
     try {
-      await FirebaseAuth.instance.signOut();
+      await FirebaseAuth.instance
+          .signOut()
+          .timeout(const Duration(seconds: 2), onTimeout: () {
+        debugPrint('[AuthService] signOut FirebaseAuth timeout 2 detik');
+      });
     } catch (e) {
       debugPrint('[AuthService] Gagal signOut FirebaseAuth: $e');
     }
 
-    // 6. Reset PreferenceService in-memory state
+    // 6. Sign out Google Sign-In secara terpisah dengan timeout 2 detik
+    try {
+      await GoogleSignIn.instance
+          .signOut()
+          .timeout(const Duration(seconds: 2), onTimeout: () {
+        debugPrint('[AuthService] signOut GoogleSignIn timeout 2 detik');
+      });
+    } catch (e) {
+      debugPrint('[AuthService] Gagal signOut GoogleSignIn: $e');
+    }
+
+    // 7. Reset PreferenceService in-memory state
     try {
       await PreferenceService.instance.clearSession();
     } catch (e) {
       debugPrint('[AuthService] Gagal clearSession PreferenceService: $e');
     }
 
-    // 7. Hapus seluruh data sesi/kredensial lokal di SharedPreferences
+    // 8. Hapus seluruh data sesi/kredensial lokal di SharedPreferences dengan timeout 2 detik
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => throw TimeoutException('SharedPreferences timeout'),
+      );
       await prefs.remove('bcare_is_logged_in');
       await prefs.remove('bcare_user_email');
       await prefs.remove('bcare_user_role');

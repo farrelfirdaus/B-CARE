@@ -24,16 +24,26 @@ class _AuthGuardState extends State<AuthGuard> {
   @override
   void initState() {
     super.initState();
+    AuthSession.instance.addListener(_checkAccess);
     _checkAccess();
   }
 
+  @override
+  void dispose() {
+    AuthSession.instance.removeListener(_checkAccess);
+    super.dispose();
+  }
+
   void _checkAccess() {
+    if (!mounted) return;
+    if (AuthSession.instance.sedangKeluarAplikasi) return;
     final session = AuthSession.instance;
     final isAuthorized = session.isLoggedIn && _matchesRole(session.role, widget.requiredRole);
 
     if (!isAuthorized) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if (AuthSession.instance.sedangKeluarAplikasi) return;
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const LoginScreen()),
           (route) => false,
@@ -55,6 +65,9 @@ class _AuthGuardState extends State<AuthGuard> {
 
   @override
   Widget build(BuildContext context) {
+    if (AuthSession.instance.sedangKeluarAplikasi) {
+      return widget.child;
+    }
     final session = AuthSession.instance;
     final isAuthorized = session.isLoggedIn && _matchesRole(session.role, widget.requiredRole);
 

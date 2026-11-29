@@ -17,7 +17,6 @@ import '../widgets/pink_blob_background.dart';
 import 'bantuan_screen.dart';
 import 'edit_profil_screen.dart';
 import 'kebijakan_privasi_screen.dart';
-import 'login_screen.dart';
 import 'pengaturan_notifikasi_screen.dart';
 import 'privasi_keamanan_screen.dart';
 import 'syarat_ketentuan_screen.dart';
@@ -771,19 +770,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   // ─── MODAL KONFIRMASI LOGOUT ───────────────────────────────────────────────
 
   Future<void> _showLogoutDialog() async {
-    final shouldLogout = await showKonfirmasiKeluar(context);
-    if (shouldLogout && mounted) {
-      await AuthService.logout();
-      if (!mounted) return;
-      // Navigasi ke Welcome/Login Screen dan bersihkan seluruh backstack
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(),
-        ),
-        (route) => false,
-      );
-    }
+    if (!mounted) return;
+    await konfirmasiDanKeluarAplikasi(context);
   }
 
   // ─── BUILD UTAMA ───────────────────────────────────────────────────────────

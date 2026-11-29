@@ -26,7 +26,6 @@ import 'edukasi_screen.dart';
 import 'faskes_screen.dart';
 import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
-import 'login_screen.dart';
 import 'notifikasi_screen.dart';
 import 'petugas_pasien_detail_screen.dart';
 import 'post_detail_screen.dart';
@@ -61,7 +60,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   // State Indeks Navigasi Bawah (0 = Beranda, 1 = Skrining, 2 = Profil)
   int _selectedNavIndex = 0;
-  bool _isExitDialogShowing = false;
 
   String _userName = 'Pengguna';
 
@@ -183,8 +181,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   Future<void> _handleBackPress() async {
-    if (_isExitDialogShowing) return;
-
     if (_selectedNavIndex != 0) {
       setState(() {
         _selectedNavIndex = 0;
@@ -192,20 +188,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
       return;
     }
 
-    _isExitDialogShowing = true;
-    try {
-      final shouldLogout = await showKonfirmasiKeluar(context);
-      if (shouldLogout && mounted) {
-        await AuthService.logout();
-        if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    } finally {
-      _isExitDialogShowing = false;
-    }
+    await konfirmasiDanKeluarAplikasi(context);
   }
 
   @override

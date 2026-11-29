@@ -323,10 +323,9 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     final artikelService = context.watch<ArtikelService>();
 
     final skriningStatsService = SkriningStatistikService.instance;
-    final totalScreening = skriningStatsService.semuaSkrining.length;
-    final needReviewCount = skriningService.semuaPasien
-        .where((p) => p.berisiko)
-        .length;
+    final totalScreening = skriningStatsService.totalSkriningKeseluruhan;
+    final awalCount = skriningStatsService.totalStadiumAwalKeseluruhan;
+    final lanjutCount = skriningStatsService.totalStadiumLanjutKeseluruhan;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -357,15 +356,16 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // 1. HEADER DASHBOARD
-                    _buildHeader(needReviewCount),
+                    _buildHeader(0),
 
                     const SizedBox(height: 14),
 
-                    // 2. STATISTIK UTAMA (4 KARTU)
+                    // 2. STATISTIK UTAMA (TOTAL PENGGUNA, ARTIKEL EDUKASI, TOTAL SKRINING FULL WIDTH)
                     _buildMainStatisticsGrid(
                       totalUsers: userService.total,
                       totalScreening: totalScreening,
-                      needReview: needReviewCount,
+                      stadiumAwal: awalCount,
+                      stadiumLanjut: lanjutCount,
                       totalArticles: artikelService.jumlahDipublikasikan,
                     ),
 
@@ -376,7 +376,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
                     const SizedBox(height: 16),
 
-                    // 4. MENU AKSES CEPAT (QUICK ACTIONS GRID)
+                    // 4. MENU AKSES CEPAT (QUICK ACTIONS GRID - 5 MENU)
                     Text(
                       'Menu Akses Cepat',
                       style: GoogleFonts.poppins(
@@ -390,12 +390,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
                     const SizedBox(height: 18),
 
-                    // 5. PEMERIKSAAN YANG PERLU DITINJAU
-                    _buildScreeningsNeedingReviewCard(skriningService),
-
-                    const SizedBox(height: 18),
-
-                    // 6. AKTIVITAS TERBARU
+                    // 5. AKTIVITAS TERBARU
                     _buildRecentActivitiesSection(skriningService),
                   ],
                 ),
@@ -494,15 +489,17 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// 2. STATISTIK UTAMA (4 KARTU SERAGAM & RESPONSIF)
+  /// 2. STATISTIK UTAMA (TOTAL PENGGUNA, ARTIKEL EDUKASI, TOTAL SKRINING FULL WIDTH)
   Widget _buildMainStatisticsGrid({
     required int totalUsers,
     required int totalScreening,
-    required int needReview,
+    required int stadiumAwal,
+    required int stadiumLanjut,
     required int totalArticles,
   }) {
     return Column(
       children: [
+        // Baris atas: dua kartu sejajar sama lebar (Total Pengguna & Artikel Edukasi)
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -519,50 +516,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const ManajemenPenggunaScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildMetricClickableCard(
-                  title: 'Total Skrining',
-                  value: '$totalScreening',
-                  subtitle: 'Pemeriksaan AI',
-                  icon: Icons.medical_services_rounded,
-                  iconColor: AdminColors.statusBlue,
-                  bgColor: AdminColors.statusBlueBg,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PetugasPasienScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _buildMetricClickableCard(
-                  title: 'Perlu Ditinjau',
-                  value: '$needReview',
-                  subtitle: 'Kasus berisiko',
-                  icon: Icons.warning_amber_rounded,
-                  iconColor: AdminColors.statusRed,
-                  bgColor: AdminColors.statusRedBg,
-                  hasWarningBadge: needReview > 0,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PetugasPasienScreen(),
                       ),
                     );
                   },
@@ -589,7 +542,194 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+
+        // Di bawahnya: satu kartu "Total Skrining" selebar penuh
+        _buildTotalSkriningFullCard(
+          totalScreening: totalScreening,
+          stadiumAwal: stadiumAwal,
+          stadiumLanjut: stadiumLanjut,
+        ),
       ],
+    );
+  }
+
+  /// Kartu Total Skrining selebar penuh dengan rincian Stadium Awal & Lanjut di sisi kanan
+  Widget _buildTotalSkriningFullCard({
+    required int totalScreening,
+    required int stadiumAwal,
+    required int stadiumLanjut,
+  }) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AdminRadius.card),
+        border: Border.all(
+          color: AdminColors.border,
+          width: 1.1,
+        ),
+        boxShadow: AdminShadows.subtle,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AdminRadius.card),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const PetugasPasienScreen(),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Sisi Kiri: Ikon, angka total, label "Total Skrining", subteks "Pemeriksaan AI"
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: AdminColors.statusBlueBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.medical_services_rounded,
+                          color: AdminColors.statusBlue,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$totalScreening',
+                              style: GoogleFonts.poppins(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: AdminColors.primary,
+                                height: 1.1,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Total Skrining',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AdminColors.textDark,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              'Pemeriksaan AI',
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                color: AdminColors.textMuted,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+
+                // Sisi Kanan: dua label ditumpuk atas-bawah dengan jarak kecil, lebar kolom sekitar 128
+                SizedBox(
+                  width: 128,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Stadium Awal: latar #FCE4EA, teks #7A2A45
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFCE4EA),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Stadium Awal',
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF7A2A45),
+                              ),
+                            ),
+                            Text(
+                              '$stadiumAwal',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF7A2A45),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      // Stadium Lanjut: latar #7A2A45, teks putih
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF7A2A45),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Stadium Lanjut',
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                            Text(
+                              '$stadiumLanjut',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -601,17 +741,14 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     required Color iconColor,
     required Color bgColor,
     required VoidCallback onTap,
-    bool hasWarningBadge = false,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AdminRadius.card),
         border: Border.all(
-          color: hasWarningBadge
-              ? AdminColors.statusRedBorder
-              : AdminColors.border,
-          width: hasWarningBadge ? 1.4 : 1.1,
+          color: AdminColors.border,
+          width: 1.1,
         ),
         boxShadow: AdminShadows.subtle,
       ),
@@ -638,37 +775,11 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                       ),
                       child: Icon(icon, color: iconColor, size: 18),
                     ),
-                    if (hasWarningBadge)
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AdminColors.statusRed,
-                            borderRadius: BorderRadius.circular(
-                              AdminRadius.pill,
-                            ),
-                          ),
-                          child: Text(
-                            'Perlu Tinjau',
-                            style: GoogleFonts.poppins(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                    else
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 12,
-                        color: AdminColors.textSubtle,
-                      ),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 12,
+                      color: AdminColors.textSubtle,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -680,9 +791,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: hasWarningBadge
-                            ? AdminColors.statusRed
-                            : AdminColors.primary,
+                        color: AdminColors.primary,
                         height: 1.1,
                       ),
                       maxLines: 1,
@@ -832,10 +941,11 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// 5. MENU AKSES CEPAT (QUICK ACTIONS GRID - 6 MENU SERAGAM)
+  /// 4. MENU AKSES CEPAT (QUICK ACTIONS GRID - 5 MENU DALAM GRID 3 KOLOM)
   Widget _buildQuickActionsGrid() {
     return Column(
       children: [
+        // Baris Pertama: 3 Kolom
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -858,23 +968,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: _AdminMenuGridCard(
-                  label: 'Data Pasien\nSkrining',
-                  icon: Icons.people_alt_rounded,
-                  imageAsset: 'assets/images/ic_menu_skrining.png',
-                  color: AdminColors.statusBlue,
-                  bgColor: AdminColors.statusBlueBg,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PetugasPasienScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _AdminMenuGridCard(
                   label: 'Hasil\nSkrining AI',
                   icon: Icons.fact_check_rounded,
                   color: AdminColors.statusGreen,
@@ -888,14 +981,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   },
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+              const SizedBox(width: 10),
               Expanded(
                 child: _AdminMenuGridCard(
                   label: 'Manajemen\nEdukasi',
@@ -912,7 +998,16 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   },
                 ),
               ),
-              const SizedBox(width: 10),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Baris Kedua: 2 Menu + 1 Kotak Kosong (tanpa border, tanpa background)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Expanded(
                 child: _AdminMenuGridCard(
                   label: 'Manajemen\nKomunitas',
@@ -946,250 +1041,15 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                   },
                 ),
               ),
+              const SizedBox(width: 10),
+              // Kolom ketiga dibiarkan kosong
+              const Expanded(
+                child: SizedBox.shrink(),
+              ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  /// 6. PEMERIKSAAN YANG PERLU DITINJAU (RESPONSIF & BEBAS OVERFLOW)
-  Widget _buildScreeningsNeedingReviewCard(PasienSkriningService service) {
-    final berisikoList = service.semuaPasien.where((p) => p.berisiko).toList();
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AdminRadius.card),
-        border: Border.all(color: AdminColors.border, width: 1.2),
-        boxShadow: AdminShadows.subtle,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.assignment_late_rounded,
-                    color: AdminColors.statusRed,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Perlu Ditinjau',
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: AdminColors.textDark,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AdminColors.statusRedBg,
-                  borderRadius: BorderRadius.circular(AdminRadius.pill),
-                  border: Border.all(color: AdminColors.statusRedBorder),
-                ),
-                child: Text(
-                  '${berisikoList.length} Menunggu',
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: AdminColors.statusRed,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          if (berisikoList.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Text(
-                  'Semua pemeriksaan berisiko sudah ditinjau.',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: AdminColors.textMuted,
-                  ),
-                ),
-              ),
-            )
-          else
-            ...berisikoList.take(3).map((item) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AdminColors.background,
-                  borderRadius: BorderRadius.circular(AdminRadius.cardSmall),
-                  border: Border.all(color: AdminColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Baris Pertama: Ikon, Nama Pasien, ID Badge, dan Tombol Tinjau
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const BoxDecoration(
-                            color: AdminColors.statusRedBg,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.warning_rounded,
-                            color: AdminColors.statusRed,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  item.nama,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: AdminColors.textDark,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEEEEEE),
-                                  borderRadius: BorderRadius.circular(
-                                    AdminRadius.pill,
-                                  ),
-                                ),
-                                child: Text(
-                                  item.id,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AdminColors.textMuted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AdminColors.primary,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                AdminRadius.pill,
-                              ),
-                            ),
-                            elevation: 0,
-                          ),
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    PetugasPasienDetailScreen(pasien: item),
-                              ),
-                            );
-                          },
-                          child: Text(
-                            'Tinjau',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    // Baris Kedua: Estimasi Hasil AI & Tanggal Pemeriksaan
-                    Padding(
-                      padding: const EdgeInsets.only(left: 42),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AdminColors.statusRedBg,
-                              borderRadius: BorderRadius.circular(
-                                AdminRadius.pill,
-                              ),
-                              border: Border.all(
-                                color: AdminColors.statusRedBorder,
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Text(
-                              'Stadium Lanjut (Estimasi AI)',
-                              style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: AdminColors.statusRed,
-                              ),
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.calendar_today_rounded,
-                                size: 10.5,
-                                color: AdminColors.textMuted,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                item.tanggalFormatted,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 10.5,
-                                  color: AdminColors.textMuted,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-        ],
-      ),
     );
   }
 

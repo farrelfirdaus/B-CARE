@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/user_model.dart';
@@ -154,6 +153,17 @@ class SkriningStatistikService extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   List<SkriningDataModel> get semuaSkrining => List.unmodifiable(_items);
+
+  /// Total seluruh skrining yang tersimpan di Firestore / sistem
+  int get totalSkriningKeseluruhan => _items.length;
+
+  /// Total seluruh skrining dengan hasil Stadium Awal (Aman)
+  int get totalStadiumAwalKeseluruhan =>
+      _items.where((p) => !p.berisiko).length;
+
+  /// Total seluruh skrining dengan hasil Stadium Lanjut (Risiko)
+  int get totalStadiumLanjutKeseluruhan =>
+      _items.where((p) => p.berisiko).length;
 
   void _initStream() {
     try {

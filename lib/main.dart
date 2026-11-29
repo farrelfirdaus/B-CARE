@@ -14,6 +14,7 @@ import 'screens/post_detail_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/artikel_service.dart';
 import 'services/auth_service.dart';
+import 'services/auth_session.dart';
 import 'services/deep_link_service.dart';
 import 'services/jadwal_kemo_service.dart';
 import 'services/notifikasi_kemo_service.dart';
@@ -69,6 +70,7 @@ final SessionRouteObserver sessionRouteObserver = SessionRouteObserver();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AuthSession.instance.resetKeluarAplikasi();
 
   // Inisialisasi Firebase
   await Firebase.initializeApp(
@@ -124,6 +126,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    AuthSession.instance.resetKeluarAplikasi();
     WidgetsBinding.instance.addObserver(this);
     UserService.instance.addListener(_checkActiveUserStatus);
 
@@ -175,6 +178,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<void> _checkActiveUserStatus() async {
+    if (AuthSession.instance.sedangKeluarAplikasi) return;
     if (!AuthService.isLoggedIn || _isHandlingDeactivation) return;
 
     final email = AuthService.activeUserEmail;
@@ -271,6 +275,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<void> _checkSessionTimeout() async {
+    if (AuthSession.instance.sedangKeluarAplikasi) return;
     final pausedTime = _pausedAt;
     _pausedAt = null;
 

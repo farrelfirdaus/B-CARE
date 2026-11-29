@@ -4,8 +4,15 @@ import 'package:flutter/foundation.dart';
 /// State ini TIDAK disimpan ke SharedPreferences atau disk.
 /// Setiap cold start atau hot restart aplikasi otomatis kembali dalam keadaan belum login (isLoggedIn = false).
 class AuthSession extends ChangeNotifier {
-  AuthSession._();
+  AuthSession._() {
+    sedangKeluarAplikasi = false;
+  }
   static final AuthSession instance = AuthSession._();
+
+  /// Flag penanda proses keluar aplikasi sedang berlangsung (hanya di memori).
+  /// Saat bernilai true, seluruh pendengar sesi, route guard (AuthGuard & AdminRouteGuard),
+  /// dan pengecekan lifecycle mengabaikan perubahan sesi (tidak menavigasi ke layar Selamat Datang).
+  bool sedangKeluarAplikasi = false;
 
   bool _isLoggedIn = false;
   String? _role; // "user" atau "petugas"
@@ -15,8 +22,14 @@ class AuthSession extends ChangeNotifier {
   String? get role => _role;
   String? get nama => _nama;
 
+  /// Reset flag penanda keluar aplikasi agar kembali false
+  void resetKeluarAplikasi() {
+    sedangKeluarAplikasi = false;
+  }
+
   /// Menandai sesi pengguna aktif setelah login berhasil di layar Masuk Akun.
   void login({required String role, String? nama}) {
+    sedangKeluarAplikasi = false;
     _isLoggedIn = true;
     final r = role.toLowerCase();
     _role = (r == 'admin' || r == 'petugas') ? 'petugas' : 'user';

@@ -8,11 +8,13 @@ import 'pink_blob_background.dart';
 class AuthHeader extends StatelessWidget {
   final String title;
   final String subtitle;
+  final bool isKeyboardOpen;
 
   const AuthHeader({
     super.key,
     required this.title,
     required this.subtitle,
+    this.isKeyboardOpen = false,
   });
 
   @override
@@ -23,7 +25,10 @@ class AuthHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: 194 * hScale),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: isKeyboardOpen ? 100 : (194 * hScale),
+        ),
         Text(
           title,
           style: AuthStyles.titleStyle,
@@ -46,15 +51,16 @@ class AuthHeader extends StatelessWidget {
 /// - Background blob atas, blob bawah, dan dekorasi hati diletakkan di Stack paling bawah
 ///   di luar [SingleChildScrollView].
 /// - Konten form berada di [SingleChildScrollView] dengan padding bawah
-///   `MediaQuery.of(context).viewInsets.bottom` sehingga field paling bawah tetap bisa
-///   dijangkau saat keyboard terbuka.
-/// - Menambahkan `keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag`.
+///   `MediaQuery.of(context).viewInsets.bottom + 84 + 16` sehingga field paling bawah tetap bisa
+///   dijangkau saat keyboard terbuka di atas pinned button bar.
+/// - Menambahkan `physics: const ClampingScrollPhysics()` dan `keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag`.
 class AuthScaffold extends StatelessWidget {
   final Widget child;
   final bool showBackButton;
   final VoidCallback? onBack;
   final bool showHeartDecoration;
   final EdgeInsetsGeometry padding;
+  final Widget? pinnedBottomBar;
 
   const AuthScaffold({
     super.key,
@@ -63,6 +69,7 @@ class AuthScaffold extends StatelessWidget {
     this.onBack,
     this.showHeartDecoration = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 28.0),
+    this.pinnedBottomBar,
   });
 
   @override
@@ -71,6 +78,8 @@ class AuthScaffold extends StatelessWidget {
     final screenHeight = mediaQuery.size.height;
     final screenWidth = mediaQuery.size.width;
     final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
+    final viewInsetsBottom = mediaQuery.viewInsets.bottom;
+    final isKeyboardOpen = viewInsetsBottom > 0;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -81,6 +90,7 @@ class AuthScaffold extends StatelessWidget {
           statusBarIconBrightness: Brightness.dark,
         ),
         child: Stack(
+          fit: StackFit.expand,
           children: [
             // 0. Base background putih
             const Positioned.fill(
@@ -137,10 +147,10 @@ class AuthScaffold extends StatelessWidget {
             // 4. Konten Form Scrollable dengan bottom padding viewInsets untuk keyboard
             Positioned.fill(
               child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
+                physics: const ClampingScrollPhysics(),
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.only(
-                  bottom: mediaQuery.viewInsets.bottom,
+                  bottom: isKeyboardOpen ? (viewInsetsBottom + 84 + 16) : 24,
                 ),
                 child: Padding(
                   padding: padding,
@@ -157,6 +167,32 @@ class AuthScaffold extends StatelessWidget {
                 width: 48,
                 height: 48,
                 child: AuthBackButton(onPressed: onBack),
+              ),
+
+            // 6. Tombol utama saat keyboard tampil menempel tepat di atas keyboard
+            if (isKeyboardOpen && pinnedBottomBar != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: viewInsetsBottom,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        offset: const Offset(0, -3),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: pinnedBottomBar!,
+                  ),
+                ),
               ),
           ],
         ),

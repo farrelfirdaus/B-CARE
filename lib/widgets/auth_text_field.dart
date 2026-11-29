@@ -21,6 +21,7 @@ class AuthTextField extends StatefulWidget {
   final String? Function(String?)? validator;
   final void Function(String)? onChanged;
   final void Function(String)? onFieldSubmitted;
+  final EdgeInsets scrollPadding;
 
   const AuthTextField({
     super.key,
@@ -36,6 +37,7 @@ class AuthTextField extends StatefulWidget {
     this.validator,
     this.onChanged,
     this.onFieldSubmitted,
+    this.scrollPadding = const EdgeInsets.all(20.0),
   });
 
   @override
@@ -71,6 +73,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
             focusNode: widget.focusNode,
             keyboardType: widget.keyboardType,
             textInputAction: widget.textInputAction,
+            scrollPadding: widget.scrollPadding,
             obscureText: _obscureText,
             validator: widget.validator,
             onChanged: widget.onChanged,

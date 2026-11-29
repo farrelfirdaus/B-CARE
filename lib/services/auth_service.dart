@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_session.dart';
 import 'preference_service.dart';
@@ -83,23 +85,41 @@ class AuthService {
       debugPrint('[AuthService] Gagal membersihkan SkriningService: $e');
     }
 
-    // 3. Sign out Firebase Authentication
+    // 3. Sign out Firebase Authentication secara terpisah dengan timeout 2 detik
     try {
-      await FirebaseAuth.instance.signOut();
+      await FirebaseAuth.instance
+          .signOut()
+          .timeout(const Duration(seconds: 2), onTimeout: () {
+        debugPrint('[AuthService] signOut FirebaseAuth timeout 2 detik');
+      });
     } catch (e) {
       debugPrint('[AuthService] Gagal signOut FirebaseAuth: $e');
     }
 
-    // 3. Reset PreferenceService in-memory state
+    // 4. Sign out Google Sign-In secara terpisah dengan timeout 2 detik
+    try {
+      await GoogleSignIn.instance
+          .signOut()
+          .timeout(const Duration(seconds: 2), onTimeout: () {
+        debugPrint('[AuthService] signOut GoogleSignIn timeout 2 detik');
+      });
+    } catch (e) {
+      debugPrint('[AuthService] Gagal signOut GoogleSignIn: $e');
+    }
+
+    // 5. Reset PreferenceService in-memory state
     try {
       await PreferenceService.instance.clearSession();
     } catch (e) {
       debugPrint('[AuthService] Gagal clearSession PreferenceService: $e');
     }
 
-    // 4. Hapus seluruh data sesi/kredensial lokal di SharedPreferences
+    // 6. Hapus seluruh data sesi/kredensial lokal di SharedPreferences dengan timeout 2 detik
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => throw TimeoutException('SharedPreferences timeout'),
+      );
       await prefs.remove('bcare_is_logged_in');
       await prefs.remove('bcare_user_email');
       await prefs.remove('bcare_user_role');

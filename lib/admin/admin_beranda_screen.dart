@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../models/pasien_skrining_model.dart';
 import '../screens/kelola_artikel_screen.dart';
 import '../screens/kelola_komunitas_screen.dart';
-import '../screens/login_screen.dart';
 import '../screens/petugas_pasien_detail_screen.dart';
 import '../screens/petugas_pasien_screen.dart';
 import '../screens/profil_screen.dart';
@@ -37,7 +36,6 @@ class AdminBerandaScreen extends StatefulWidget {
 
 class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   int _selectedNavIndex = 0;
-  bool _isExitDialogShowing = false;
   _PeriodFilter _selectedPeriod = _PeriodFilter.bulanan;
   late final SkriningRepository _repository;
 
@@ -390,8 +388,6 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   }
 
   Future<void> _handleBackPress() async {
-    if (_isExitDialogShowing) return;
-
     if (_selectedNavIndex != 0) {
       setState(() {
         _selectedNavIndex = 0;
@@ -399,20 +395,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
       return;
     }
 
-    _isExitDialogShowing = true;
-    try {
-      final shouldLogout = await showKonfirmasiKeluar(context);
-      if (shouldLogout && mounted) {
-        await AuthService.logout();
-        if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    } finally {
-      _isExitDialogShowing = false;
-    }
+    await konfirmasiDanKeluarAplikasi(context);
   }
 
   @override

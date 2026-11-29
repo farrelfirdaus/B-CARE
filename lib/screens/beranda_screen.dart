@@ -25,7 +25,6 @@ import 'edukasi_screen.dart';
 import 'faskes_screen.dart';
 import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
-import 'login_screen.dart';
 import 'notifikasi_screen.dart';
 import 'petugas_pasien_detail_screen.dart';
 import 'post_detail_screen.dart';
@@ -54,13 +53,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
   static const Color _primary = Color(0xFFBD4560);
   static const Color _accentLink = Color(0xFFAE2758);
   static const Color _sectionTitle = Color(0xFF484545);
-  static const Color _menuLabel = Color(0xFF4D4D4D);
   static const Color _greetingGrey = Color(0xFF847475);
   static const Color _activeNavPillColor = Color(0xFFE89BA8);
-
   // State Indeks Navigasi Bawah (0 = Beranda, 1 = Skrining, 2 = Profil)
   int _selectedNavIndex = 0;
-  bool _isExitDialogShowing = false;
 
   String _userName = 'Pengguna';
 
@@ -182,8 +178,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   Future<void> _handleBackPress() async {
-    if (_isExitDialogShowing) return;
-
     if (_selectedNavIndex != 0) {
       setState(() {
         _selectedNavIndex = 0;
@@ -191,20 +185,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
       return;
     }
 
-    _isExitDialogShowing = true;
-    try {
-      final shouldLogout = await showKonfirmasiKeluar(context);
-      if (shouldLogout && mounted) {
-        await AuthService.logout();
-        if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    } finally {
-      _isExitDialogShowing = false;
-    }
+    await konfirmasiDanKeluarAplikasi(context);
   }
 
   @override

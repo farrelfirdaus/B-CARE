@@ -25,6 +25,14 @@ class _DaftarScreenState extends State<DaftarScreen> {
   late final TextEditingController _namaBelakangController;
   late final TextEditingController _emailController;
 
+  late final FocusNode _namaDepanFocus;
+  late final FocusNode _namaBelakangFocus;
+  late final FocusNode _emailFocus;
+
+  final GlobalKey _namaDepanKey = GlobalKey();
+  final GlobalKey _namaBelakangKey = GlobalKey();
+  final GlobalKey _emailKey = GlobalKey();
+
   late final TapGestureRecognizer _termsRecognizer;
   late final TapGestureRecognizer _privacyRecognizer;
 
@@ -37,8 +45,32 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaBelakangController = TextEditingController();
     _emailController = TextEditingController();
 
+    _namaDepanFocus = FocusNode();
+    _namaBelakangFocus = FocusNode();
+    _emailFocus = FocusNode();
+
+    _namaDepanFocus.addListener(() => _handleFocusChanged(_namaDepanFocus, _namaDepanKey));
+    _namaBelakangFocus.addListener(() => _handleFocusChanged(_namaBelakangFocus, _namaBelakangKey));
+    _emailFocus.addListener(() => _handleFocusChanged(_emailFocus, _emailKey));
+
     _termsRecognizer = TapGestureRecognizer()..onTap = _openSyaratKetentuan;
     _privacyRecognizer = TapGestureRecognizer()..onTap = _openKebijakanPrivasi;
+  }
+
+  void _handleFocusChanged(FocusNode node, GlobalKey key) {
+    if (node.hasFocus) {
+      Future.delayed(const Duration(milliseconds: 250), () {
+        if (!mounted) return;
+        final currentContext = key.currentContext;
+        if (currentContext != null && currentContext.mounted) {
+          Scrollable.ensureVisible(
+            currentContext,
+            duration: const Duration(milliseconds: 250),
+            alignment: 0.1,
+          );
+        }
+      });
+    }
   }
 
   @override
@@ -48,6 +80,9 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController.dispose();
     _namaBelakangController.dispose();
     _emailController.dispose();
+    _namaDepanFocus.dispose();
+    _namaBelakangFocus.dispose();
+    _emailFocus.dispose();
     super.dispose();
   }
 
@@ -122,49 +157,83 @@ class _DaftarScreenState extends State<DaftarScreen> {
     );
   }
 
+  Widget _buildSubmitButton() {
+    return PrimaryPillButton(
+      text: 'Lanjut',
+      onPressed: _handleLanjut,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
+    final mediaQuery = MediaQuery.of(context);
+    final screenHeight = mediaQuery.size.height;
     final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
+    final viewInsetsBottom = mediaQuery.viewInsets.bottom;
+    final isKeyboardOpen = viewInsetsBottom > 0;
+    final dynamicScrollPadding = EdgeInsets.only(bottom: viewInsetsBottom + 120);
 
     return AuthScaffold(
+      pinnedBottomBar: _buildSubmitButton(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. Header Judul & Subjudul (posisi dan style persis seperti Masuk Akun)
-          const AuthHeader(
+          AuthHeader(
             title: 'Daftar Akun',
             subtitle: 'Daftar untuk mulai memantau kesehatanmu',
+            isKeyboardOpen: isKeyboardOpen,
           ),
           SizedBox(height: 28 * hScale),
 
           // 2. Field 1: Nama Depan*
           AuthTextField(
+            key: _namaDepanKey,
             label: 'Nama Depan',
             isRequired: true,
             hintText: 'Isi Nama Depan',
             controller: _namaDepanController,
+            focusNode: _namaDepanFocus,
+            textInputAction: TextInputAction.next,
+            scrollPadding: dynamicScrollPadding,
+            onFieldSubmitted: (_) {
+              FocusScope.of(context).requestFocus(_namaBelakangFocus);
+            },
             prefixIcon: const Icon(Icons.person_outline_rounded),
           ),
           SizedBox(height: 14 * hScale),
 
           // 3. Field 2: Nama Belakang*
           AuthTextField(
+            key: _namaBelakangKey,
             label: 'Nama Belakang',
             isRequired: true,
             hintText: 'Isi Nama Belakang',
             controller: _namaBelakangController,
+            focusNode: _namaBelakangFocus,
+            textInputAction: TextInputAction.next,
+            scrollPadding: dynamicScrollPadding,
+            onFieldSubmitted: (_) {
+              FocusScope.of(context).requestFocus(_emailFocus);
+            },
             prefixIcon: const Icon(Icons.person_outline_rounded),
           ),
           SizedBox(height: 14 * hScale),
 
           // 4. Field 3: Email*
           AuthTextField(
+            key: _emailKey,
             label: 'Email',
             isRequired: true,
             hintText: 'Isi Email',
             controller: _emailController,
+            focusNode: _emailFocus,
             keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            scrollPadding: dynamicScrollPadding,
+            onFieldSubmitted: (_) {
+              _emailFocus.unfocus();
+            },
             prefixIcon: const Icon(Icons.mail_outline_rounded),
           ),
           SizedBox(height: 18 * hScale),
@@ -231,11 +300,11 @@ class _DaftarScreenState extends State<DaftarScreen> {
           ),
           SizedBox(height: 28 * hScale),
 
-          // 6. Tombol Lanjut
-          PrimaryPillButton(
-            text: 'Lanjut',
-            onPressed: _handleLanjut,
-          ),
+          // 6. Tombol Lanjut (jika keyboard tertutup, di posisi normal; jika keyboard terbuka, di pinned bar)
+          if (!isKeyboardOpen)
+            _buildSubmitButton()
+          else
+            const SizedBox(height: 50),
           SizedBox(height: 22 * hScale),
 
           // 7. Sudah punya akun? Masuk

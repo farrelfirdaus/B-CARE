@@ -59,6 +59,7 @@ dependencies:
   image: ^4.13.1
   pdf: ^3.13.1
   path_provider: ^2.1.6
+  syncfusion_flutter_xlsio: ^35.2.13
 
 dev_dependencies:
   flutter_test:

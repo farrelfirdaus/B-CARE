@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/laporan_excel_service.dart';
 import '../services/laporan_pdf_service.dart';
 import '../services/skrining_statistik_service.dart';
 import '../widgets/artikel_common.dart';
@@ -24,6 +25,7 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
   PeriodeFilter _selectedPeriode = PeriodeFilter.enamBulan;
   DateTimeRange? _customDateRange;
   bool _isDownloadingPdf = false;
+  bool _isDownloadingExcel = false;
 
   // Warna-warna khusus sesuai spesifikasi laporan
   static const Color _lineColor = Color(0xFFA63A5B);
@@ -45,25 +47,6 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
 
   void _onDataChanged() {
     if (mounted) setState(() {});
-  }
-
-  void _showSegeraHadir(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Segera hadir',
-            style: GoogleFonts.poppins(
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          backgroundColor: AdminColors.primary,
-          duration: const Duration(seconds: 1),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
   }
 
   Future<void> _pickCustomDateRange() async {
@@ -781,13 +764,118 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
     }
   }
 
+  /// Aksi pembuatan dan pembagian Excel (.xlsx) Laporan Skrining
+  Future<void> _handleUnduhExcel(BuildContext context) async {
+    if (_isDownloadingExcel) return;
+
+    final service = SkriningStatistikService.instance;
+
+    setState(() {
+      _isDownloadingExcel = true;
+    });
+
+    try {
+      await service.refresh();
+
+      final semuaKasus = service.getKasusUntukPeriode(
+        periode: _selectedPeriode,
+        customRange: _customDateRange,
+      );
+
+      if (semuaKasus.isEmpty) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Belum ada data pada periode ini',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              backgroundColor: const Color(0xFF7A2A45),
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        return;
+      }
+
+      final stats = service.hitungStatistik(
+        periode: _selectedPeriode,
+        customRange: _customDateRange,
+      );
+
+      String periodeKey;
+      switch (_selectedPeriode) {
+        case PeriodeFilter.bulanIni:
+          periodeKey =
+              'Bulan_Ini_${DateTime.now().year}_${DateTime.now().month}';
+          break;
+        case PeriodeFilter.tigaBulan:
+          periodeKey = '3_Bulan_Terakhir';
+          break;
+        case PeriodeFilter.enamBulan:
+          periodeKey = '6_Bulan_Terakhir';
+          break;
+        case PeriodeFilter.custom:
+          if (_customDateRange != null) {
+            final s = _customDateRange!.start;
+            final e = _customDateRange!.end;
+            periodeKey =
+                '${s.day}_${s.month}_${s.year}_sd_${e.day}_${e.month}_${e.year}';
+          } else {
+            periodeKey = 'Kustom';
+          }
+          break;
+      }
+
+      await LaporanExcelService.unduhDanBagikanExcel(
+        semuaKasus: semuaKasus,
+        periodeLabel: stats.periodeLabel,
+        periodeKey: periodeKey,
+      );
+    } catch (e) {
+      debugPrint('[AdminLaporanScreen] Gagal mengunduh Excel: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().contains('Belum ada data')
+                  ? 'Belum ada data pada periode ini'
+                  : 'Gagal membuat file Excel. Silakan coba lagi.',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            backgroundColor: const Color(0xFF7A2A45),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDownloadingExcel = false;
+        });
+      }
+    }
+  }
+
   /// 7. Tombol Unduh PDF dan Excel
   Widget _buildActionButtons(BuildContext context) {
     return Row(
       children: [
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: _isDownloadingPdf ? null : () => _handleUnduhPdf(context),
+            onPressed: (_isDownloadingPdf || _isDownloadingExcel)
+                ? null
+                : () => _handleUnduhPdf(context),
             icon: _isDownloadingPdf
                 ? const SizedBox(
                     width: 16,
@@ -822,14 +910,25 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: ElevatedButton.icon(
-            onPressed: () => _showSegeraHadir(context),
-            icon: const Icon(
-              Icons.table_chart_rounded,
-              size: 18,
-              color: Colors.white,
-            ),
+            onPressed: (_isDownloadingPdf || _isDownloadingExcel)
+                ? null
+                : () => _handleUnduhExcel(context),
+            icon: _isDownloadingExcel
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(
+                    Icons.table_chart_rounded,
+                    size: 18,
+                    color: Colors.white,
+                  ),
             label: Text(
-              'Excel',
+              _isDownloadingExcel ? 'Memproses...' : 'Excel',
               style: GoogleFonts.poppins(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,

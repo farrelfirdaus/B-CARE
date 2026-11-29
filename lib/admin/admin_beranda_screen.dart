@@ -41,6 +41,10 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
   bool _isExitDialogShowing = false;
   late final SkriningRepository _repository;
 
+  // State untuk interaksi grafik tren mingguan
+  bool _isWeeklyView = false;
+  int _selectedMonthIndex = 5; // Index 0 s.d. 5 dari 6 bulan terakhir (default: bulan terbaru/terakhir)
+
   SkriningRepository get repository => _repository;
 
   @override
@@ -827,17 +831,17 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// 3. GRAFIK STATISTIK TREN SKRINING (BULANAN)
+  /// 3. GRAFIK STATISTIK TREN SKRINING (6 BULAN ATAU PER MINGGU)
   Widget _buildScreeningTrendChart() {
     final stats = SkriningStatistikService.instance.hitungStatistik(
       periode: PeriodeFilter.enamBulan,
     );
-    final trendValues =
-        stats.trenBulanan.map((b) => b.count.toDouble()).toList();
-    final xLabels = stats.trenBulanan.map((b) => b.label).toList();
-    final periodSummary =
-        '${stats.totalSkrining} skrining dalam 6 bulan terakhir';
-    final isEmpty = stats.isEmpty || trendValues.every((v) => v == 0);
+    final bulananList = stats.trenBulanan;
+
+    // Pastikan selected index valid di dalam rentang bulanan (0 .. length - 1)
+    if (_selectedMonthIndex >= bulananList.length) {
+      _selectedMonthIndex = bulananList.isNotEmpty ? bulananList.length - 1 : 0;
+    }
 
     return Container(
       width: double.infinity,
@@ -848,83 +852,357 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
         border: Border.all(color: AdminColors.border, width: 1.2),
         boxShadow: AdminShadows.subtle,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tren Skrining',
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: AdminColors.textDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: child,
+          );
+        },
+        child: _isWeeklyView
+            ? _buildWeeklyTrendView(bulananList)
+            : _buildMonthlyTrendView(stats, bulananList),
+      ),
+    );
+  }
+
+  /// Tampilan 1: Grafik Garis 6 Bulan Terakhir
+  Widget _buildMonthlyTrendView(
+    SkriningStatistikResult stats,
+    List<BulananTrenItem> bulananList,
+  ) {
+    final trendValues = bulananList.map((b) => b.count.toDouble()).toList();
+    final xLabels = bulananList.map((b) => b.label).toList();
+    final periodSummary =
+        '${stats.totalSkrining} skrining dalam 6 bulan terakhir';
+    final isEmpty = stats.isEmpty || trendValues.every((v) => v == 0);
+
+    return Column(
+      key: const ValueKey('monthly_trend_view'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tren Skrining',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AdminColors.textDark,
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      periodSummary,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        color: AdminColors.statusGreen,
-                        fontWeight: FontWeight.w600,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    periodSummary,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      color: AdminColors.statusGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    'Ketuk bulan untuk melihat per minggu',
+                    style: GoogleFonts.poppins(
+                      fontSize: 9.5,
+                      color: AdminColors.textMuted,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        if (isEmpty)
+          const SizedBox(
+            height: 90,
+            child: Center(
+              child: Text(
+                'Belum ada data',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  color: AdminColors.textMuted,
+                ),
+              ),
+            ),
+          )
+        else ...[
+          // Area Sentuh Titik pada Grafik
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final double chartWidth = constraints.maxWidth;
+              const double chartHeight = 90.0;
+              final int count = trendValues.length;
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  if (count == 0) return;
+                  final double dx = details.localPosition.dx;
+                  final double segmentWidth = chartWidth / count;
+                  int tappedIndex = (dx / segmentWidth).floor();
+                  if (tappedIndex < 0) tappedIndex = 0;
+                  if (tappedIndex >= count) tappedIndex = count - 1;
+                  _switchToWeeklyView(tappedIndex);
+                },
+                child: SizedBox(
+                  height: chartHeight,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _TrendChartPainter(
+                      values: trendValues,
+                      lineColor: AdminColors.primary,
+                      fillGradientStart: AdminColors.primarySoft.withValues(
+                        alpha: 0.35,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      fillGradientEnd:
+                          AdminColors.primary.withValues(alpha: 0.02),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+
+          // Label Sumbu X yang dapat diketuk
+          Row(
+            children: bulananList.asMap().entries.map((entry) {
+              final idx = entry.key;
+              final b = entry.value;
+
+              return Expanded(
+                child: InkWell(
+                  onTap: () => _switchToWeeklyView(idx),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Center(
+                      child: Text(
+                        b.label,
+                        style: GoogleFonts.poppins(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: AdminColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Tampilan 2: Grafik Garis Per Minggu untuk Bulan Terpilih
+  Widget _buildWeeklyTrendView(List<BulananTrenItem> bulananList) {
+    if (bulananList.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final currentMonthItem = bulananList[_selectedMonthIndex];
+    final weeklyResult = SkriningStatistikService.instance.hitungTrenMingguan(
+      year: currentMonthItem.year,
+      month: currentMonthItem.month,
+    );
+
+    final trendValues =
+        weeklyResult.trenMingguan.map((w) => w.count.toDouble()).toList();
+    final xLabels = weeklyResult.trenMingguan.map((w) => w.label).toList();
+    final isEmpty = weeklyResult.isEmpty;
+
+    final bool canPrev = _selectedMonthIndex > 0;
+    final bool canNext = _selectedMonthIndex < bulananList.length - 1;
+
+    return Column(
+      key: ValueKey('weekly_trend_view_${weeklyResult.year}_${weeklyResult.month}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Baris Header: Judul + Tombol Kembali "< 6 bulan" di kanan atas
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              'Tren Skrining',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AdminColors.textDark,
+              ),
+            ),
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _isWeeklyView = false;
+                });
+              },
+              borderRadius: BorderRadius.circular(AdminRadius.pill),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AdminColors.tint,
+                  borderRadius: BorderRadius.circular(AdminRadius.pill),
+                  border: Border.all(color: AdminColors.border, width: 0.9),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.arrow_back_ios_rounded,
+                      size: 10,
+                      color: AdminColors.primaryDark,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '6 bulan',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AdminColors.primaryDark,
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
 
-          if (isEmpty)
-            const SizedBox(
-              height: 90,
-              child: Center(
-                child: Text(
-                  'Belum ada data',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 12,
-                    color: AdminColors.textMuted,
-                  ),
-                ),
+        // Navigasi Bulan: Panah kiri & kanan, di tengahnya Nama Bulan + Tahun dan Subteks "N skrining, per minggu"
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Panah Kiri (Bulan Sebelumnya)
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: Icon(
+                Icons.chevron_left_rounded,
+                size: 24,
+                color: canPrev ? AdminColors.primaryDark : const Color(0xFFD4D4D4),
               ),
-            )
-          else ...[
-            // Custom Painter Chart (Tinggi diperkecil ke 90 dp)
-            SizedBox(
-              height: 90,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: _TrendChartPainter(
-                  values: trendValues,
-                  lineColor: AdminColors.primary,
-                  fillGradientStart: AdminColors.primarySoft.withValues(
-                    alpha: 0.35,
+              onPressed: canPrev
+                  ? () {
+                      setState(() {
+                        _selectedMonthIndex--;
+                      });
+                    }
+                  : null,
+            ),
+
+            // Keterangan Bulan & Jumlah Skrining
+            Expanded(
+              child: Column(
+                children: [
+                  Text(
+                    weeklyResult.namaBulan,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AdminColors.primary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  fillGradientEnd: AdminColors.primary.withValues(alpha: 0.02),
-                ),
+                  Text(
+                    '${weeklyResult.totalBulan} skrining, per minggu',
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      color: AdminColors.statusGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
 
-            // Label Sumbu X dengan Expanded rata agar tidak ada overflow
-            Row(
-              children: xLabels.map((lbl) {
-                return Expanded(
-                  child: Center(
+            // Panah Kanan (Bulan Berikutnya)
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: Icon(
+                Icons.chevron_right_rounded,
+                size: 24,
+                color: canNext ? AdminColors.primaryDark : const Color(0xFFD4D4D4),
+              ),
+              onPressed: canNext
+                  ? () {
+                      setState(() {
+                        _selectedMonthIndex++;
+                      });
+                    }
+                  : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+
+        // Konten Grafik atau Keterangan Belum Ada Skrining
+        if (isEmpty)
+          Container(
+            height: 90,
+            alignment: Alignment.center,
+            child: Text(
+              'Belum ada skrining pada bulan ini',
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: AdminColors.textMuted,
+              ),
+            ),
+          )
+        else ...[
+          SizedBox(
+            height: 90,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _TrendChartPainter(
+                values: trendValues,
+                lineColor: AdminColors.primary,
+                fillGradientStart: AdminColors.primarySoft.withValues(
+                  alpha: 0.35,
+                ),
+                fillGradientEnd: AdminColors.primary.withValues(alpha: 0.02),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          // Label Sumbu X per Minggu (M1 .. M4/M5)
+          Row(
+            children: weeklyResult.trenMingguan.map((item) {
+              return Expanded(
+                child: Center(
+                  child: Tooltip(
+                    message: '${item.startDay}-${item.endDay}: ${item.count} skrining',
                     child: Text(
-                      lbl,
+                      item.label,
                       style: GoogleFonts.poppins(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w500,
@@ -932,13 +1210,20 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                       ),
                     ),
                   ),
-                );
-              }).toList(),
-            ),
-          ],
+                ),
+              );
+            }).toList(),
+          ),
         ],
-      ),
+      ],
     );
+  }
+
+  void _switchToWeeklyView(int index) {
+    setState(() {
+      _selectedMonthIndex = index;
+      _isWeeklyView = true;
+    });
   }
 
   /// 4. MENU AKSES CEPAT (QUICK ACTIONS GRID - 5 MENU DALAM GRID 3 KOLOM)

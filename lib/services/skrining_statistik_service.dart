@@ -67,6 +67,42 @@ class BulananTrenItem {
   });
 }
 
+/// Item data mingguan untuk rincian tren per minggu pada bulan tertentu
+class MingguanTrenItem {
+  final String label; // contoh: 'M1', 'M2', 'M3', 'M4', 'M5'
+  final int mingguKe; // 1 s.d. 5
+  final int count;
+  final int startDay;
+  final int endDay;
+
+  const MingguanTrenItem({
+    required this.label,
+    required this.mingguKe,
+    required this.count,
+    required this.startDay,
+    required this.endDay,
+  });
+}
+
+/// Hasil kalkulasi tren mingguan untuk suatu bulan tertentu
+class SkriningMingguanResult {
+  final int year;
+  final int month;
+  final String namaBulan;
+  final int totalBulan;
+  final List<MingguanTrenItem> trenMingguan;
+
+  const SkriningMingguanResult({
+    required this.year,
+    required this.month,
+    required this.namaBulan,
+    required this.totalBulan,
+    required this.trenMingguan,
+  });
+
+  bool get isEmpty => totalBulan == 0;
+}
+
 /// Hasil kalkulasi statistik skrining untuk periode tertentu
 class SkriningStatistikResult {
   final int totalSkrining;
@@ -126,6 +162,11 @@ class SkriningStatistikService extends ChangeNotifier {
   List<SkriningDataModel> _items = [];
   bool _isLoading = true;
   String? _errorMessage;
+
+  static const List<String> namaBulanLengkap = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
 
   static const List<String> namaBulanSingkat = [
     'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
@@ -364,6 +405,109 @@ class SkriningStatistikService extends ChangeNotifier {
       startDate: start,
       endDate: end,
       periodeLabel: labelPeriode,
+    );
+  }
+
+  /// Menghitung statistik rincian skrining per minggu untuk suatu bulan & tahun tertentu.
+  ///
+  /// Pembagian minggu sesuai ketentuan:
+  /// - Minggu 1: tanggal 1 - 7
+  /// - Minggu 2: tanggal 8 - 14
+  /// - Minggu 3: tanggal 15 - 21
+  /// - Minggu 4: tanggal 22 - 28
+  /// - Minggu 5: tanggal 29 sampai akhir bulan (hanya jika hari dalam bulan >= 29)
+  ///
+  /// Menggunakan tanggal skrining dalam zona waktu lokal dan realtime dari Cloud Firestore.
+  /// Total skrining semua minggu pada satu bulan dijamin sama dengan angka total bulan itu.
+  SkriningMingguanResult hitungTrenMingguan({
+    required int year,
+    required int month,
+  }) {
+    // Tentukan jumlah hari dalam bulan tersebut
+    final lastDayOfMonth = DateTime(year, month + 1, 0).day;
+    final bulanLabel = '${namaBulanLengkap[month - 1]} $year';
+
+    // Filter skrining yang terjadi pada tahun dan bulan ini
+    final skriningBulanIni = _items.where((item) {
+      final tglLokal = item.tanggal.toLocal();
+      return tglLokal.year == year && tglLokal.month == month;
+    }).toList();
+
+    final List<MingguanTrenItem> mingguanList = [];
+
+    // Minggu 1: tanggal 1 - 7
+    final m1Count = skriningBulanIni.where((p) {
+      final d = p.tanggal.toLocal().day;
+      return d >= 1 && d <= 7;
+    }).length;
+    mingguanList.add(MingguanTrenItem(
+      label: 'M1',
+      mingguKe: 1,
+      count: m1Count,
+      startDay: 1,
+      endDay: 7,
+    ));
+
+    // Minggu 2: tanggal 8 - 14
+    final m2Count = skriningBulanIni.where((p) {
+      final d = p.tanggal.toLocal().day;
+      return d >= 8 && d <= 14;
+    }).length;
+    mingguanList.add(MingguanTrenItem(
+      label: 'M2',
+      mingguKe: 2,
+      count: m2Count,
+      startDay: 8,
+      endDay: 14,
+    ));
+
+    // Minggu 3: tanggal 15 - 21
+    final m3Count = skriningBulanIni.where((p) {
+      final d = p.tanggal.toLocal().day;
+      return d >= 15 && d <= 21;
+    }).length;
+    mingguanList.add(MingguanTrenItem(
+      label: 'M3',
+      mingguKe: 3,
+      count: m3Count,
+      startDay: 15,
+      endDay: 21,
+    ));
+
+    // Minggu 4: tanggal 22 - 28
+    final m4Count = skriningBulanIni.where((p) {
+      final d = p.tanggal.toLocal().day;
+      return d >= 22 && d <= 28;
+    }).length;
+    mingguanList.add(MingguanTrenItem(
+      label: 'M4',
+      mingguKe: 4,
+      count: m4Count,
+      startDay: 22,
+      endDay: 28,
+    ));
+
+    // Minggu 5: tanggal 29 sampai akhir bulan (hanya jika hari >= 29)
+    if (lastDayOfMonth >= 29) {
+      final m5Count = skriningBulanIni.where((p) {
+        final d = p.tanggal.toLocal().day;
+        return d >= 29 && d <= lastDayOfMonth;
+      }).length;
+      mingguanList.add(MingguanTrenItem(
+        label: 'M5',
+        mingguKe: 5,
+        count: m5Count,
+        startDay: 29,
+        endDay: lastDayOfMonth,
+      ));
+    }
+
+    return SkriningMingguanResult(
+      year: year,
+      month: month,
+      namaBulan: bulanLabel,
+      totalBulan: skriningBulanIni.length,
+      trenMingguan: mingguanList,
     );
   }
 

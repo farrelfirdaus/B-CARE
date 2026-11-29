@@ -1,10 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
 import '../services/auth_session.dart';
+import '../services/jadwal_kemo_service.dart';
 import '../services/preference_service.dart';
 import '../services/user_service.dart';
 import '../widgets/auth_scaffold.dart';
@@ -27,6 +29,8 @@ class _MasukScreenState extends State<MasukScreen> {
   late final TextEditingController _passwordController;
   final FocusNode _emailFocus = FocusNode();
   final FocusNode _passwordFocus = FocusNode();
+  final GlobalKey _emailKey = GlobalKey();
+  final GlobalKey _passwordKey = GlobalKey();
 
   bool _isLoading = false;
 
@@ -35,6 +39,25 @@ class _MasukScreenState extends State<MasukScreen> {
     super.initState();
     _emailController = TextEditingController();
     _passwordController = TextEditingController();
+
+    _emailFocus.addListener(() => _handleFocusChanged(_emailFocus, _emailKey));
+    _passwordFocus.addListener(() => _handleFocusChanged(_passwordFocus, _passwordKey));
+  }
+
+  void _handleFocusChanged(FocusNode node, GlobalKey key) {
+    if (node.hasFocus) {
+      Future.delayed(const Duration(milliseconds: 250), () {
+        if (!mounted) return;
+        final ctx = key.currentContext;
+        if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 250),
+            alignment: 0.1,
+          );
+        }
+      });
+    }
   }
 
   @override
@@ -129,10 +152,28 @@ class _MasukScreenState extends State<MasukScreen> {
                   PreferenceService.instance.currentUser.fullName.toLowerCase() != 'user'
               ? PreferenceService.instance.currentUser.fullName
               : null);
+      final currentUid = result.user?.uid ?? email;
+      final newSessionId =
+          'sess_${DateTime.now().millisecondsSinceEpoch}_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
+
       AuthSession.instance.login(
         role: assignedRole,
         nama: resolvedName,
+        userId: currentUid,
+        sessionId: newSessionId,
       );
+
+      // Simpan session info ke SharedPreferences
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('bcare_user_id', currentUid);
+        await prefs.setString('bcare_session_id', newSessionId);
+      } catch (_) {}
+
+      // Muat ulang jadwal kemo dan jadwalkan alarm khusus user ini
+      try {
+        JadwalKemoService.activeInstance?.reloadUserData();
+      } catch (_) {}
 
       // Arahkan sesuai role
       if (assignedRole == 'petugas') {
@@ -234,11 +275,29 @@ Future<void> _handleGoogleLogin() async {
             ? googleName
             : null;
 
+    final currentUid = authResult.user?.uid ?? googleEmail;
+    final newSessionId =
+        'sess_${DateTime.now().millisecondsSinceEpoch}_${googleEmail.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
+
     // Simpan sesi login
     AuthSession.instance.login(
       role: assignedRole,
       nama: resolvedName,
+      userId: currentUid,
+      sessionId: newSessionId,
     );
+
+    // Simpan session info ke SharedPreferences
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('bcare_user_id', currentUid);
+      await prefs.setString('bcare_session_id', newSessionId);
+    } catch (_) {}
+
+    // Muat ulang jadwal kemo dan jadwalkan alarm khusus user ini
+    try {
+      JadwalKemoService.activeInstance?.reloadUserData();
+    } catch (_) {}
 
     // Arahkan pengguna sesuai hak akses
     if (assignedRole == 'petugas') {
@@ -349,34 +408,54 @@ Future<void> _handleGoogleLogin() async {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
+    final mediaQuery = MediaQuery.of(context);
+    final screenHeight = mediaQuery.size.height;
     final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
+    final viewInsetsBottom = mediaQuery.viewInsets.bottom;
+    final isKeyboardOpen = viewInsetsBottom > 0;
+    final dynamicScrollPadding = EdgeInsets.only(bottom: viewInsetsBottom + 120);
+
+    Widget submitButton = PrimaryPillButton(
+      text: 'Masuk',
+      isLoading: _isLoading,
+      onPressed: _handleMasukClick,
+    );
 
     return AuthScaffold(
+      showBackButton: false,
+      pinnedBottomBar: submitButton,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. Header Judul & Subjudul
-          const AuthHeader(
+          AuthHeader(
             title: 'Masuk Akun',
             subtitle: 'Masuk untuk melanjutkan ke B-Care',
+            isKeyboardOpen: isKeyboardOpen,
           ),
           SizedBox(height: 28 * hScale),
 
           // 2. Field Email
           AuthTextField(
+            key: _emailKey,
             label: 'Email',
             isRequired: true,
             hintText: 'Isi Email',
             controller: _emailController,
             focusNode: _emailFocus,
             keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            scrollPadding: dynamicScrollPadding,
+            onFieldSubmitted: (_) {
+              FocusScope.of(context).requestFocus(_passwordFocus);
+            },
             prefixIcon: const Icon(Icons.mail_outline_rounded),
           ),
           SizedBox(height: 14 * hScale),
 
           // 3. Field Kata Sandi
           AuthTextField(
+            key: _passwordKey,
             label: 'Kata Sandi',
             isRequired: true,
             hintText: 'Isi Kata Sandi',
@@ -384,6 +463,7 @@ Future<void> _handleGoogleLogin() async {
             focusNode: _passwordFocus,
             isPassword: true,
             textInputAction: TextInputAction.done,
+            scrollPadding: dynamicScrollPadding,
             onFieldSubmitted: (_) => _handleMasukClick(),
             prefixIcon: const Icon(Icons.lock_outline_rounded),
           ),
@@ -406,13 +486,9 @@ Future<void> _handleGoogleLogin() async {
           ),
           SizedBox(height: 38 * hScale),
 
-          // 5. Tombol "Masuk"
-          PrimaryPillButton(
-            text: 'Masuk',
-            isLoading: _isLoading,
-            onPressed: _handleMasukClick,
-          ),
-          SizedBox(height: 16 * hScale),
+          // 5. Tombol "Masuk" (normal, saat keyboard tutup)
+          if (!isKeyboardOpen) submitButton,
+          if (!isKeyboardOpen) SizedBox(height: 16 * hScale),
 
           // 6. "atau masuk dengan"
           Center(

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -9,13 +10,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image/image.dart' as img;
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/community_firestore_service.dart';
 import '../services/preference_service.dart';
 import '../widgets/konfirmasi_keluar_dialog.dart';
 import '../widgets/pink_blob_background.dart';
 import 'bantuan_screen.dart';
 import 'edit_profil_screen.dart';
 import 'kebijakan_privasi_screen.dart';
-import 'login_screen.dart';
 import 'pengaturan_notifikasi_screen.dart';
 import 'privasi_keamanan_screen.dart';
 import 'syarat_ketentuan_screen.dart';
@@ -53,6 +54,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
   String? _adminCustomName;
   String? _adminCustomRole;
   bool _isUploadingPhoto = false;
+  bool _hasPhotoError = false;
 
   bool get _isAdmin {
     if (widget.isAdmin != null) return widget.isAdmin!;
@@ -512,6 +514,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (mounted) {
       setState(() {
         _user = PreferenceService.instance.currentUser;
+        _hasPhotoError = false;
       });
     }
   }
@@ -646,24 +649,75 @@ class _ProfilScreenState extends State<ProfilScreen> {
         imageQuality: 85,
       );
 
-      if (image != null) {
-        final path = image.path;
-        await PreferenceService.instance.updatePhoto(path);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Foto profil berhasil diperbarui',
-              style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
-            ),
-            backgroundColor: _primaryPink,
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(milliseconds: 1600),
-          ),
-        );
+      if (image == null) return;
+
+      setState(() {
+        _isUploadingPhoto = true;
+      });
+
+      final file = File(image.path);
+      String? downloadUrl;
+
+      // Upload permanen ke Firebase Storage
+      final fbUser = FirebaseAuth.instance.currentUser;
+      if (fbUser != null && Firebase.apps.isNotEmpty) {
+        try {
+          final storageRef = FirebaseStorage.instance
+              .ref()
+              .child('profile_photos/${fbUser.uid}.jpg');
+
+          final uploadTask = storageRef.putFile(
+            file,
+            SettableMetadata(contentType: 'image/jpeg'),
+          );
+          final snapshot = await uploadTask;
+          downloadUrl = await snapshot.ref.getDownloadURL();
+        } catch (e) {
+          debugPrint('[ProfilScreen] Gagal upload ke Firebase Storage: $e');
+        }
       }
+
+      final finalPhotoUrl = downloadUrl ?? image.path;
+
+      // 1. Simpan ke PreferenceService & SharedPreferences & Firestore
+      await PreferenceService.instance.updatePhoto(finalPhotoUrl);
+
+      // 2. Update photoURL di Firebase Auth
+      try {
+        if (fbUser != null && downloadUrl != null) {
+          await fbUser.updatePhotoURL(downloadUrl);
+        }
+      } catch (_) {}
+
+      // 3. Sinkronisasi avatar di komunitas Firestore (posts & comments)
+      if (fbUser != null && downloadUrl != null) {
+        CommunityFirestoreService.updateUserAvatarInCommunity(
+            fbUser.uid, downloadUrl);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isUploadingPhoto = false;
+        _hasPhotoError = false;
+        _user = PreferenceService.instance.currentUser;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Foto profil berhasil diperbarui',
+            style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+          ),
+          backgroundColor: _primaryPink,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(milliseconds: 1600),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
+      setState(() {
+        _isUploadingPhoto = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -678,8 +732,28 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   Future<void> _deletePhoto() async {
+    final fbUser = FirebaseAuth.instance.currentUser;
     await PreferenceService.instance.deletePhoto();
+    try {
+      if (fbUser != null) {
+        await fbUser.updatePhotoURL(null);
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(fbUser.uid)
+            .update({
+          'photoUrl': FieldValue.delete(),
+          'avatarUrl': FieldValue.delete(),
+        });
+        CommunityFirestoreService.updateUserAvatarInCommunity(fbUser.uid, '');
+      }
+    } catch (_) {}
+
     if (!mounted) return;
+    setState(() {
+      _hasPhotoError = false;
+      _user = PreferenceService.instance.currentUser;
+    });
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -696,19 +770,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   // ─── MODAL KONFIRMASI LOGOUT ───────────────────────────────────────────────
 
   Future<void> _showLogoutDialog() async {
-    final shouldLogout = await showKonfirmasiKeluar(context);
-    if (shouldLogout && mounted) {
-      await AuthService.logout();
-      if (!mounted) return;
-      // Navigasi ke Welcome/Login Screen dan bersihkan seluruh backstack
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(),
-        ),
-        (route) => false,
-      );
-    }
+    if (!mounted) return;
+    await konfirmasiDanKeluarAplikasi(context);
   }
 
   // ─── BUILD UTAMA ───────────────────────────────────────────────────────────
@@ -1923,21 +1986,26 @@ class _ProfilScreenState extends State<ProfilScreen> {
   // ─── WIDGET: FOTO PROFIL SECTION ───────────────────────────────────────────
 
   Widget _buildProfileAvatarSection() {
-    final photo = _user.photoUrl?.trim() ?? '';
+    final rawPhoto = _user.photoUrl?.trim() ?? '';
+    final photo = rawPhoto.contains('carmenita_lestari') ? '' : rawPhoto;
     ImageProvider? imageProvider;
 
-    if (photo.isNotEmpty) {
-      if (photo.startsWith('assets/')) {
-        imageProvider = AssetImage(photo);
-      } else if (photo.startsWith('http://') || photo.startsWith('https://')) {
+    if (photo.isNotEmpty && !_hasPhotoError) {
+      if (photo.startsWith('http://') || photo.startsWith('https://')) {
         imageProvider = NetworkImage(photo);
+      } else if (photo.startsWith('assets/')) {
+        imageProvider = AssetImage(photo);
       } else {
         final file = File(photo);
         if (file.existsSync()) {
           imageProvider = FileImage(file);
+        } else {
+          imageProvider = AssetImage(photo);
         }
       }
     }
+
+    final bool hasValidImage = imageProvider != null && !_hasPhotoError;
 
     return Center(
       child: Stack(
@@ -1964,8 +2032,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
             child: CircleAvatar(
               radius: 54,
               backgroundColor: _lightPinkBg,
-              backgroundImage: imageProvider,
-              child: imageProvider == null
+              backgroundImage: hasValidImage ? imageProvider : null,
+              onBackgroundImageError: hasValidImage
+                  ? (_, _) {
+                      if (mounted) {
+                        setState(() {
+                          _hasPhotoError = true;
+                        });
+                      }
+                    }
+                  : null,
+              child: !hasValidImage
                   ? Text(
                       _user.initials,
                       style: GoogleFonts.poppins(
@@ -2122,35 +2199,102 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
             const SizedBox(height: 14),
 
+            // Banner peringatan jika identitas belum lengkap (pengingat tanpa tombol Lengkapi)
+            if (!_user.isIdentitasLengkap) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0F3),
+                  borderRadius: BorderRadius.circular(14),
+                  border:
+                      Border.all(color: const Color(0xFFF4C6D0), width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: _primaryPink,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Lengkapi informasi pribadi terlebih dahulu',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _primaryPink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // Baris 1: Nama Pengguna
             _buildInfoRow(
               icon: Icons.person_outline_rounded,
               label: 'Nama Lengkap',
-              value: _user.fullName.isNotEmpty
-                  ? _user.fullName
-                  : 'Belum diisi',
+              value: _user.fullName,
             ),
 
             Divider(color: _lightPinkBg, height: 18, thickness: 1),
 
-            // Baris 2: Email Pengguna
+            // Baris 2: NIK
+            _buildInfoRow(
+              icon: Icons.badge_outlined,
+              label: 'NIK',
+              value: _user.nik,
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 3: Tanggal Lahir
+            _buildInfoRow(
+              icon: Icons.calendar_today_outlined,
+              label: 'Tanggal Lahir',
+              value: _user.tanggalLahir != null
+                  ? _formatTanggalDisplay(_user.tanggalLahir!)
+                  : null,
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 4: Jenis Kelamin
+            _buildInfoRow(
+              icon: Icons.wc_rounded,
+              label: 'Jenis Kelamin',
+              value: _user.jenisKelamin,
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 5: Alamat
+            _buildInfoRow(
+              icon: Icons.home_outlined,
+              label: 'Alamat',
+              value: _user.alamat,
+            ),
+
+            Divider(color: _lightPinkBg, height: 18, thickness: 1),
+
+            // Baris 6: Email Pengguna
             _buildInfoRow(
               icon: Icons.mail_outline_rounded,
               label: 'Email',
-              value: _user.email.isNotEmpty
-                  ? _user.email
-                  : 'Belum diisi',
+              value: _user.email,
             ),
 
             Divider(color: _lightPinkBg, height: 18, thickness: 1),
 
-            // Baris 3: Nomor Handphone
+            // Baris 7: Nomor Handphone
             _buildInfoRow(
               icon: Icons.phone_outlined,
               label: 'Nomor Handphone',
-              value: _user.phoneNumber.isNotEmpty
-                  ? _user.phoneNumber
-                  : 'Belum diisi',
+              value: _user.phoneNumber,
             ),
           ],
         ),
@@ -2158,12 +2302,25 @@ class _ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
+  String _formatTanggalDisplay(DateTime dt) {
+    const bulan = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = bulan[dt.month - 1];
+    return '$d $m ${dt.year}';
+  }
+
   Widget _buildInfoRow({
     required IconData icon,
     required String label,
-    required String value,
+    required String? value,
   }) {
-    return Row(
+    final bool isEmpty = value == null || value.trim().isEmpty;
+    final String displayValue = isEmpty ? '-' : value.trim();
+
+    final content = Row(
       children: [
         Container(
           width: 38,
@@ -2192,11 +2349,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ),
               const SizedBox(height: 1),
               Text(
-                value,
+                displayValue,
                 style: GoogleFonts.poppins(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
+                  fontWeight: isEmpty ? FontWeight.normal : FontWeight.w600,
+                  color: isEmpty ? Colors.grey.shade400 : Colors.black87,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -2204,7 +2361,41 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ],
           ),
         ),
+        if (isEmpty)
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: Colors.grey.shade400,
+          ),
       ],
+    );
+
+    if (isEmpty) {
+      return InkWell(
+        onTap: () async {
+          final updatedUser = await Navigator.push<UserModel>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => EditProfilScreen(user: _user),
+            ),
+          );
+          if (updatedUser != null && mounted) {
+            setState(() {
+              _user = updatedUser;
+            });
+          }
+        },
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: content,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: content,
     );
   }
 

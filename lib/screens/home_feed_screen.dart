@@ -7,14 +7,17 @@ import '../widgets/app_avatar.dart';
 import '../widgets/artikel_common.dart';
 import '../widgets/post_card.dart';
 import 'create_post_screen.dart';
+import 'laporan_komunitas_screen.dart';
 
 /// Halaman Feed Komunitas B-Care — Redesign Selaras dengan Skrining & Artikel
 class HomeFeedScreen extends StatefulWidget {
   final Widget? bottomNavigationBar;
+  final bool isAdmin;
 
   const HomeFeedScreen({
     super.key,
     this.bottomNavigationBar,
+    this.isAdmin = false,
   });
 
   @override
@@ -23,30 +26,11 @@ class HomeFeedScreen extends StatefulWidget {
 
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
   final ScrollController _scrollController = ScrollController();
-  bool _showFab = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-  }
 
   @override
   void dispose() {
-    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
-  }
-
-  /// Menampilkan FAB hanya jika kartu composer sudah terlewat (scroll turun)
-  void _onScroll() {
-    if (!_scrollController.hasClients) return;
-    final show = _scrollController.offset > 260;
-    if (show != _showFab) {
-      setState(() {
-        _showFab = show;
-      });
-    }
   }
 
   void _navigateToCreatePost() {
@@ -82,28 +66,20 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ),
         ],
       ),
-      // FAB extended: hanya muncul saat kartu composer tidak terlihat (scroll ke bawah)
-      floatingActionButton: _showFab
-          ? AnimatedSlide(
-              duration: const Duration(milliseconds: 250),
-              offset: _showFab ? Offset.zero : const Offset(0, 2),
-              child: FloatingActionButton.extended(
-                onPressed: _navigateToCreatePost,
-                backgroundColor: ArtikelColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 6,
-                icon: const Icon(Icons.edit_rounded, size: 20),
-                label: Text(
-                  'Buat Cerita',
-                  style: GoogleFonts.poppins(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            )
-          : null,
+      // FAB bulat kecil dengan ikon pensil tanpa teks untuk membuat utasan/cerita
+      floatingActionButton: Semantics(
+        label: 'Buat Cerita',
+        button: true,
+        child: FloatingActionButton(
+          onPressed: _navigateToCreatePost,
+          tooltip: 'Buat Cerita',
+          backgroundColor: ArtikelColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 4,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.edit, size: 22),
+        ),
+      ),
     );
   }
 
@@ -246,6 +222,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               child: PostCard(
                 post: post,
                 currentUserId: currentUserId,
+                isAdmin: widget.isAdmin,
               ),
             ),
           ),
@@ -277,29 +254,43 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             else
               const SizedBox(width: 40, height: 40),
 
-            // Tombol bulat kecil ikon hati di pojok kanan atas
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: ArtikelColors.tint,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: ArtikelColors.primary.withValues(alpha: 0.12),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
+            // Tombol Laporan dengan Badge (khusus admin) atau Hiasan dekoratif (user biasa)
+            if (widget.isAdmin)
+              _buildReportedButton(context, provider)
+            else
+              IgnorePointer(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: ArtikelColors.tint.withValues(alpha: 0.85),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: ArtikelColors.border,
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: ArtikelColors.primary.withValues(alpha: 0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.favorite_rounded,
-                  color: ArtikelColors.primary,
-                  size: 20,
+                  child: Center(
+                    child: Image.asset(
+                      'assets/images/pita_pink.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.favorite_rounded,
+                        color: ArtikelColors.primarySoft,
+                        size: 20,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
 
@@ -331,6 +322,90 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Tombol Akses Konten Dilaporkan dengan Badge (khusus Admin)
+  Widget _buildReportedButton(BuildContext context, PostProvider provider) {
+    final count = provider.pendingReports.length;
+
+    return Semantics(
+      label: 'Daftar Konten Dilaporkan',
+      button: true,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const LaporanKomunitasScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: ArtikelColors.tint.withValues(alpha: 0.9),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: count > 0
+                        ? const Color(0xFFD32F2F).withAlpha(120)
+                        : ArtikelColors.border,
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: ArtikelColors.primary.withValues(alpha: 0.08),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.flag_rounded,
+                    size: 20,
+                    color: count > 0
+                        ? const Color(0xFFD32F2F)
+                        : ArtikelColors.primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (count > 0)
+            Positioned(
+              right: -3,
+              top: -3,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD32F2F),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

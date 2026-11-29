@@ -243,8 +243,15 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.of(sheetContext).pop();
+                      final uid = FirebaseAuth.instance.currentUser?.uid ?? widget.email;
+                      final sessId =
+                          'sess_${DateTime.now().millisecondsSinceEpoch}_${widget.email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
                       // Tandai sesi aktif di in-memory sebelum masuk beranda
-                      AuthSession.instance.login(role: 'user');
+                      AuthSession.instance.login(
+                        role: 'user',
+                        userId: uid,
+                        sessionId: sessId,
+                      );
                       Navigator.of(context).pushAndRemoveUntil(
                         MaterialPageRoute(
                           builder: (context) => const BerandaScreen(),

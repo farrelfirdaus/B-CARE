@@ -23,7 +23,6 @@ TextStyle _pp(
   FontWeight weight = FontWeight.w400,
   Color color = _textBody,
   double height = 1.4,
-  int? maxLines,
 }) =>
     GoogleFonts.poppins(
       fontSize: size,
@@ -33,7 +32,8 @@ TextStyle _pp(
     );
 
 /// Halaman Info Lokasi Fasilitas Kesehatan (Faskes) B-Care
-/// Menggunakan OpenStreetMap dan Overpass API untuk menampilkan faskes di sekitar lokasi user.
+/// Peta dan posisi pengguna tampil lebih dahulu. Menampilkan cache (<1km, <7 hari) seketika,
+/// lalu memperbarui otomatis dari Overpass / Nominatim / Geoapify di latar belakang.
 class FaskesScreen extends StatefulWidget {
   final FaskesService? faskesService;
   final List<FaskesModel>? initialFaskesList;
@@ -50,8 +50,14 @@ class FaskesScreen extends StatefulWidget {
   State<FaskesScreen> createState() => _FaskesScreenState();
 }
 
-// ─── Error-type enum untuk tampilan pesan berbeda ─────────────────────────────
-enum _FaskesError { gpsOff, permissionDenied, permissionForever, noInternet, serverError, none }
+enum _LocationErrorType {
+  none,
+  gpsOff,
+  permissionDenied,
+  permissionForever,
+  timeout,
+  general,
+}
 
 class _FaskesScreenState extends State<FaskesScreen>
     with SingleTickerProviderStateMixin {
@@ -59,17 +65,26 @@ class _FaskesScreenState extends State<FaskesScreen>
   final MapController _mapController = MapController();
   final ScrollController _scrollController = ScrollController();
 
-  // Animasi denyut loading
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnim;
 
-  bool _isLoading = true;
-  String? _errorMessage;
-  _FaskesError _errorType = _FaskesError.none;
+  // State Lokasi GPS
+  bool _isLocating = true;
+  String? _locationErrorMessage;
+  _LocationErrorType _locationErrorType = _LocationErrorType.none;
   Position? _userPosition;
+
+  // State Status Faskes & Chip
+  bool _isSearchingFaskes = false;
+  bool _isUpdatingChipVisible = false;
+  bool _isCacheChipVisible = false;
+  String? _faskesErrorMessage;
   List<FaskesModel> _faskesList = [];
-  double _currentRadiusMeter = 5000;
+  final double _currentRadiusMeter = 5000;
   int? _highlightedIndex;
+
+  // Penanda request untuk membatalkan/mengabaikan hasil request lama
+  int _activeRequestId = 0;
 
   // Filter chip
   String _filterType = 'Semua';
@@ -90,95 +105,179 @@ class _FaskesScreenState extends State<FaskesScreen>
     if (widget.initialFaskesList != null && widget.initialUserPosition != null) {
       _userPosition = widget.initialUserPosition;
       _faskesList = widget.initialFaskesList!;
-      _isLoading = false;
+      _isLocating = false;
+      _isSearchingFaskes = false;
     } else {
-      _loadData();
+      _initLocationAndFaskes();
     }
   }
 
   @override
   void dispose() {
+    _activeRequestId++;
     _pulseController.dispose();
     _scrollController.dispose();
     _mapController.dispose();
     super.dispose();
   }
 
-  // ─── Load Data ──────────────────────────────────────────────────────────────
+  // ─── Tahap 1: Ambil Lokasi GPS & Tampilkan Cache (Jika Ada) ────────────────
 
-  /// Memuat lokasi user dan faskes terdekat
-  Future<void> _loadData({double? newRadiusMeter}) async {
+  Future<void> _initLocationAndFaskes() async {
+    if (!mounted) return;
     setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _errorType = _FaskesError.none;
-      if (newRadiusMeter != null) {
-        _currentRadiusMeter = newRadiusMeter;
-        // Reset userPosition agar bisa refresh
-        _userPosition = null;
-      }
+      _isLocating = true;
+      _locationErrorMessage = null;
+      _locationErrorType = _LocationErrorType.none;
+      _faskesErrorMessage = null;
+      _isUpdatingChipVisible = false;
+      _isCacheChipVisible = false;
     });
 
     try {
-      // 1. Ambil lokasi user
-      Position position;
-      if (_userPosition != null) {
-        position = _userPosition!;
-      } else {
-        debugPrint('[FASKES] Mengambil lokasi GPS user...');
-        position = await _service.getUserLocation();
-        if (mounted) _userPosition = position;
-        debugPrint('[FASKES] Lokasi diperoleh: ${position.latitude}, ${position.longitude}');
-      }
+      debugPrint('[FaskesService] Mengambil lokasi GPS user...');
+      final position = await _service.getUserLocation();
+      if (!mounted) return;
 
-      // 2. Ambil faskes dari Overpass API
-      debugPrint('[FASKES] Memulai pencarian faskes dalam radius ${_currentRadiusMeter}m...');
-      final results = await _service.getNearbyFaskes(
+      // 1. Cek cache SharedPreferences (< 1 km & < 7 hari)
+      final cachedResult = await _service.getCachedFaskes(
         position.latitude,
         position.longitude,
-        radiusMeter: _currentRadiusMeter,
       );
-      debugPrint('[FASKES] Ditemukan ${results.length} faskes.');
 
-      if (mounted) {
-        setState(() {
-          _faskesList = results;
-          _isLoading = false;
-          _filterType = 'Semua';
-        });
+      if (!mounted) return;
 
-        // Pindahkan center peta ke lokasi user
+      setState(() {
+        _userPosition = position;
+        _isLocating = false;
+        if (cachedResult != null && cachedResult.data.isNotEmpty) {
+          _faskesList = cachedResult.data;
+          _isUpdatingChipVisible = true; // Menampilkan chip "Memperbarui..."
+          _isCacheChipVisible = false;
+        } else {
+          _isSearchingFaskes = true;
+        }
+      });
+
+      // Pindahkan peta ke posisi user
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         try {
           _mapController.move(
             LatLng(position.latitude, position.longitude),
             14.0,
           );
         } catch (_) {}
-      }
+      });
+
+      // 2. Di latar belakang, lakukan pencarian online otomatis
+      _searchFaskesForPosition(position);
+    } on LocationDisabledException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLocating = false;
+        _locationErrorMessage = e.message;
+        _locationErrorType = _LocationErrorType.gpsOff;
+      });
+    } on LocationPermissionDeniedException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLocating = false;
+        _locationErrorMessage = e.message;
+        _locationErrorType = _LocationErrorType.permissionDenied;
+      });
+    } on LocationPermissionPermanentlyDeniedException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLocating = false;
+        _locationErrorMessage = e.message;
+        _locationErrorType = _LocationErrorType.permissionForever;
+      });
+    } on LocationTimeoutException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLocating = false;
+        _locationErrorMessage = e.message;
+        _locationErrorType = _LocationErrorType.timeout;
+      });
     } catch (e) {
-      debugPrint('[FASKES] Error: $e');
-      if (mounted) {
-        final message = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
-        setState(() {
-          _isLoading = false;
-          _errorMessage = message;
-          _errorType = _classifyError(message);
-        });
-      }
+      if (!mounted) return;
+      final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      setState(() {
+        _isLocating = false;
+        _locationErrorMessage = msg;
+        _locationErrorType = _LocationErrorType.general;
+      });
     }
   }
 
-  _FaskesError _classifyError(String msg) {
-    final m = msg.toLowerCase();
-    if (m.contains('gps') || m.contains('layanan lokasi')) return _FaskesError.gpsOff;
-    if (m.contains('permanen') || m.contains('permanently')) return _FaskesError.permissionForever;
-    if (m.contains('izin') || m.contains('permission') || m.contains('ditolak')) return _FaskesError.permissionDenied;
-    if (m.contains('internet') || m.contains('koneksi') || m.contains('socket')) return _FaskesError.noInternet;
-    if (m.contains('server') || m.contains('timeout') || m.contains('overpass')) return _FaskesError.serverError;
-    return _FaskesError.none;
+  // ─── Tahap 2: Pencarian Online Multi-Sumber di Latar Belakang ───────────────
+
+  Future<void> _searchFaskesForPosition(Position position) async {
+    final int currentRequestId = ++_activeRequestId;
+
+    if (!mounted) return;
+    setState(() {
+      _isSearchingFaskes = true;
+      _faskesErrorMessage = null;
+      if (_faskesList.isNotEmpty) {
+        _isUpdatingChipVisible = true;
+        _isCacheChipVisible = false;
+      }
+    });
+
+    try {
+      debugPrint('[FaskesService] Memulai pencarian faskes online...');
+      final result = await _service.getNearbyFaskes(
+        position.latitude,
+        position.longitude,
+      );
+
+      if (!mounted || currentRequestId != _activeRequestId) return;
+
+      setState(() {
+        _isSearchingFaskes = false;
+        _isUpdatingChipVisible = false;
+
+        if (result.isSuccess) {
+          _faskesList = result.data;
+          _isCacheChipVisible = false;
+          _filterType = 'Semua';
+          debugPrint('[FaskesService] Tampilan diperbarui dari sumber: ${result.source.name.toUpperCase()} (${result.data.length} faskes)');
+        } else if (result.isOffline) {
+          // Semua sumber online gagal, tetapi cache ada
+          _faskesList = result.data;
+          _isCacheChipVisible = true; // Chip "Data tersimpan, mungkin belum terbaru"
+          debugPrint('[FaskesService] Memakai data cache (${result.data.length} faskes)');
+        } else if (result.isFailure) {
+          // Cache kosong dan semua sumber gagal
+          if (_faskesList.isEmpty) {
+            _faskesErrorMessage = 'Gagal memuat data faskes. Periksa koneksi internet.';
+          } else {
+            _isCacheChipVisible = true;
+          }
+          debugPrint('[FaskesService] Pencarian online gagal: ${result.errorMessage}');
+        } else {
+          // Hasil kosong
+          _faskesList = [];
+        }
+      });
+    } catch (e) {
+      if (!mounted || currentRequestId != _activeRequestId) return;
+      setState(() {
+        _isSearchingFaskes = false;
+        _isUpdatingChipVisible = false;
+        if (_faskesList.isEmpty) {
+          _faskesErrorMessage = 'Gagal memuat data faskes. Periksa koneksi internet.';
+        } else {
+          _isCacheChipVisible = true;
+        }
+      });
+      debugPrint('[FaskesService] Error pencarian: $e');
+    }
   }
 
-  // ─── Helper Actions ──────────────────────────────────────────────────────────
+  // ─── Actions: Buka di Google Maps & Telepon ─────────────────────────────────
 
   Future<void> _hubungiFaskes(BuildContext context, String phoneNumber) async {
     final cleanedNumber = phoneNumber.replaceAll(RegExp(r'[^\d+]'), '');
@@ -210,14 +309,14 @@ class _FaskesScreenState extends State<FaskesScreen>
         await launchUrl(mapUri, mode: LaunchMode.externalApplication);
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Tidak dapat membuka aplikasi peta'),
+          content: Text('Tidak dapat membuka aplikasi Google Maps'),
           backgroundColor: _primary,
         ));
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Gagal membuka tautan peta'),
+          content: Text('Gagal membuka Google Maps'),
           backgroundColor: _primary,
         ));
       }
@@ -256,7 +355,6 @@ class _FaskesScreenState extends State<FaskesScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Handle bar
                 Center(
                   child: Container(
                     width: 44,
@@ -322,8 +420,13 @@ class _FaskesScreenState extends State<FaskesScreen>
                           _bukaDiMaps(faskes.latitude, faskes.longitude);
                         },
                         icon: const Icon(Icons.map_outlined, size: 18),
-                        label: Text('Buka di Maps',
-                            style: _pp(13, weight: FontWeight.w700, color: Colors.white)),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Buka di Google Maps',
+                            style: _pp(13, weight: FontWeight.w700, color: Colors.white),
+                          ),
+                        ),
                       ),
                     ),
                     if (hasPhone) ...[
@@ -354,7 +457,8 @@ class _FaskesScreenState extends State<FaskesScreen>
     );
   }
 
-  // ─── Filter logic ─────────────────────────────────────────────────────────
+  // ─── Filter Logic ─────────────────────────────────────────────────────────
+
   List<FaskesModel> get _filteredList {
     if (_filterType == 'Semua') return _faskesList;
     return _faskesList
@@ -362,7 +466,12 @@ class _FaskesScreenState extends State<FaskesScreen>
         .toList();
   }
 
-  // ─── Build ────────────────────────────────────────────────────────────────
+  bool _hasMultipleTypes() {
+    final types = _faskesList.map((f) => f.tipeLayanan).toSet();
+    return types.length > 1;
+  }
+
+  // ─── Build Method ─────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +490,6 @@ class _FaskesScreenState extends State<FaskesScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Tombol Back
                     InkWell(
                       onTap: () => Navigator.maybePop(context),
                       borderRadius: BorderRadius.circular(20),
@@ -419,7 +527,7 @@ class _FaskesScreenState extends State<FaskesScreen>
                       style: _pp(13.5,
                           weight: FontWeight.w500, color: _textMuted),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                   ],
                 ),
               ),
@@ -434,223 +542,341 @@ class _FaskesScreenState extends State<FaskesScreen>
   }
 
   Widget _buildBody() {
-    if (_isLoading) return _buildLoadingState();
-    if (_errorMessage != null) return _buildErrorState();
+    if (_isLocating) {
+      return _buildLocationLoadingState();
+    }
+
+    if (_userPosition == null && _locationErrorMessage != null) {
+      return _buildLocationErrorState();
+    }
 
     return RefreshIndicator(
-      onRefresh: () => _loadData(),
+      onRefresh: () async {
+        if (_userPosition != null) {
+          await _searchFaskesForPosition(_userPosition!);
+        } else {
+          await _initLocationAndFaskes();
+        }
+      },
       color: _primary,
       child: Column(
         children: [
-          // Peta
+          // Peta (selalu tampil dan interaktif)
           _buildMapSection(),
-          // Filter chip (jika ada > 1 tipe layanan)
+
+          // Chip "Memperbarui..." (saat sinkronisasi online berjalan dengan data cache sudah tampil)
+          if (_isUpdatingChipVisible) _buildUpdatingChip(),
+
+          // Chip "Data tersimpan, mungkin belum terbaru" (saat semua sumber online gagal)
+          if (_isCacheChipVisible) _buildCacheWarningChip(),
+
+          // Filter chips (jika ada > 1 jenis faskes)
           if (_hasMultipleTypes()) _buildFilterChips(),
-          // List faskes
-          Expanded(
-            child: _filteredList.isEmpty
-                ? _buildEmptyState()
-                : _buildListSection(),
+
+          // Konten bawah peta: Jarak > 100km / Error / Kosong / Hasil list
+          Expanded(child: _buildBottomContentSection()),
+        ],
+      ),
+    );
+  }
+
+  // ─── Chips Status ─────────────────────────────────────────────────────────
+
+  Widget _buildUpdatingChip() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE3F2FD),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF90CAF9)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Color(0xFF1976D2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'Memperbarui...',
+            style: _pp(11.5, weight: FontWeight.w600, color: const Color(0xFF1976D2)),
           ),
         ],
       ),
     );
   }
 
-  bool _hasMultipleTypes() {
-    final types = _faskesList.map((f) => f.tipeLayanan).toSet();
-    return types.length > 1;
-  }
-
-  // ─── State: Loading ───────────────────────────────────────────────────────
-
-  Widget _buildLoadingState() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+  Widget _buildCacheWarningChip() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFFCC80)),
+      ),
+      child: Row(
         children: [
-          ScaleTransition(
-            scale: _pulseAnim,
-            child: Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                color: _tint,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: _primary.withValues(alpha: 0.15),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
+          const Icon(Icons.history_rounded, size: 16, color: Color(0xFFE65100)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Data tersimpan, mungkin belum terbaru',
+              style: _pp(11.5, weight: FontWeight.w600, color: const Color(0xFFE65100)),
+            ),
+          ),
+          InkWell(
+            onTap: () {
+              if (_userPosition != null) {
+                _searchFaskesForPosition(_userPosition!);
+              }
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.refresh_rounded, size: 14, color: Color(0xFFE65100)),
+                  const SizedBox(width: 3),
+                  Text(
+                    'Muat ulang',
+                    style: _pp(11.5, weight: FontWeight.w700, color: const Color(0xFFE65100)),
                   ),
                 ],
               ),
-              child: const Center(
-                child: Icon(Icons.location_on_rounded,
-                    size: 44, color: _primary),
-              ),
             ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Mencari fasilitas kesehatan terdekat...',
-            style: _pp(15,
-                weight: FontWeight.w700, color: _textTitle),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Mengakses GPS & OpenStreetMap',
-            style: _pp(13, color: _textMuted),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 28),
-          // Langkah progres visual
-          _buildLoadingStep(
-            Icons.gps_fixed_rounded,
-            'Mengambil lokasimu',
-          ),
-          const SizedBox(height: 10),
-          _buildLoadingStep(
-            Icons.local_hospital_rounded,
-            'Mencari faskes di sekitar',
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLoadingStep(IconData icon, String label) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: _tint,
-            shape: BoxShape.circle,
-            border: Border.all(color: _border),
-          ),
-          child: Icon(icon, size: 18, color: _primary),
-        ),
-        const SizedBox(width: 10),
-        Text(label, style: _pp(13, weight: FontWeight.w500, color: _textBody)),
-      ],
-    );
-  }
+  // ─── Konten Bawah Peta ────────────────────────────────────────────────────
 
-  // ─── State: Error ─────────────────────────────────────────────────────────
-
-  Widget _buildErrorState() {
-    // Konfigurasi per jenis error
-    late final IconData icon;
-    late final String title;
-    late final String desc;
-    late final String actionLabel;
-    late final VoidCallback action;
-
-    switch (_errorType) {
-      case _FaskesError.gpsOff:
-        icon = Icons.gps_off_rounded;
-        title = 'GPS Tidak Aktif';
-        desc =
-            'Layanan lokasi (GPS) tidak aktif. Aktifkan GPS pada perangkat Anda agar kami dapat menemukan faskes terdekat.';
-        actionLabel = 'Aktifkan GPS';
-        action = () => Geolocator.openLocationSettings();
-        break;
-      case _FaskesError.permissionDenied:
-        icon = Icons.location_off_rounded;
-        title = 'Izin Lokasi Ditolak';
-        desc =
-            'Aplikasi membutuhkan izin lokasi untuk menemukan faskes di sekitar Anda. Ketuk tombol di bawah untuk mengizinkan.';
-        actionLabel = 'Beri Izin';
-        action = () => _loadData();
-        break;
-      case _FaskesError.permissionForever:
-        icon = Icons.location_disabled_rounded;
-        title = 'Izin Lokasi Ditolak Permanen';
-        desc =
-            'Izin lokasi ditolak secara permanen. Buka Pengaturan aplikasi untuk mengaktifkan izin lokasi secara manual.';
-        actionLabel = 'Buka Pengaturan';
-        action = () => Geolocator.openAppSettings();
-        break;
-      case _FaskesError.noInternet:
-        icon = Icons.wifi_off_rounded;
-        title = 'Tidak Ada Koneksi Internet';
-        desc =
-            'Pastikan perangkat terhubung ke jaringan internet, lalu coba lagi.';
-        actionLabel = 'Coba Lagi';
-        action = () => _loadData();
-        break;
-      case _FaskesError.serverError:
-        icon = Icons.cloud_off_rounded;
-        title = 'Server Tidak Merespons';
-        desc =
-            'Server data faskes sedang sibuk atau timeout. Silakan coba beberapa saat lagi.';
-        actionLabel = 'Coba Lagi';
-        action = () => _loadData();
-        break;
-      default:
-        icon = Icons.error_outline_rounded;
-        title = 'Gagal Memuat Lokasi & Faskes';
-        desc = _errorMessage ??
-            'Tidak dapat mengakses lokasi. Pastikan GPS aktif dan izin lokasi diberikan.';
-        actionLabel = 'Coba Lagi';
-        action = () => _loadData();
-    }
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: _tint,
-                shape: BoxShape.circle,
-                border: Border.all(color: _border, width: 1.5),
+  Widget _buildBottomContentSection() {
+    // 1. Jika faskes terdekat > 100 KM
+    if (_faskesList.isNotEmpty && (_faskesList.first.jarakKm ?? 0) > 100.0) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _tint,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _border),
+                ),
+                child: const Icon(Icons.location_off_rounded,
+                    size: 32, color: _primary),
               ),
-              child: Icon(icon, size: 48, color: _primary),
-            ),
-            const SizedBox(height: 20),
-            Text(title,
+              const SizedBox(height: 10),
+              Text(
+                'Belum ada data faskes untuk area Anda',
+                style: _pp(15, weight: FontWeight.w700, color: _textTitle),
                 textAlign: TextAlign.center,
-                style:
-                    _pp(18, weight: FontWeight.w700, color: _textTitle)),
-            const SizedBox(height: 10),
-            Text(desc,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Fasilitas kesehatan terdekat berada lebih dari 100 KM dari lokasi Anda saat ini.',
+                style: _pp(12.5, color: _textMuted, height: 1.4),
                 textAlign: TextAlign.center,
-                style: _pp(13.5, color: _textMuted, height: 1.5)),
-            const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primary,
                   foregroundColor: Colors.white,
                   shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                   elevation: 0,
                 ),
-                onPressed: action,
-                child: Text(
-                  actionLabel,
-                  style: _pp(15, weight: FontWeight.w700, color: Colors.white),
+                onPressed: () {
+                  if (_userPosition != null) {
+                    _searchFaskesForPosition(_userPosition!);
+                  } else {
+                    _initLocationAndFaskes();
+                  }
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text('Muat ulang',
+                    style:
+                        _pp(13, weight: FontWeight.w700, color: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 2. Sedang mencari faskes dan belum ada list faskes
+    if (_isSearchingFaskes && _faskesList.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 32,
+                height: 32,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: _primary,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 14),
+              Text(
+                'Mencari fasilitas kesehatan terdekat...',
+                style: _pp(14, weight: FontWeight.w600, color: _textTitle),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Peta di atas sudah dapat digunakan.',
+                style: _pp(12, color: _textMuted),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    }
+
+    // 3. Pesan "Periksa koneksi internet" HANYA jika cache kosong dan semua sumber gagal
+    if (_faskesErrorMessage != null && _faskesList.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _tint,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _border),
+                ),
+                child: const Icon(Icons.wifi_off_rounded,
+                    size: 32, color: _primary),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Gagal Memuat Data Faskes',
+                style: _pp(15, weight: FontWeight.w700, color: _textTitle),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Periksa koneksi internet Anda untuk memuat data faskes.',
+                style: _pp(12.5, color: _textMuted, height: 1.4),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _primary,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                  elevation: 0,
+                ),
+                onPressed: () {
+                  if (_userPosition != null) {
+                    _searchFaskesForPosition(_userPosition!);
+                  } else {
+                    _initLocationAndFaskes();
+                  }
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text('Coba Lagi',
+                    style:
+                        _pp(13, weight: FontWeight.w700, color: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 4. Hasil kosong
+    if (_faskesList.isEmpty && !_isSearchingFaskes) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _tint,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _border),
+                ),
+                child: const Icon(Icons.search_off_rounded,
+                    size: 32, color: _primary),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Tidak ada faskes ditemukan di sekitar Anda',
+                style: _pp(15, weight: FontWeight.w700, color: _textTitle),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tidak ada fasilitas kesehatan ditemukan dalam radius hingga ${(_currentRadiusMeter / 1000).toStringAsFixed(0)} KM.',
+                style: _pp(12.5, color: _textMuted, height: 1.4),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _primary,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                  elevation: 0,
+                ),
+                onPressed: () {
+                  if (_userPosition != null) {
+                    _searchFaskesForPosition(_userPosition!);
+                  } else {
+                    _initLocationAndFaskes();
+                  }
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text('Muat ulang',
+                    style:
+                        _pp(13, weight: FontWeight.w700, color: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 5. Tampilkan daftar faskes
+    return _buildListSection();
   }
 
-  // ─── Peta ─────────────────────────────────────────────────────────────────
+  // ─── Peta (FlutterMap) ────────────────────────────────────────────────────
 
   Widget _buildMapSection() {
-    final double mapHeight = MediaQuery.of(context).size.height * 0.36;
+    final double mapHeight = MediaQuery.of(context).size.height * 0.35;
     final LatLng userLatLng = _userPosition != null
         ? LatLng(_userPosition!.latitude, _userPosition!.longitude)
         : const LatLng(-8.1724, 113.7007);
@@ -685,42 +911,43 @@ class _FaskesScreenState extends State<FaskesScreen>
                 TileLayer(
                   urlTemplate:
                       'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.b_care',
+                  userAgentPackageName: 'com.bcare.app',
                 ),
                 MarkerLayer(
                   markers: [
-                    // Marker Lokasi User (biru)
-                    Marker(
-                      point: userLatLng,
-                      width: 46,
-                      height: 46,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: 0.22),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF1E88E5),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black26,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
+                    // Marker Lokasi User
+                    if (_userPosition != null)
+                      Marker(
+                        point: userLatLng,
+                        width: 46,
+                        height: 46,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.blue.withValues(alpha: 0.22),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF1E88E5),
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(Icons.my_location,
+                                  color: Colors.white, size: 18),
                             ),
-                            child: const Icon(Icons.my_location,
-                                color: Colors.white, size: 18),
                           ),
                         ),
                       ),
-                    ),
 
-                    // Marker Faskes (pink + ikon plus)
+                    // Marker Faskes
                     ..._faskesList.map((faskes) {
                       return Marker(
                         point: LatLng(faskes.latitude, faskes.longitude),
@@ -749,7 +976,6 @@ class _FaskesScreenState extends State<FaskesScreen>
                     }),
                   ],
                 ),
-                // Atribusi OSM (legal requirement)
                 const RichAttributionWidget(
                   attributions: [
                     TextSourceAttribution('OpenStreetMap contributors'),
@@ -791,7 +1017,48 @@ class _FaskesScreenState extends State<FaskesScreen>
               ),
             ),
 
-            // Tombol lokasiku (kanan bawah)
+            // Chip "Mencari faskes..." saat belum ada data sama sekali
+            if (_isSearchingFaskes && _faskesList.isEmpty)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.96),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _border),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 4,
+                          offset: Offset(0, 2)),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _primary,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Mencari faskes...',
+                        style: _pp(11,
+                            weight: FontWeight.w600, color: _primary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            // Tombol "Lokasiku"
             Positioned(
               bottom: 36,
               right: 10,
@@ -834,13 +1101,13 @@ class _FaskesScreenState extends State<FaskesScreen>
   Widget _buildFilterChips() {
     final types = ['Semua', ..._faskesList.map((f) => f.tipeLayanan).toSet()];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: SizedBox(
         height: 36,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: types.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          separatorBuilder: (context, index) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
             final isActive = _filterType == types[i];
             return GestureDetector(
@@ -886,14 +1153,14 @@ class _FaskesScreenState extends State<FaskesScreen>
     return ListView.builder(
       controller: _scrollController,
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
-      itemCount: list.length + 1, // +1 untuk catatan di bawah
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      itemCount: list.length + 1,
       itemBuilder: (context, index) {
         if (index == list.length) {
           return Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 8, bottom: 12),
             child: Text(
-              '* Data faskes bersumber dari OpenStreetMap dan mungkin tidak selalu lengkap.',
+              '* Data fasilitas kesehatan bersumber dari OpenStreetMap.',
               style: _pp(11.5, color: _textMuted),
               textAlign: TextAlign.center,
             ),
@@ -903,67 +1170,6 @@ class _FaskesScreenState extends State<FaskesScreen>
         final isHighlighted = _highlightedIndex == index;
         return _buildFaskesCard(faskes, isHighlighted, index);
       },
-    );
-  }
-
-  // ─── State: Empty ─────────────────────────────────────────────────────────
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: _tint,
-                shape: BoxShape.circle,
-                border: Border.all(color: _border),
-              ),
-              child: const Icon(Icons.search_off_rounded,
-                  size: 44, color: _primary),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'Tidak ditemukan fasilitas kesehatan\ndalam radius ${(_currentRadiusMeter / 1000).toStringAsFixed(0)} KM',
-              textAlign: TextAlign.center,
-              style: _pp(16, weight: FontWeight.w700, color: _textTitle),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Coba perbesar jangkauan radius pencarian untuk melihat fasilitas di area sekitar.',
-              textAlign: TextAlign.center,
-              style: _pp(13, color: _textMuted, height: 1.5),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primary,
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  elevation: 0,
-                ),
-                onPressed: () {
-                  final double nextRadius =
-                      _currentRadiusMeter >= 10000 ? 15000 : 10000;
-                  _loadData(newRadiusMeter: nextRadius);
-                },
-                icon: const Icon(Icons.zoom_out_map_rounded, size: 18),
-                label: Text(
-                  'Perbesar ke ${_currentRadiusMeter >= 10000 ? 15 : 10} KM',
-                  style:
-                      _pp(14, weight: FontWeight.w700, color: Colors.white),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -985,7 +1191,7 @@ class _FaskesScreenState extends State<FaskesScreen>
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
-        margin: const EdgeInsets.only(bottom: 14),
+        margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -1007,11 +1213,9 @@ class _FaskesScreenState extends State<FaskesScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Baris atas: ikon + nama + badge tipe ──────────────────
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Ikon jenis faskes
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
@@ -1054,11 +1258,11 @@ class _FaskesScreenState extends State<FaskesScreen>
                 ],
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               const Divider(color: Color(0xFFF5E5E9), height: 1),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-              // ── Alamat ───────────────────────────────────────────────
+              // Alamat
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1076,13 +1280,13 @@ class _FaskesScreenState extends State<FaskesScreen>
                 ],
               ),
 
-              // ── Telepon (opsional) ────────────────────────────────────
+              // Telepon (opsional)
               if (hasPhone) ...[
                 const SizedBox(height: 6),
                 Row(
                   children: [
                     const Icon(Icons.phone_outlined,
-                        size: 16, color: _primary),
+                      size: 16, color: _primary),
                     const SizedBox(width: 6),
                     Text(faskes.telepon,
                         style: _pp(12.5, color: _textMuted)),
@@ -1090,9 +1294,9 @@ class _FaskesScreenState extends State<FaskesScreen>
                 ),
               ],
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // ── Tombol Aksi ───────────────────────────────────────────
+              // Tombol Aksi: Buka di Google Maps & Telepon
               Row(
                 children: [
                   Expanded(
@@ -1106,9 +1310,14 @@ class _FaskesScreenState extends State<FaskesScreen>
                       onPressed: () =>
                           _bukaDiMaps(faskes.latitude, faskes.longitude),
                       icon: const Icon(Icons.map_outlined, size: 16),
-                      label: Text('Rute',
-                          style: _pp(12.5,
-                              weight: FontWeight.w700, color: _primary)),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Buka di Google Maps',
+                          style: _pp(12,
+                              weight: FontWeight.w700, color: _primary),
+                        ),
+                      ),
                     ),
                   ),
                   if (hasPhone) ...[
@@ -1137,6 +1346,212 @@ class _FaskesScreenState extends State<FaskesScreen>
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Loading Awal Lokasi GPS ───────────────────────────────────────────────
+
+  Widget _buildLocationLoadingState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ScaleTransition(
+            scale: _pulseAnim,
+            child: Container(
+              width: 90,
+              height: 90,
+              decoration: BoxDecoration(
+                color: _tint,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: _primary.withValues(alpha: 0.15),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Icon(Icons.location_on_rounded,
+                    size: 44, color: _primary),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Mencari fasilitas kesehatan terdekat...',
+            style: _pp(15, weight: FontWeight.w700, color: _textTitle),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Mengakses GPS & OpenStreetMap',
+            style: _pp(13, color: _textMuted),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          _buildLoadingStep(
+            Icons.gps_fixed_rounded,
+            'Mengambil lokasimu',
+          ),
+          const SizedBox(height: 10),
+          _buildLoadingStep(
+            Icons.local_hospital_rounded,
+            'Mencari faskes di sekitar',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingStep(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: _tint,
+            shape: BoxShape.circle,
+            border: Border.all(color: _border),
+          ),
+          child: Icon(icon, size: 18, color: _primary),
+        ),
+        const SizedBox(width: 10),
+        Text(label, style: _pp(13, weight: FontWeight.w500, color: _textBody)),
+      ],
+    );
+  }
+
+  // ─── State: Error Lokasi GPS ───────────────────────────────────────────────
+
+  Widget _buildLocationErrorState() {
+    late final IconData icon;
+    late final String title;
+    late final String desc;
+    VoidCallback? settingsAction;
+    String? settingsLabel;
+
+    switch (_locationErrorType) {
+      case _LocationErrorType.gpsOff:
+        icon = Icons.gps_off_rounded;
+        title = 'GPS Tidak Aktif';
+        desc =
+            'Layanan lokasi (GPS) tidak aktif. Pastikan GPS aktif pada perangkat Anda agar kami dapat menampilkan faskes terdekat.';
+        settingsLabel = 'Buka Pengaturan Lokasi';
+        settingsAction = () => Geolocator.openLocationSettings();
+        break;
+      case _LocationErrorType.permissionDenied:
+        icon = Icons.location_off_rounded;
+        title = 'Izin Lokasi Ditolak';
+        desc =
+            'Aplikasi membutuhkan izin lokasi untuk menampilkan fasilitas kesehatan di sekitar Anda.';
+        break;
+      case _LocationErrorType.permissionForever:
+        icon = Icons.location_disabled_rounded;
+        title = 'Izin Lokasi Ditolak Permanen';
+        desc =
+            'Izin lokasi ditolak secara permanen. Buka pengaturan aplikasi untuk mengizinkan akses lokasi secara manual.';
+        settingsLabel = 'Buka Pengaturan Aplikasi';
+        settingsAction = () => Geolocator.openAppSettings();
+        break;
+      case _LocationErrorType.timeout:
+        icon = Icons.timer_off_rounded;
+        title = 'Waktu Perolehan Lokasi Habis';
+        desc =
+            'Gagal mendapatkan posisi lokasi saat ini. Pastikan sinyal GPS memadai lalu coba lagi.';
+        break;
+      default:
+        icon = Icons.error_outline_rounded;
+        title = 'Gagal Mengakses Lokasi';
+        desc = _locationErrorMessage ??
+            'Tidak dapat mengakses lokasi. Pastikan GPS aktif dan izin lokasi diberikan.';
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: _tint,
+                shape: BoxShape.circle,
+                border: Border.all(color: _border, width: 1.5),
+              ),
+              child: Icon(icon, size: 48, color: _primary),
+            ),
+            const SizedBox(height: 18),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: _pp(18, weight: FontWeight.w700, color: _textTitle)),
+            const SizedBox(height: 8),
+            Text(desc,
+                textAlign: TextAlign.center,
+                style: _pp(13, color: _textMuted, height: 1.45)),
+            const SizedBox(height: 24),
+            if (settingsAction != null && settingsLabel != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primary,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    elevation: 0,
+                  ),
+                  onPressed: settingsAction,
+                  child: Text(
+                    settingsLabel,
+                    style:
+                        _pp(14, weight: FontWeight.w700, color: Colors.white),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _primary,
+                    side: const BorderSide(color: _primary, width: 1.5),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  onPressed: _initLocationAndFaskes,
+                  child: Text(
+                    'Coba Lagi',
+                    style: _pp(14, weight: FontWeight.w700, color: _primary),
+                  ),
+                ),
+              ),
+            ] else ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primary,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    elevation: 0,
+                  ),
+                  onPressed: _initLocationAndFaskes,
+                  child: Text(
+                    'Coba Lagi',
+                    style:
+                        _pp(14, weight: FontWeight.w700, color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -1180,7 +1595,7 @@ class _FaskesScreenState extends State<FaskesScreen>
       return Icons.local_hospital_rounded;
     } else if (t.contains('klinik') || t.contains('clinic')) {
       return Icons.medical_services_rounded;
-    } else if (t.contains('puskesmas')) {
+    } else if (t.contains('puskesmas') || t.contains('dokter') || t.contains('doctor')) {
       return Icons.health_and_safety_rounded;
     }
     return Icons.local_hospital_outlined;

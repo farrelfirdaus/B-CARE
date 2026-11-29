@@ -14,12 +14,10 @@ class AppUser {
   String get initials {
     final clean = name.trim();
     if (clean.isEmpty) return 'BC';
-    final parts = clean.split(RegExp(r'\s+'));
+    final parts =
+        clean.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    }
-    if (clean.toLowerCase() == 'carmenitalestari') {
-      return 'CL';
     }
     return clean[0].toUpperCase();
   }

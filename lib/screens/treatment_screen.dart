@@ -28,13 +28,10 @@ class TreatmentScreen extends StatelessWidget {
           bottom: false,
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Tombol Back Bulat Solid #F0708F (40px)
-                _buildBackButton(context),
-                const SizedBox(height: 16),
 
                 // 2. Judul Besar Rata Kiri & Subjudul
                 Text(
@@ -58,12 +55,12 @@ class TreatmentScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
 
-                // 3. Daftar Kartu Pengobatan
-                ...treatmentList.map((item) => _buildTreatmentCard(context, item)),
-                const SizedBox(height: 12),
-
-                // 4. Bagian Penjelasan Tujuan Pengobatan
+                // 3. Bagian Penjelasan Tujuan Pengobatan
                 _buildTujuanPengobatanSection(),
+                const SizedBox(height: 18),
+
+                // 4. Daftar Kartu Pengobatan (Saran Pengobatan)
+                ...treatmentList.map((item) => _buildTreatmentCard(context, item)),
               ],
             ),
           ),

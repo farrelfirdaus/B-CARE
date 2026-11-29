@@ -25,6 +25,13 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
   late final TextEditingController _lastNameController;
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
+  late final TextEditingController _nikController;
+  late final TextEditingController _alamatController;
+
+  DateTime? _selectedTanggalLahir;
+  String? _selectedJenisKelamin;
+  String? _tanggalLahirError;
+  String? _jenisKelaminError;
   bool _isLoading = false;
 
   static const Color _primaryPink = Color(0xFFBE4561);
@@ -38,6 +45,10 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     _lastNameController = TextEditingController(text: widget.user.lastName);
     _phoneController = TextEditingController(text: widget.user.phoneNumber);
     _emailController = TextEditingController(text: widget.user.email);
+    _nikController = TextEditingController(text: widget.user.nik ?? '');
+    _alamatController = TextEditingController(text: widget.user.alamat ?? '');
+    _selectedTanggalLahir = widget.user.tanggalLahir;
+    _selectedJenisKelamin = widget.user.jenisKelamin;
   }
 
   @override
@@ -46,11 +57,70 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     _lastNameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
+    _nikController.dispose();
+    _alamatController.dispose();
     super.dispose();
   }
 
+  String _formatTanggal(DateTime dt) {
+    const bulan = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = bulan[dt.month - 1];
+    return '$d $m ${dt.year}';
+  }
+
+  Future<void> _pilihTanggalLahir() async {
+    final now = DateTime.now();
+    final initial = _selectedTanggalLahir ?? DateTime(now.year - 20, 1, 1);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now) ? initial : now,
+      firstDate: DateTime(1900, 1, 1),
+      lastDate: now,
+      helpText: 'PILIH TANGGAL LAHIR',
+      cancelText: 'BATAL',
+      confirmText: 'PILIH',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: _primaryPink,
+              onPrimary: Colors.white,
+              onSurface: Colors.black87,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _selectedTanggalLahir = picked;
+        _tanggalLahirError = null;
+      });
+    }
+  }
+
   Future<void> _handleSave() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formValid = _formKey.currentState!.validate();
+
+    setState(() {
+      _tanggalLahirError = _selectedTanggalLahir == null
+          ? 'Tanggal lahir wajib dipilih'
+          : null;
+      _jenisKelaminError =
+          (_selectedJenisKelamin == null || _selectedJenisKelamin!.trim().isEmpty)
+              ? 'Jenis kelamin wajib dipilih'
+              : null;
+    });
+
+    if (!formValid || _tanggalLahirError != null || _jenisKelaminError != null) {
+      return;
+    }
 
     setState(() {
       _isLoading = true;
@@ -60,7 +130,11 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
       phoneNumber: _phoneController.text.trim(),
-      email: _emailController.text.trim(),
+      email: widget.user.email,
+      nik: _nikController.text.trim(),
+      tanggalLahir: _selectedTanggalLahir,
+      jenisKelamin: _selectedJenisKelamin?.trim(),
+      alamat: _alamatController.text.trim(),
     );
 
     // Simpan ke SharedPreferences & Cloud Firestore
@@ -68,7 +142,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
 
     if (!mounted) return;
 
-        // Update Firebase Auth displayName & Firestore users/{uid}
+    // Update Firebase Auth displayName
     final fbUser = FirebaseAuth.instance.currentUser;
     if (fbUser != null) {
       final newDisplayName =
@@ -77,17 +151,6 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
       try {
         await fbUser.updateDisplayName(newDisplayName);
       } catch (_) {}
-      try {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(fbUser.uid)
-            .set({
-          'firstName': _firstNameController.text.trim(),
-          'lastName': _lastNameController.text.trim(),
-          'email': _emailController.text.trim(),
-        }, SetOptions(merge: true));
-      } catch (_) {}
-      if (!mounted) return;
     }
 
     // Tampilkan snackbar sukses singkat
@@ -106,6 +169,41 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     Navigator.pop(context, updated);
   }
 
+  Widget _buildIdentitasBanner() {
+    if (widget.user.isIdentitasLengkap) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF0F3),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF4C6D0), width: 1.2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: _primaryPink,
+            size: 22,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Lengkapi informasi pribadi terlebih dahulu',
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: _primaryPink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -117,7 +215,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
         leading: IconButton(
           icon: Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: _lightPinkBg,
               shape: BoxShape.circle,
             ),
@@ -146,6 +244,9 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Banner jika identitas belum lengkap
+              _buildIdentitasBanner(),
+
               // Kartu Form Profil
               Container(
                 padding: const EdgeInsets.all(20),
@@ -164,8 +265,8 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Input 1: Nama Depan
-                    _buildFieldLabel('Nama Depan'),
+                    // Input 1: Nama Depan (Wajib, Editable)
+                    _buildFieldLabel('Nama Depan', isRequired: true),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _firstNameController,
@@ -184,7 +285,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Input 2: Nama Belakang
+                    // Input 2: Nama Belakang (Opsional, Editable)
                     _buildFieldLabel('Nama Belakang'),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -198,27 +299,28 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Input 3: Nomor Handphone
-                    _buildFieldLabel('Nomor Handphone'),
+                    // Input 3: NIK (16 digit angka, Wajib, Editable)
+                    _buildFieldLabel('NIK (Nomor Induk Kependudukan)',
+                        isRequired: true),
                     const SizedBox(height: 6),
                     TextFormField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
+                      controller: _nikController,
+                      keyboardType: TextInputType.number,
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s]')),
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(16),
                       ],
                       style: GoogleFonts.poppins(fontSize: 14),
                       decoration: _buildInputDecoration(
-                        hint: '0812-3456-7890',
-                        prefixIcon: Icons.phone_outlined,
+                        hint: '16 digit NIK',
+                        prefixIcon: Icons.badge_outlined,
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
-                          return 'Nomor handphone tidak boleh kosong';
+                          return 'NIK tidak boleh kosong';
                         }
-                        final digits = val.replaceAll(RegExp(r'\D'), '');
-                        if (digits.length < 9 || digits.length > 15) {
-                          return 'Nomor handphone harus antara 9-15 digit';
+                        if (val.trim().length != 16) {
+                          return 'NIK harus 16 digit angka';
                         }
                         return null;
                       },
@@ -226,27 +328,212 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
 
                     const SizedBox(height: 16),
 
-                    // Input 4: Email
+                    // Input 4: Tanggal Lahir (Date Picker, Wajib)
+                    _buildFieldLabel('Tanggal Lahir', isRequired: true),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: _pilihTanggalLahir,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: _lightPinkBg.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: _tanggalLahirError != null
+                                ? Colors.redAccent
+                                : _borderColor,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.calendar_today_outlined,
+                              color: _primaryPink,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _selectedTanggalLahir != null
+                                    ? _formatTanggal(_selectedTanggalLahir!)
+                                    : 'Pilih tanggal lahir',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  color: _selectedTanggalLahir != null
+                                      ? Colors.black87
+                                      : Colors.black38,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_drop_down_rounded,
+                              color: _primaryPink,
+                              size: 24,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_tanggalLahirError != null) ...[
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Text(
+                          _tanggalLahirError!,
+                          style: GoogleFonts.poppins(
+                            color: Colors.redAccent,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 16),
+
+                    // Input 5: Jenis Kelamin (Wajib)
+                    _buildFieldLabel('Jenis Kelamin', isRequired: true),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildGenderOption(
+                            label: 'Perempuan',
+                            icon: Icons.female_rounded,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildGenderOption(
+                            label: 'Laki-laki',
+                            icon: Icons.male_rounded,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_jenisKelaminError != null) ...[
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Text(
+                          _jenisKelaminError!,
+                          style: GoogleFonts.poppins(
+                            color: Colors.redAccent,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 16),
+
+                    // Input 6: Alamat (Wajib, Editable)
+                    _buildFieldLabel('Alamat Lengkap', isRequired: true),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _alamatController,
+                      maxLines: 3,
+                      keyboardType: TextInputType.streetAddress,
+                      style: GoogleFonts.poppins(fontSize: 14),
+                      decoration: _buildInputDecoration(
+                        hint: 'Masukkan alamat lengkap domisili',
+                        prefixIcon: Icons.home_outlined,
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Alamat tidak boleh kosong';
+                        }
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Input 7: Nomor Handphone (Wajib)
+                    _buildFieldLabel('Nomor Handphone', isRequired: true),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
+                      ],
+                      style: GoogleFonts.poppins(fontSize: 14),
+                      decoration: _buildInputDecoration(
+                        hint: '08xxxxxxxxxx atau +62xxxxxxxxxx',
+                        prefixIcon: Icons.phone_outlined,
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Nomor handphone tidak boleh kosong';
+                        }
+                        final clean = val.trim();
+                        if (!clean.startsWith('08') &&
+                            !clean.startsWith('+62')) {
+                          return 'Nomor handphone harus diawali 08 atau +62';
+                        }
+                        final digits = clean.startsWith('+')
+                            ? clean.substring(1)
+                            : clean;
+                        if (!RegExp(r'^\d+$').hasMatch(digits)) {
+                          return 'Nomor handphone hanya boleh berisi angka';
+                        }
+                        final totalDigits =
+                            clean.replaceAll(RegExp(r'\D'), '');
+                        if (totalDigits.length < 10 ||
+                            totalDigits.length > 14) {
+                          return 'Nomor handphone harus 10-14 digit';
+                        }
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Input 8: Email (Read-only, Abu-abu, Tidak bisa diedit/fokus)
                     _buildFieldLabel('Email'),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: GoogleFonts.poppins(fontSize: 14),
-                      decoration: _buildInputDecoration(
-                        hint: 'contoh@gmail.com',
-                        prefixIcon: Icons.email_outlined,
+                      readOnly: true,
+                      canRequestFocus: false,
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        color: Colors.grey.shade600,
                       ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Email tidak boleh kosong';
-                        }
-                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-                            .hasMatch(val.trim())) {
-                          return 'Format email tidak valid';
-                        }
-                        return null;
-                      },
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFF5F5F5),
+                        hintText: widget.user.email,
+                        prefixIcon: Icon(
+                          Icons.email_outlined,
+                          color: Colors.grey.shade500,
+                          size: 20,
+                        ),
+                        suffixIcon: Icon(
+                          Icons.lock_outline_rounded,
+                          color: Colors.grey.shade500,
+                          size: 18,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: Colors.grey.shade300,
+                            width: 1,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: Colors.grey.shade300,
+                            width: 1,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -332,14 +619,73 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     );
   }
 
-  Widget _buildFieldLabel(String text) {
-    return Text(
-      text,
-      style: GoogleFonts.poppins(
-        fontSize: 12.5,
-        fontWeight: FontWeight.w600,
-        color: Colors.black87,
+  Widget _buildGenderOption({
+    required String label,
+    required IconData icon,
+  }) {
+    final isSelected = _selectedJenisKelamin == label;
+
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedJenisKelamin = label;
+          _jenisKelaminError = null;
+        });
+      },
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? _primaryPink.withValues(alpha: 0.12)
+              : _lightPinkBg.withValues(alpha: 0.20),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected ? _primaryPink : _borderColor,
+            width: isSelected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: isSelected ? _primaryPink : Colors.grey.shade600,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 13.5,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected ? _primaryPink : Colors.black87,
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildFieldLabel(String text, {bool isRequired = false}) {
+    return Row(
+      children: [
+        Text(
+          text,
+          style: GoogleFonts.poppins(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: Colors.black87,
+          ),
+        ),
+        if (isRequired)
+          const Text(
+            ' *',
+            style: TextStyle(color: Colors.redAccent, fontSize: 13),
+          ),
+      ],
     );
   }
 

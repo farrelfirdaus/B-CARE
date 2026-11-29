@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -14,6 +15,7 @@ import 'screens/post_detail_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/artikel_service.dart';
 import 'services/auth_service.dart';
+import 'services/auth_session.dart';
 import 'services/deep_link_service.dart';
 import 'services/jadwal_kemo_service.dart';
 import 'services/notifikasi_kemo_service.dart';
@@ -69,6 +71,7 @@ final SessionRouteObserver sessionRouteObserver = SessionRouteObserver();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AuthSession.instance.resetKeluarAplikasi();
 
   // Inisialisasi Firebase
   await Firebase.initializeApp(
@@ -124,6 +127,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    AuthSession.instance.resetKeluarAplikasi();
     WidgetsBinding.instance.addObserver(this);
     UserService.instance.addListener(_checkActiveUserStatus);
 
@@ -175,6 +179,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<void> _checkActiveUserStatus() async {
+    if (AuthSession.instance.sedangKeluarAplikasi) return;
     if (!AuthService.isLoggedIn || _isHandlingDeactivation) return;
 
     final email = AuthService.activeUserEmail;
@@ -271,6 +276,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<void> _checkSessionTimeout() async {
+    if (AuthSession.instance.sedangKeluarAplikasi) return;
     final pausedTime = _pausedAt;
     _pausedAt = null;
 
@@ -362,7 +368,30 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       return;
     }
 
-    final int? jadwalId = int.tryParse(payload);
+    int? jadwalId;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map<String, dynamic>) {
+        final payloadUserId = decoded['userId'] as String?;
+        final currentUserId = AuthService.currentUserId;
+        if (payloadUserId != null &&
+            payloadUserId.isNotEmpty &&
+            currentUserId.isNotEmpty &&
+            payloadUserId != currentUserId) {
+          debugPrint(
+              '[MyApp] Mengabaikan ketukan notifikasi: userId payload ($payloadUserId) tidak cocok dengan sesi aktif ($currentUserId)');
+          return;
+        }
+        jadwalId = decoded['jadwalId'] is int
+            ? decoded['jadwalId'] as int
+            : int.tryParse(decoded['jadwalId'].toString());
+      } else {
+        jadwalId = int.tryParse(payload);
+      }
+    } catch (_) {
+      jadwalId = int.tryParse(payload);
+    }
+
     navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => JadwalKemoScreen(initialJadwalId: jadwalId),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -6,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../models/jadwal_kemo_model.dart';
+import 'auth_service.dart';
 
 /// Hasil penjadwalan notifikasi untuk feedback UI
 class JadwalNotifikasiResult {
@@ -93,8 +95,11 @@ class NotifikasiKemoService {
       settings: initializationSettings,
       onDidReceiveNotificationResponse: (NotificationResponse response) {
         debugPrint('[NotifikasiKemoService] Notifikasi diklik, payload: ${response.payload}');
-        if (response.payload != null && response.payload!.isNotEmpty) {
-          _selectNotificationStream.add(response.payload);
+        final payload = response.payload;
+        if (payload != null && payload.isNotEmpty) {
+          if (_isPayloadValidForActiveUser(payload)) {
+            _selectNotificationStream.add(payload);
+          }
         }
       },
     );
@@ -104,8 +109,13 @@ class NotifikasiKemoService {
       final NotificationAppLaunchDetails? launchDetails =
           await _plugin.getNotificationAppLaunchDetails();
       if (launchDetails != null && launchDetails.didNotificationLaunchApp) {
-        _initialPayload = launchDetails.notificationResponse?.payload;
-        debugPrint('[NotifikasiKemoService] Aplikasi dibuka dari notifikasi terminated: $_initialPayload');
+        final p = launchDetails.notificationResponse?.payload;
+        if (_isPayloadValidForActiveUser(p)) {
+          _initialPayload = p;
+          debugPrint('[NotifikasiKemoService] Aplikasi dibuka dari notifikasi terminated: $_initialPayload');
+        } else {
+          debugPrint('[NotifikasiKemoService] Mengabaikan initialPayload terminated karena userId tidak cocok dengan sesi aktif');
+        }
       }
     } catch (e) {
       debugPrint('[NotifikasiKemoService] Error getNotificationAppLaunchDetails: $e');
@@ -205,6 +215,31 @@ class NotifikasiKemoService {
     return true;
   }
 
+  /// Validasi apakah notifikasi yang diterima milik akun/sesi aktif saat ini
+  bool _isPayloadValidForActiveUser(String? payload) {
+    if (payload == null || payload.isEmpty || payload == 'DEBUG_TEST') {
+      return true;
+    }
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map<String, dynamic>) {
+        final payloadUserId = decoded['userId'] as String?;
+        final currentUserId = AuthService.currentUserId;
+        if (payloadUserId != null &&
+            payloadUserId.isNotEmpty &&
+            currentUserId.isNotEmpty &&
+            payloadUserId != currentUserId) {
+          debugPrint(
+              '[NotifikasiKemoService] MENGABAIKAN notifikasi jadwal: userId payload ($payloadUserId) tidak cocok dengan sesi aktif saat ini ($currentUserId)');
+          return false;
+        }
+      }
+    } catch (_) {
+      // payload bukan json (misal id integer lama), loloskan
+    }
+    return true;
+  }
+
   /// ID notifikasi turunan untuk Pengingat (-30 menit)
   int _idPengingat(int idJadwal) => (idJadwal * 10 + 1) % 2147483647;
 
@@ -212,7 +247,11 @@ class NotifikasiKemoService {
   int _idAlarm(int idJadwal) => (idJadwal * 10 + 2) % 2147483647;
 
   /// Menjadwalkan 2 notifikasi (Pengingat 30m & Alarm tepat waktu) untuk suatu JadwalKemo
-  Future<JadwalNotifikasiResult> jadwalkanNotifikasi(JadwalKemo jadwal) async {
+  Future<JadwalNotifikasiResult> jadwalkanNotifikasi(
+    JadwalKemo jadwal, {
+    String? userId,
+    String? sessionId,
+  }) async {
     await init();
 
     final now = DateTime.now();
@@ -231,7 +270,20 @@ class NotifikasiKemoService {
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
     final String jamStr = DateFormat('HH:mm').format(jadwal.waktu);
-    final String payloadData = jadwal.id.toString();
+
+    final String activeUserId =
+        userId ?? jadwal.userId ?? AuthService.currentUserId;
+    final String activeSessionId =
+        sessionId ?? jadwal.sessionId ?? AuthService.currentSessionId;
+
+    final String payloadData = jsonEncode({
+      'jadwalId': jadwal.id,
+      'userId': activeUserId,
+      'sessionId': activeSessionId,
+    });
+
+    debugPrint(
+        '[NotifikasiKemoService] Menjadwalkan alarm #jadwal_${jadwal.id} untuk user: "$activeUserId", session: "$activeSessionId" pada ${jadwal.waktu}');
 
     // 1. Notifikasi Pengingat (disesuaikan dengan preferensi pengingat)
     Duration? reminderOffset;
@@ -353,13 +405,14 @@ class NotifikasiKemoService {
     await init();
     await _plugin.cancel(id: _idPengingat(idJadwal));
     await _plugin.cancel(id: _idAlarm(idJadwal));
-    debugPrint('[NotifikasiKemoService] Notifikasi dibatalkan untuk jadwal #$idJadwal');
+    debugPrint('[NotifikasiKemoService] Notifikasi & alarm dibatalkan untuk jadwal #$idJadwal');
   }
 
-  /// Batalkan seluruh notifikasi
+  /// Batalkan seluruh notifikasi dan alarm lokal (misal saat logout atau sesi berakhir)
   Future<void> batalkanSemua() async {
     await init();
     await _plugin.cancelAll();
+    debugPrint('[NotifikasiKemoService] SELURUH notifikasi dan alarm lokal berhasil dibatalkan');
   }
 
   /// Menjadwalkan alarm uji coba 10 detik ke depan untuk keperluan DEBUG

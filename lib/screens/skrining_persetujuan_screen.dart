@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import '../widgets/skrining_blob_background.dart';
 import '../widgets/skrining_button_constants.dart';
-import '../widgets/skrining_round_back_button.dart';
 import 'imt_screen.dart';
 
 /// Halaman Persetujuan Skrining Kanker Payudara B-Care (Layar 2 Figma)
@@ -33,11 +33,13 @@ class SkriningPersetujuanScreen extends StatelessWidget {
         variant: SkriningBlobVariant.consent,
         child: SafeArea(
           child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Baris Atas: Tombol Kembali di kiri (14 dp), Judul "Skrining" di Tengah
+                // 1. Baris Atas: Judul "Skrining" di Tengah
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     SkriningButtonConstants.backButtonLeftMargin,
@@ -47,19 +49,7 @@ class SkriningPersetujuanScreen extends StatelessWidget {
                   ),
                   child: SizedBox(
                     height: SkriningButtonConstants.backButtonDiameter,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Tombol kembali di sisi kiri
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: SkriningRoundBackButton(
-                            onTap: () => Navigator.pop(context),
-                          ),
-                        ),
-
-                        // Judul "Skrining" tepat di tengah horizontal
-                        Center(
+                    child: Center(
                           child: Text(
                             'Skrining',
                             style: GoogleFonts.poppins(
@@ -69,12 +59,10 @@ class SkriningPersetujuanScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
 
-                const SizedBox(height: 8),
+                const SizedBox(height: 55),
 
                 // 2. Ilustrasi di tengah (lebar ~77% layar, kira-kira 15% - 35% tinggi layar, tampil utuh)
                 Align(
@@ -198,12 +186,16 @@ class SkriningPersetujuanScreen extends StatelessWidget {
                               child: SizedBox(
                                 height: 44,
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.of(context).pushReplacement(
-                                      MaterialPageRoute(
-                                        builder: (_) => const ImtScreen(),
-                                      ),
-                                    );
+                                  onPressed: () async {
+                                    final canProceed =
+                                        await checkIdentitasLengkap(context);
+                                    if (canProceed && context.mounted) {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => const ImtScreen(),
+                                        ),
+                                      );
+                                    }
                                   },
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: _btnSetuju,

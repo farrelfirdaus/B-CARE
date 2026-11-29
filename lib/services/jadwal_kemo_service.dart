@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/jadwal_kemo_model.dart';
+import 'auth_service.dart';
 import 'calendar_kemo_service.dart';
 import 'notifikasi_kemo_service.dart';
 import 'preference_service.dart';
@@ -29,6 +30,7 @@ class OperasiJadwalResult {
 /// sinkronisasi SharedPreferences, dan integrasi NotifikasiKemoService serta CalendarKemoService.
 class JadwalKemoService extends ChangeNotifier {
   static const String _defaultStorageKey = 'bcare_jadwal_kemo_data';
+  static JadwalKemoService? activeInstance;
 
   final NotifikasiKemoService _notifikasiService;
   final CalendarKemoService _calendarService;
@@ -42,7 +44,26 @@ class JadwalKemoService extends ChangeNotifier {
     CalendarKemoService? calendarService,
   })  : _notifikasiService = notifikasiService ?? NotifikasiKemoService(),
         _calendarService = calendarService ?? CalendarKemoService() {
+    activeInstance = this;
     inisialisasiFuture = _muatDataDanJadwalkanUlang();
+  }
+
+  @override
+  void dispose() {
+    if (activeInstance == this) activeInstance = null;
+    super.dispose();
+  }
+
+  /// Mengosongkan daftar jadwal di memori saat logout
+  void bersihkanDataMemori() {
+    _daftarJadwal = [];
+    notifyListeners();
+    debugPrint('[JadwalKemoService] Data jadwal di memori dibersihkan saat sesi berakhir');
+  }
+
+  /// Membatalkan seluruh notifikasi dan alarm jadwal kemo
+  Future<void> batalkanSemuaNotifikasi() async {
+    await _notifikasiService.batalkanSemua();
   }
 
   /// Daftar jadwal terurut menurut waktu (paling awal ke paling akhir)
@@ -52,20 +73,10 @@ class JadwalKemoService extends ChangeNotifier {
 
   /// Kunci penyimpanan lokal per-pengguna untuk isolasi akun
   Future<String> _getEffectiveStorageKey() async {
-    try {
-      if (Firebase.apps.isNotEmpty) {
-        final user = FirebaseAuth.instance.currentUser;
-        if (user != null && user.uid.isNotEmpty) {
-          return 'bcare_jadwal_kemo_data_${user.uid}';
-        }
-      }
-    } catch (_) {}
-    try {
-      final email = PreferenceService.instance.currentUser.email;
-      if (email.isNotEmpty && email != 'user@example.com') {
-        return 'bcare_jadwal_kemo_data_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
-      }
-    } catch (_) {}
+    final currentUid = AuthService.currentUserId;
+    if (currentUid.isNotEmpty) {
+      return 'bcare_jadwal_kemo_data_${currentUid.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
+    }
     return _defaultStorageKey;
   }
 
@@ -79,14 +90,24 @@ class JadwalKemoService extends ChangeNotifier {
     _isLoading = true;
 
     try {
+      final activeUserId = AuthService.currentUserId;
+      final activeSessionId = AuthService.currentSessionId;
+
+      // Jika belum ada user yang login, batalkan alarm lama dan jangan muat jadwal akun sebelumnya
+      if (!AuthService.isLoggedIn && activeUserId.isEmpty) {
+        await _notifikasiService.batalkanSemua();
+        _daftarJadwal = [];
+        debugPrint(
+            '[JadwalKemoService] Tidak ada sesi login aktif. Notifikasi dibatalkan dan memori dikosongkan.');
+        return;
+      }
+
+      // Batalkan alarm dari sesi sebelumnya sebelum menjadwalkan ulang untuk sesi aktif ini
+      await _notifikasiService.batalkanSemua();
+
       final prefs = await SharedPreferences.getInstance();
       final key = await _getEffectiveStorageKey();
       String? rawJson = prefs.getString(key);
-
-      // Fallback ke default key jika belum pernah ada data per user
-      if ((rawJson == null || rawJson.isEmpty) && key != _defaultStorageKey) {
-        rawJson = prefs.getString(_defaultStorageKey);
-      }
 
       final List<JadwalKemo> loaded = [];
       if (rawJson != null && rawJson.isNotEmpty) {
@@ -101,13 +122,25 @@ class JadwalKemoService extends ChangeNotifier {
 
       _daftarJadwal = loaded;
 
-      // Jadwalkan ulang semua jadwal tersimpan yang masih di masa depan
+      // Jadwalkan ulang semua jadwal tersimpan yang masih di masa depan khusus untuk akun dan sesi ini
       final now = DateTime.now();
+      int scheduledCount = 0;
       for (final jadwal in loaded) {
-        if (jadwal.waktu.isAfter(now) && jadwal.status != 'Dibatalkan' && jadwal.status != 'Selesai') {
-          await _notifikasiService.jadwalkanNotifikasi(jadwal);
+        if (jadwal.waktu.isAfter(now) &&
+            jadwal.status != 'Dibatalkan' &&
+            jadwal.status != 'Selesai' &&
+            jadwal.pengingat != 'Tidak Ada') {
+          await _notifikasiService.jadwalkanNotifikasi(
+            jadwal,
+            userId: activeUserId,
+            sessionId: activeSessionId,
+          );
+          scheduledCount++;
         }
       }
+
+      debugPrint(
+          '[JadwalKemoService] Selesai memuat jadwal untuk user: "$activeUserId", session: "$activeSessionId" (Total: ${loaded.length}, Dijadwalkan: $scheduledCount)');
     } catch (e) {
       debugPrint('[JadwalKemoService] Gagal memuat data dari SharedPreferences: $e');
     } finally {
@@ -173,6 +206,9 @@ class JadwalKemoService extends ChangeNotifier {
       );
     }
 
+    final activeUserId = AuthService.currentUserId;
+    final activeSessionId = AuthService.currentSessionId;
+
     final newJadwal = JadwalKemo(
       id: _generateUniqueId(),
       waktu: waktu,
@@ -183,6 +219,8 @@ class JadwalKemoService extends ChangeNotifier {
       kontakFaskes: kontakFaskes,
       status: status ?? 'Akan datang',
       pengingat: pengingat ?? '30 Menit Sebelumnya',
+      userId: activeUserId,
+      sessionId: activeSessionId,
     );
 
     _daftarJadwal.add(newJadwal);
@@ -193,8 +231,14 @@ class JadwalKemoService extends ChangeNotifier {
     // Jadwalkan notifikasi jika status tidak dibatalkan / selesai dan pengingat aktif
     JadwalNotifikasiResult? notifResult;
     if (newJadwal.status != 'Dibatalkan' && newJadwal.status != 'Selesai' && newJadwal.pengingat != 'Tidak Ada') {
-      notifResult = await _notifikasiService.jadwalkanNotifikasi(newJadwal);
+      notifResult = await _notifikasiService.jadwalkanNotifikasi(
+        newJadwal,
+        userId: activeUserId,
+        sessionId: activeSessionId,
+      );
     }
+    debugPrint(
+        '[JadwalKemoService] Jadwal #${newJadwal.id} berhasil ditambahkan untuk user: "$activeUserId", session: "$activeSessionId"');
 
     // Sinkronisasi ke Kalender Perangkat (best-effort, tidak membatalkan jadwal jika gagal)
     String? createdEventId;
@@ -279,6 +323,9 @@ class JadwalKemoService extends ChangeNotifier {
 
     final oldCalendarEventId = _daftarJadwal[index].calendarEventId;
 
+    final activeUserId = AuthService.currentUserId;
+    final activeSessionId = AuthService.currentSessionId;
+
     final updatedJadwal = _daftarJadwal[index].copyWith(
       waktu: waktuBaru,
       tindakan: tindakanBaru ?? _daftarJadwal[index].tindakan,
@@ -288,6 +335,8 @@ class JadwalKemoService extends ChangeNotifier {
       kontakFaskes: kontakFaskesBaru ?? _daftarJadwal[index].kontakFaskes,
       status: statusBaru ?? _daftarJadwal[index].status,
       pengingat: pengingatBaru ?? _daftarJadwal[index].pengingat,
+      userId: activeUserId,
+      sessionId: activeSessionId,
     );
 
     _daftarJadwal[index] = updatedJadwal;
@@ -298,8 +347,14 @@ class JadwalKemoService extends ChangeNotifier {
     // Jadwalkan notifikasi baru jika aktif
     JadwalNotifikasiResult? notifResult;
     if (updatedJadwal.status != 'Dibatalkan' && updatedJadwal.status != 'Selesai' && updatedJadwal.pengingat != 'Tidak Ada') {
-      notifResult = await _notifikasiService.jadwalkanNotifikasi(updatedJadwal);
+      notifResult = await _notifikasiService.jadwalkanNotifikasi(
+        updatedJadwal,
+        userId: activeUserId,
+        sessionId: activeSessionId,
+      );
     }
+    debugPrint(
+        '[JadwalKemoService] Jadwal #$id berhasil diperbarui untuk user: "$activeUserId", session: "$activeSessionId"');
 
     // Sinkronisasi pembaruan ke Kalender Perangkat (best-effort)
     String? newEventId;
@@ -365,6 +420,8 @@ class JadwalKemoService extends ChangeNotifier {
 
     // Batalkan notifikasi
     await _notifikasiService.batalkanNotifikasi(id);
+    debugPrint(
+        '[JadwalKemoService] Menghapus jadwal #$id untuk user: "${AuthService.currentUserId}"');
 
     // Hapus event kalender jika ada (best-effort, diabaikan jika gagal)
     try {

@@ -108,21 +108,7 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
-                  const SizedBox(height: 14),
-
-                  // 1. Header: Tombol Back Bulat 40px #F0708F di kiri atas
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ArtikelBackButton(
-                      onPressed: () {
-                        if (Navigator.canPop(context)) {
-                          Navigator.pop(context);
-                        }
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 28),
 
                   // Judul besar rata kiri "Artikel Kesehatan" (Poppins Bold ~32, #B5405E)
                   Text(

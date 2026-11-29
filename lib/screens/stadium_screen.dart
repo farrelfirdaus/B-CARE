@@ -28,13 +28,10 @@ class StadiumScreen extends StatelessWidget {
           bottom: false,
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Tombol Back Bulat Solid #F0708F (40px)
-                _buildBackButton(context),
-                const SizedBox(height: 16),
 
                 // 2. Judul Besar Rata Kiri & Subjudul
                 Text(

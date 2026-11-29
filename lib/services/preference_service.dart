@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -23,6 +24,8 @@ class PreferenceService {
   bool _dataUsagePermission = true;
 
   UserModel _currentUser = UserModel.initial();
+  bool _isUserLoaded = false;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userStreamSub;
 
   /// Notifier untuk reaktivitas UI ketika profil diperbarui
   final ValueNotifier<UserModel> userNotifier =
@@ -38,6 +41,22 @@ class PreferenceService {
   bool get notifPromo => _notifPromo;
   bool get dataUsagePermission => _dataUsagePermission;
   UserModel get currentUser => _currentUser;
+  bool get isUserLoaded => _isUserLoaded;
+
+  /// Memastikan data profil telah selesai dimuat sebelum dicek
+  Future<void> ensureUserLoaded() async {
+    if (_isUserLoaded) return;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await syncUserDataFromFirestore();
+      } else {
+        await loadLocalPreferences();
+      }
+    } catch (_) {
+      await loadLocalPreferences();
+    }
+  }
 
   // Setters dengan persistensi lokal
   void setShownNotifPrompt(bool value) {
@@ -99,58 +118,118 @@ class PreferenceService {
       _dataUsagePermission =
           prefs.getBool('bcare_data_usage_permission') ?? true;
 
-      // Muat data profil yang tersimpan lokal jika ada
+      // Muat data profil yang tersimpan lokal jika ada (NIK TIDAK disimpan di SharedPreferences)
       final savedFirstName = prefs.getString('bcare_user_first_name');
       final savedLastName = prefs.getString('bcare_user_last_name');
       final savedEmail = prefs.getString('bcare_user_email');
       final savedPhone = prefs.getString('bcare_user_phone');
       final savedPhoto = prefs.getString('bcare_user_photo');
+      final photoToUse =
+          (savedPhoto != null && !savedPhoto.contains('carmenita_lestari'))
+              ? savedPhoto
+              : null;
+      final savedTglLahirStr = prefs.getString('bcare_user_tgl_lahir');
+      final savedGender = prefs.getString('bcare_user_gender');
+      final savedAlamat = prefs.getString('bcare_user_alamat');
 
-      if (savedFirstName != null || savedEmail != null || savedPhone != null) {
+      DateTime? parsedTglLahir;
+      if (savedTglLahirStr != null && savedTglLahirStr.isNotEmpty) {
+        parsedTglLahir = DateTime.tryParse(savedTglLahirStr);
+      }
+
+      final savedRole = prefs.getString('bcare_user_role');
+      if (savedFirstName != null || savedEmail != null || savedPhone != null || savedRole != null) {
         _currentUser = _currentUser.copyWith(
           firstName: savedFirstName ?? _currentUser.firstName,
           lastName: savedLastName ?? _currentUser.lastName,
           email: savedEmail ?? _currentUser.email,
           phoneNumber: savedPhone ?? _currentUser.phoneNumber,
-          photoUrl: savedPhoto ?? _currentUser.photoUrl,
+          photoUrl: photoToUse ?? _currentUser.photoUrl,
+          tanggalLahir: parsedTglLahir ?? _currentUser.tanggalLahir,
+          jenisKelamin: savedGender ?? _currentUser.jenisKelamin,
+          alamat: savedAlamat ?? _currentUser.alamat,
+          role: savedRole ?? _currentUser.role,
         );
         userNotifier.value = _currentUser;
       }
+      _isUserLoaded = true;
     } catch (e) {
       debugPrint('[PreferenceService] Error loadLocalPreferences: $e');
+      _isUserLoaded = true;
     }
   }
 
   /// Memperbarui data pengguna secara menyeluruh ke in-memory, SharedPreferences,
   /// dan disinkronkan ke Cloud Firestore jika pengguna terautentikasi.
+  /// Proteksi Firestore: jangan pernah menimpa field identitas atau nomor HP dengan null/kosong.
   Future<void> updateUser(UserModel user) async {
-    _currentUser = user;
-    userNotifier.value = user;
+    // Pertahankan nilai identitas yang sudah ada jika model yang masuk bernilai null atau kosong
+    final effectiveNik = (user.nik != null && user.nik!.trim().isNotEmpty)
+        ? user.nik!.trim()
+        : _currentUser.nik;
+    final effectiveTglLahir = user.tanggalLahir ?? _currentUser.tanggalLahir;
+    final effectiveGender =
+        (user.jenisKelamin != null && user.jenisKelamin!.trim().isNotEmpty)
+            ? user.jenisKelamin!.trim()
+            : _currentUser.jenisKelamin;
+    final effectiveAlamat =
+        (user.alamat != null && user.alamat!.trim().isNotEmpty)
+            ? user.alamat!.trim()
+            : _currentUser.alamat;
+    final cleanPhone = user.phoneNumber.trim();
+    final effectivePhoto =
+        (user.photoUrl != null && user.photoUrl!.trim().isNotEmpty)
+            ? user.photoUrl!.trim()
+            : (user.photoUrl == '' ? null : _currentUser.photoUrl);
 
-    // 1. Simpan ke SharedPreferences
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('bcare_user_first_name', user.firstName);
-      await prefs.setString('bcare_user_last_name', user.lastName);
-      await prefs.setString('bcare_user_email', user.email);
-      await prefs.setString('bcare_user_phone', user.phoneNumber);
-      if (user.photoUrl != null && user.photoUrl!.isNotEmpty) {
-        await prefs.setString('bcare_user_photo', user.photoUrl!);
-      } else {
-        await prefs.remove('bcare_user_photo');
-      }
-    } catch (e) {
-      debugPrint('[PreferenceService] Gagal simpan user ke SharedPreferences: $e');
-    }
+    _currentUser = user.copyWith(
+      nik: effectiveNik,
+      tanggalLahir: effectiveTglLahir,
+      jenisKelamin: effectiveGender,
+      alamat: effectiveAlamat,
+      phoneNumber: cleanPhone,
+      photoUrl: effectivePhoto,
+    );
+    userNotifier.value = _currentUser;
 
-    // 2. Sinkronkan ke Cloud Firestore jika terhubung dengan akun Firebase
+    // 1. Simpan ke SharedPreferences (Kecuali NIK demi privasi & keamanan)
+    await _cacheCurrentUser();
+
+    // 2. Sinkronkan ke Cloud Firestore hanya field yang tidak kosong
     try {
       final fbUser = FirebaseAuth.instance.currentUser;
       if (fbUser != null) {
+        final Map<String, dynamic> firestoreMap = {
+          'firstName': user.firstName.trim(),
+          'lastName': user.lastName.trim(),
+          'email': user.email.trim(),
+        };
+        // PENTING: Hanya simpan phoneNumber jika tidak kosong. Jangan pernah mengosongkan phoneNumber di Firestore!
+        if (cleanPhone.isNotEmpty) {
+          firestoreMap['phoneNumber'] = cleanPhone;
+        }
+        if (effectivePhoto != null && effectivePhoto.isNotEmpty) {
+          firestoreMap['photoUrl'] = effectivePhoto;
+          firestoreMap['avatarUrl'] = effectivePhoto;
+        }
+        if (effectiveNik != null && effectiveNik.isNotEmpty) {
+          firestoreMap['nik'] = effectiveNik;
+        }
+        if (effectiveTglLahir != null) {
+          firestoreMap['tanggalLahir'] =
+              Timestamp.fromDate(effectiveTglLahir);
+        }
+        if (effectiveGender != null && effectiveGender.isNotEmpty) {
+          firestoreMap['jenisKelamin'] = effectiveGender;
+        }
+        if (effectiveAlamat != null && effectiveAlamat.isNotEmpty) {
+          firestoreMap['alamat'] = effectiveAlamat;
+        }
+
         await FirebaseFirestore.instance
             .collection('users')
             .doc(fbUser.uid)
-            .set(user.toMap(), SetOptions(merge: true));
+            .set(firestoreMap, SetOptions(merge: true));
       }
     } catch (e) {
       debugPrint('[PreferenceService] Gagal simpan user ke Firestore: $e');
@@ -165,44 +244,47 @@ class PreferenceService {
 
   /// Menghapus foto profil
   Future<void> deletePhoto() async {
-    final updated = UserModel(
+    _currentUser = UserModel(
       firstName: _currentUser.firstName,
       lastName: _currentUser.lastName,
       email: _currentUser.email,
       phoneNumber: _currentUser.phoneNumber,
-      photoUrl: '', // Kosong agar fallback ke inisial
+      photoUrl: null, // Kosong agar fallback ke inisial
       screeningHistoryCount: _currentUser.screeningHistoryCount,
       latestBmi: _currentUser.latestBmi,
       role: _currentUser.role,
+      nik: _currentUser.nik,
+      tanggalLahir: _currentUser.tanggalLahir,
+      jenisKelamin: _currentUser.jenisKelamin,
+      alamat: _currentUser.alamat,
     );
-    await updateUser(updated);
+    userNotifier.value = _currentUser;
+    await _cacheCurrentUser();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('bcare_user_photo');
+      final fbUser = FirebaseAuth.instance.currentUser;
+      if (fbUser != null) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(fbUser.uid)
+            .update({
+          'photoUrl': FieldValue.delete(),
+          'avatarUrl': FieldValue.delete(),
+        });
+      }
+    } catch (_) {}
   }
 
     /// Sinkronisasi data pengguna dari Cloud Firestore berdasarkan user login saat ini
   Future<void> syncUserDataFromFirestore() async {
-    User? user;
-    try {
-      user = FirebaseAuth.instance.currentUser;
-    } catch (_) {
-      await loadLocalPreferences();
-      return;
-    }
+    final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       await loadLocalPreferences();
       return;
     }
 
-    String resolvedFirstName = '';
-    String resolvedLastName = '';
-    final fbDisplayName = user.displayName?.trim() ?? '';
-    if (fbDisplayName.isNotEmpty &&
-        fbDisplayName.toLowerCase() != 'carmenita lestari') {
-      final parts = fbDisplayName.split(' ');
-      resolvedFirstName = parts.first;
-      if (parts.length > 1) {
-        resolvedLastName = parts.sublist(1).join(' ');
-      }
-    }
+    startRealtimeUserListener();
 
     try {
       final doc = await FirebaseFirestore.instance
@@ -211,77 +293,118 @@ class PreferenceService {
           .get();
 
       if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        final fName = (data['firstName'] as String?)?.trim() ?? '';
-        final lName = (data['lastName'] as String?)?.trim() ?? '';
-
-        final effectiveFirst = resolvedFirstName.isNotEmpty
-            ? resolvedFirstName
-            : (fName.isNotEmpty && fName.toLowerCase() != 'carmenita'
-                ? fName
-                : 'Pengguna');
-        final effectiveLast = resolvedLastName.isNotEmpty
-            ? resolvedLastName
-            : (lName.toLowerCase() != 'lestari' ? lName : '');
-
-        // Telepon dan foto diambil dari dokumen akun ini, kosong jika tidak ada
-        final phone = (data['phoneNumber'] ??
-                    data['phone'] ??
-                    data['nomorHandphone'])
-                ?.toString() ??
-            '';
-        final photo = (data['photoUrl'] ??
-                    data['avatarUrl'] ??
-                    data['photoPath'])
-                ?.toString() ??
-            '';
-
-        _currentUser = UserModel(
-          firstName: effectiveFirst,
-          lastName: effectiveLast,
-          email: user.email ?? (data['email'] as String?) ?? '',
-          phoneNumber: phone,
-          photoUrl: photo,
-          screeningHistoryCount:
-              (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
-          latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
-          role: (data['role'] as String?) ?? 'user',
-        );
+        _applyFirestoreData(doc.data()!, user);
       } else {
-        _currentUser = UserModel(
-          firstName:
-              resolvedFirstName.isNotEmpty ? resolvedFirstName : 'Pengguna',
-          lastName: resolvedLastName,
-          email: user.email ?? '',
-          phoneNumber: '',
-          photoUrl: '',
-          screeningHistoryCount: 0,
-          latestBmi: 0.0,
-          role: 'user',
-        );
+        _isUserLoaded = true;
       }
-
-      userNotifier.value = _currentUser;
-      await _cacheCurrentUser();
     } catch (e) {
-      debugPrint('[PreferenceService] Gagal sinkronisasi data user dari Firestore: $e');
-      if (resolvedFirstName.isNotEmpty) {
-        _currentUser = UserModel(
-          firstName: resolvedFirstName,
-          lastName: resolvedLastName,
-          email: user.email ?? '',
-          phoneNumber: '',
-          photoUrl: '',
-          screeningHistoryCount: 0,
-          latestBmi: 0.0,
-          role: 'user',
-        );
-        userNotifier.value = _currentUser;
-      }
+      debugPrint(
+          '[PreferenceService] Gagal sinkronisasi data user dari Firestore: $e');
+      _isUserLoaded = true;
     }
   }
 
+  /// Memulai listener realtime stream Firestore pada dokumen users/{uid}
+  void startRealtimeUserListener() {
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return;
+    }
+    if (user == null) return;
+
+    _userStreamSub?.cancel();
+    try {
+      _userStreamSub = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .snapshots()
+          .listen(
+        (doc) {
+          if (doc.exists && doc.data() != null) {
+            _applyFirestoreData(doc.data()!, user!);
+          }
+        },
+        onError: (e) {
+          debugPrint('[PreferenceService] Error user realtime stream: $e');
+        },
+      );
+    } catch (e) {
+      debugPrint('[PreferenceService] Gagal inisialisasi stream user: $e');
+    }
+  }
+
+  void _applyFirestoreData(Map<String, dynamic> data, User user) {
+    final fName = (data['firstName'] as String?)?.trim() ?? '';
+    final lName = (data['lastName'] as String?)?.trim() ?? '';
+
+    final effectiveFirst =
+        fName.isNotEmpty && fName.toLowerCase() != 'carmenita'
+            ? fName
+            : (_currentUser.firstName.isNotEmpty
+                ? _currentUser.firstName
+                : 'Pengguna');
+    final effectiveLast = lName.isNotEmpty && lName.toLowerCase() != 'lestari'
+        ? lName
+        : _currentUser.lastName;
+
+    final rawPhone = (data['phoneNumber'] ??
+            data['phone'] ??
+            data['nomorHandphone'])
+        ?.toString()
+        ?.trim() ??
+        '';
+    // Gunakan nomor telepon dari Firestore jika ada, atau pertahankan yang sudah tersimpan
+    final phone =
+        rawPhone.isNotEmpty ? rawPhone : _currentUser.phoneNumber.trim();
+
+    final rawPhoto = (data['photoUrl'] ??
+            data['avatarUrl'] ??
+            data['photoPath'])
+        ?.toString()
+        ?.trim();
+    final photo = (rawPhoto != null &&
+            rawPhoto.isNotEmpty &&
+            !rawPhoto.contains('carmenita_lestari'))
+        ? rawPhoto
+        : null;
+
+    DateTime? parsedTglLahir;
+    final rawTgl = data['tanggalLahir'] ?? data['birthDate'] ?? data['dob'];
+    if (rawTgl is Timestamp) {
+      parsedTglLahir = rawTgl.toDate();
+    } else if (rawTgl is String && rawTgl.isNotEmpty) {
+      parsedTglLahir = DateTime.tryParse(rawTgl);
+    }
+
+    final nikVal = (data['nik'] as String?)?.trim();
+    final jkVal = (data['jenisKelamin'] ?? data['gender'] as String?)?.trim();
+    final alamatVal = (data['alamat'] ?? data['address'] as String?)?.trim();
+
+    _currentUser = UserModel(
+      firstName: effectiveFirst,
+      lastName: effectiveLast,
+      email: user.email ?? (data['email'] as String?) ?? _currentUser.email,
+      phoneNumber: phone,
+      photoUrl: photo,
+      screeningHistoryCount:
+          (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
+      latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
+      role: (data['role'] as String?) ?? 'user',
+      nik: nikVal ?? _currentUser.nik,
+      tanggalLahir: parsedTglLahir ?? _currentUser.tanggalLahir,
+      jenisKelamin: jkVal ?? _currentUser.jenisKelamin,
+      alamat: alamatVal ?? _currentUser.alamat,
+    );
+
+    userNotifier.value = _currentUser;
+    _cacheCurrentUser();
+    _isUserLoaded = true;
+  }
+
   /// Menyimpan hasil sinkronisasi ke SharedPreferences sebagai cadangan offline
+  /// NIK secara eksplisit TIDAK disimpan ke SharedPreferences (data sensitif)
   Future<void> _cacheCurrentUser() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -290,10 +413,34 @@ class PreferenceService {
       await prefs.setString('bcare_user_email', _currentUser.email);
       await prefs.setString('bcare_user_phone', _currentUser.phoneNumber);
       final photo = _currentUser.photoUrl;
-      if (photo != null && photo.isNotEmpty) {
+      if (photo != null &&
+          photo.isNotEmpty &&
+          !photo.contains('carmenita_lestari')) {
         await prefs.setString('bcare_user_photo', photo);
       } else {
         await prefs.remove('bcare_user_photo');
+      }
+
+      if (_currentUser.tanggalLahir != null) {
+        await prefs.setString(
+          'bcare_user_tgl_lahir',
+          _currentUser.tanggalLahir!.toIso8601String(),
+        );
+      } else {
+        await prefs.remove('bcare_user_tgl_lahir');
+      }
+
+      if (_currentUser.jenisKelamin != null &&
+          _currentUser.jenisKelamin!.isNotEmpty) {
+        await prefs.setString('bcare_user_gender', _currentUser.jenisKelamin!);
+      } else {
+        await prefs.remove('bcare_user_gender');
+      }
+
+      if (_currentUser.alamat != null && _currentUser.alamat!.isNotEmpty) {
+        await prefs.setString('bcare_user_alamat', _currentUser.alamat!);
+      } else {
+        await prefs.remove('bcare_user_alamat');
       }
     } catch (e) {
       debugPrint('[PreferenceService] Gagal menyimpan cache user: $e');
@@ -332,6 +479,9 @@ class PreferenceService {
   /// Menghapus sesi dan reset preferensi
   Future<void> clearSession() async {
     _hasShownNotifPrompt = false;
+    _userStreamSub?.cancel();
+    _userStreamSub = null;
+    _isUserLoaded = false;
     _currentUser = UserModel.initial();
     userNotifier.value = _currentUser;
     try {
@@ -343,6 +493,9 @@ class PreferenceService {
       await prefs.remove('bcare_user_last_name');
       await prefs.remove('bcare_user_phone');
       await prefs.remove('bcare_user_photo');
+      await prefs.remove('bcare_user_tgl_lahir');
+      await prefs.remove('bcare_user_gender');
+      await prefs.remove('bcare_user_alamat');
     } catch (_) {}
   }
 }

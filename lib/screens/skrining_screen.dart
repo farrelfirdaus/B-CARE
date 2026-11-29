@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import '../widgets/skrining_blob_background.dart';
 import '../widgets/skrining_button_constants.dart';
 import '../widgets/skrining_round_back_button.dart';
@@ -14,7 +15,7 @@ class SkriningScreen extends StatelessWidget {
 
   const SkriningScreen({
     super.key,
-    this.showBackButton = true,
+    this.showBackButton = false,
     this.onBackToBeranda,
     this.isTabActive = true,
   });
@@ -62,16 +63,6 @@ class SkriningScreen extends StatelessWidget {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        // 1. Tombol Kembali di kiri atas (pusatnya ~10% tinggi body dari atas, margin kiri 14 dp)
-                        if (showBackButton)
-                          Positioned(
-                            left: SkriningButtonConstants.backButtonLeftMargin,
-                            top: effectiveHeight * 0.10 -
-                                (SkriningButtonConstants.backButtonDiameter / 2),
-                            child: SkriningRoundBackButton(
-                              onTap: () => _handleBack(context),
-                            ),
-                          ),
 
                         // 2. Judul & Paragraf Deskripsi (bagian atas judul di ~23.5% tinggi body)
                         Positioned(
@@ -133,13 +124,17 @@ class SkriningScreen extends StatelessWidget {
                           width: screenWidth * 0.62,
                           height: 48,
                           child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      const SkriningPersetujuanScreen(),
-                                ),
-                              );
+                            onPressed: () async {
+                              final canProceed =
+                                  await checkIdentitasLengkap(context);
+                              if (canProceed && context.mounted) {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const SkriningPersetujuanScreen(),
+                                  ),
+                                );
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _raspberryBtn,

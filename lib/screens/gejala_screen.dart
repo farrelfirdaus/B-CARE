@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import '../widgets/skrining_blob_background.dart';
 import 'skrining_screen.dart';
 
@@ -61,13 +62,10 @@ class GejalaScreen extends StatelessWidget {
           bottom: false,
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Tombol Back Bulat Solid #F0708F (40px)
-                _buildBackButton(context),
-                const SizedBox(height: 16),
 
                 // 2. Judul Besar Rata Kiri & Subjudul
                 Text(
@@ -101,10 +99,6 @@ class GejalaScreen extends StatelessWidget {
 
                 // 4. Kotak Disclaimer
                 _buildDisclaimerBox(),
-                const SizedBox(height: 20),
-
-                // 5. Tombol Pill "Mulai Skrining Sekarang"
-                _buildCtaButton(context),
               ],
             ),
           ),
@@ -298,13 +292,16 @@ class GejalaScreen extends StatelessWidget {
       width: double.infinity,
       height: 52,
       child: ElevatedButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const SkriningScreen(showBackButton: true),
-            ),
-          );
+        onPressed: () async {
+          final canProceed = await checkIdentitasLengkap(context);
+          if (canProceed && context.mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const SkriningScreen(showBackButton: true),
+              ),
+            );
+          }
         },
         style: ElevatedButton.styleFrom(
           backgroundColor: _primary,

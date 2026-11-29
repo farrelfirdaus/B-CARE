@@ -3,6 +3,7 @@ import 'package:b_care/models/post_model.dart';
 import 'package:b_care/screens/kelola_komunitas_screen.dart';
 import 'package:b_care/screens/laporan_detail_screen.dart';
 import 'package:b_care/services/community_service.dart';
+import 'package:b_care/widgets/post_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -153,7 +154,7 @@ void main() {
   });
 
   group('3. KelolaKomunitasScreen Widget Tests', () {
-    testWidgets('Renders AppBar, tabs, and stat card correctly', (tester) async {
+    testWidgets('Renders unified HomeFeedScreen in admin mode correctly', (tester) async {
       final service = CommunityService();
 
       await tester.pumpWidget(
@@ -166,58 +167,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Check AppBar
-      expect(find.text('Kelola Komunitas'), findsOneWidget);
+      // Check unified header
+      expect(find.text('Komunitas B-Care'), findsOneWidget);
 
-      // Check Tabs
-      expect(find.text('Semua'), findsOneWidget);
-      expect(find.text('Dilaporkan'), findsOneWidget);
+      // Check reported button exists in admin mode
+      expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
 
-      // Check Stat card in Semua tab
-      expect(find.text('Total Postingan'), findsOneWidget);
-      expect(find.text('${service.posts.length}'), findsOneWidget);
-
-      // Check Section header
-      expect(find.text('Postingan'), findsOneWidget);
-
-      // Check Buttons in cards
-      expect(find.text('Lihat'), findsWidgets);
-      expect(find.text('Hapus'), findsWidgets);
+      // Check post list rendered via PostCard
+      expect(find.byType(PostCard), findsWidgets);
     });
 
-    testWidgets('Switching to Dilaporkan tab shows reported badges and filter', (tester) async {
-      final service = CommunityService();
-      final reportedCount = service.postinganDilaporkan.length;
-
-      await tester.pumpWidget(
-        ChangeNotifierProvider<CommunityService>.value(
-          value: service,
-          child: const MaterialApp(
-            home: KelolaKomunitasScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Tap "Dilaporkan" tab
-      await tester.tap(find.text('Dilaporkan'));
-      await tester.pumpAndSettle();
-
-      // Stat card should NOT be shown in Dilaporkan tab
-      expect(find.text('Total Postingan'), findsNothing);
-
-      // Tab header text
-      expect(find.text('Dilaporkan'), findsOneWidget);
-      // Headings "Dilaporkan N kali" above cards
-      expect(find.textContaining('Dilaporkan '), findsNWidgets(reportedCount));
-      // "Alasan laporan" boxes inside cards
-      expect(find.text('Alasan laporan'), findsNWidgets(reportedCount));
-      // Action buttons
-      expect(find.text('Abaikan Laporan'), findsNWidgets(reportedCount));
-      expect(find.text('Hapus Postingan'), findsNWidgets(reportedCount));
-    });
-
-    testWidgets('Hapus confirmation dialog and deletion flow', (tester) async {
+    testWidgets('Admin can trigger Hapus Postingan via three-dot popup menu', (tester) async {
       final service = CommunityService();
       final initialCount = service.posts.length;
 
@@ -231,25 +191,33 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap first "Hapus" button in Semua tab
-      await tester.tap(find.text('Hapus').first);
+      // Open three-dot menu on first post
+      await tester.tap(find.byIcon(Icons.more_horiz_rounded).first);
       await tester.pumpAndSettle();
 
-      // Dialog appears with title "Hapus postingan?"
+      // Check 'Hapus Postingan' menu item is present for admin
+      expect(find.text('Hapus Postingan'), findsOneWidget);
+
+      // Tap 'Hapus Postingan'
+      await tester.tap(find.text('Hapus Postingan'));
+      await tester.pumpAndSettle();
+
+      // Confirm dialog appears
       expect(find.text('Hapus postingan?'), findsOneWidget);
-      expect(find.textContaining('akan dihapus dan tidak tampil lagi di komunitas.'), findsOneWidget);
       expect(find.text('Batal'), findsOneWidget);
 
-      // Tap "Batal"
+      // Tap 'Batal'
       await tester.tap(find.text('Batal'));
       await tester.pumpAndSettle();
       expect(service.posts.length, initialCount);
 
-      // Tap "Hapus" again and confirm
-      await tester.tap(find.text('Hapus').first);
+      // Open menu again and confirm delete
+      await tester.tap(find.byIcon(Icons.more_horiz_rounded).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus Postingan'));
       await tester.pumpAndSettle();
 
-      // Tap dialog confirm "Hapus"
+      // Tap confirm button in dialog
       final dialogHapus = find.descendant(
         of: find.byType(Dialog),
         matching: find.text('Hapus'),
@@ -259,30 +227,6 @@ void main() {
 
       expect(service.posts.length, initialCount - 1);
       expect(find.text('Postingan berhasil dihapus'), findsOneWidget);
-    });
-
-    testWidgets('Empty state appears when Dilaporkan tab has no posts', (tester) async {
-      final service = CommunityService();
-      // Clear all reports
-      for (final post in List<PostModel>.from(service.postinganDilaporkan)) {
-        service.abaikanLaporan(post.id);
-      }
-
-      await tester.pumpWidget(
-        ChangeNotifierProvider<CommunityService>.value(
-          value: service,
-          child: const MaterialApp(
-            home: KelolaKomunitasScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Tap "Dilaporkan" tab
-      await tester.tap(find.text('Dilaporkan'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Belum ada laporan'), findsOneWidget);
     });
   });
 

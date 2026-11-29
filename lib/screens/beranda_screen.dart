@@ -14,6 +14,7 @@ import '../services/skrining_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/auth_guard.dart';
+import '../widgets/dialog_lengkapi_identitas.dart';
 import '../widgets/konfirmasi_keluar_dialog.dart';
 import '../widgets/pink_blob_background.dart';
 import '../services/auth_service.dart';
@@ -25,7 +26,6 @@ import 'edukasi_screen.dart';
 import 'faskes_screen.dart';
 import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
-import 'login_screen.dart';
 import 'notifikasi_screen.dart';
 import 'petugas_pasien_detail_screen.dart';
 import 'post_detail_screen.dart';
@@ -60,7 +60,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   // State Indeks Navigasi Bawah (0 = Beranda, 1 = Skrining, 2 = Profil)
   int _selectedNavIndex = 0;
-  bool _isExitDialogShowing = false;
 
   String _userName = 'Pengguna';
 
@@ -182,8 +181,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   Future<void> _handleBackPress() async {
-    if (_isExitDialogShowing) return;
-
     if (_selectedNavIndex != 0) {
       setState(() {
         _selectedNavIndex = 0;
@@ -191,20 +188,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
       return;
     }
 
-    _isExitDialogShowing = true;
-    try {
-      final shouldLogout = await showKonfirmasiKeluar(context);
-      if (shouldLogout && mounted) {
-        await AuthService.logout();
-        if (!mounted) return;
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    } finally {
-      _isExitDialogShowing = false;
-    }
+    await konfirmasiDanKeluarAplikasi(context);
   }
 
   @override
@@ -501,47 +485,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
                             fontSize: 10,
                             color: const Color(0xFF333333),
                             height: 1.3,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        // Tombol "Mulai sekarang" + ikon panah kanan
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedNavIndex = 1;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(24),
-                            child: Container(
-                              height: 26,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: _primary,
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Mulai sekarang',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 11,
-                                    color: Colors.white,
-                                  ),
-                                ],
-                              ),
-                            ),
                           ),
                         ),
                       ],
@@ -862,48 +805,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
               fontSize: 11.5,
               color: const Color(0xFF8A6570),
               height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 18),
-          InkWell(
-            onTap: () {
-              setState(() {
-                _selectedNavIndex = 1;
-              });
-            },
-            borderRadius: BorderRadius.circular(30),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFBD4560),
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFBD4560).withValues(alpha: 0.30),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Mulai Skrining',
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 15,
-                  ),
-                ],
-              ),
             ),
           ),
         ],

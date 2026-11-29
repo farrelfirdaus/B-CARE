@@ -22,7 +22,11 @@ class MockNotifikasiKemoService extends NotifikasiKemoService {
   Future<bool> canScheduleExactAlarms() async => true;
 
   @override
-  Future<JadwalNotifikasiResult> jadwalkanNotifikasi(JadwalKemo jadwal) async {
+  Future<JadwalNotifikasiResult> jadwalkanNotifikasi(
+    JadwalKemo jadwal, {
+    String? userId,
+    String? sessionId,
+  }) async {
     final now = DateTime.now();
     if (jadwal.waktu.isBefore(now)) {
       return const JadwalNotifikasiResult(

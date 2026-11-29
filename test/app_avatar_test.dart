@@ -72,5 +72,39 @@ void main() {
       expect(circleAvatar.backgroundImage, isNotNull);
       expect(circleAvatar.onBackgroundImageError, isNotNull);
     });
+
+    testWidgets('Renders initials LI for Louis Ingshot and L for Louis', (tester) async {
+      final user1 = AppUser(
+        id: 'u4',
+        name: 'Louis Ingshot',
+        avatarUrl: '',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppAvatar(user: user1, radius: 20),
+          ),
+        ),
+      );
+
+      expect(find.text('LI'), findsOneWidget);
+
+      final user2 = AppUser(
+        id: 'u5',
+        name: 'Louis',
+        avatarUrl: '',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppAvatar(user: user2, radius: 20),
+          ),
+        ),
+      );
+
+      expect(find.text('L'), findsOneWidget);
+    });
   });
 }

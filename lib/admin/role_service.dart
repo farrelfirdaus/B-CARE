@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/preference_service.dart';
-import '../services/user_service.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// Hasil proses autentikasi
@@ -170,8 +169,6 @@ class RoleService {
         'role': 'user',
         'screeningHistoryCount': 0,
         'latestBmi': 0,
-        'aktif': true,
-        'isActive': true,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -193,21 +190,6 @@ class RoleService {
           email: cleanEmail,
           screeningHistoryCount: 0,
           latestBmi: 0.0,
-          role: 'user',
-        ),
-      );
-
-      // Tambahkan ke UserService agar Total Pengguna bertambah realtime
-      UserService.instance.tambahAkun(
-        UserAccount(
-          id: user.uid,
-          nama: '$cleanFirst $cleanLast'.trim().isEmpty
-              ? 'Pengguna B-CARE'
-              : '$cleanFirst $cleanLast'.trim(),
-          email: cleanEmail,
-          noHp: '',
-          tanggalDaftar: DateTime.now(),
-          aktif: true,
           role: 'user',
         ),
       );
@@ -247,16 +229,8 @@ class RoleService {
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
         final role = (data['role'] as String?) ?? 'user';
-        final userModel = UserModel(
-          firstName: (data['firstName'] as String?) ?? 'User',
-          lastName: (data['lastName'] as String?) ?? '',
-          email: (data['email'] as String?) ?? fallbackEmail,
-          screeningHistoryCount:
-              (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
-          latestBmi: (data['latestBmi'] as num?)?.toDouble() ?? 0.0,
-          role: role,
-        );
-        PreferenceService.instance.updateUser(userModel);
+        // Sinkronkan seluruh data profil (termasuk nomor HP & foto) langsung dari Firestore
+        await PreferenceService.instance.syncUserDataFromFirestore();
         return role;
       }
     } catch (e) {
@@ -273,7 +247,8 @@ class RoleService {
         return 'user';
       }
       return await _fetchAndSyncUserRole(user.uid, user.email ?? '');
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[RoleService] Gagal membaca user auth: $e');
       return 'user';
     }
   }
@@ -409,34 +384,12 @@ class RoleService {
           'role': 'user',
           'screeningHistoryCount': 0,
           'latestBmi': 0,
-          'aktif': true,
-          'isActive': true,
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
 
-        PreferenceService.instance.updateUser(
-          UserModel(
-            firstName: firstName,
-            lastName: lastName,
-            email: email,
-            screeningHistoryCount: 0,
-            latestBmi: 0.0,
-            role: 'user',
-          ),
-        );
-
-        // Tambahkan ke UserService
-        UserService.instance.tambahAkun(
-          UserAccount(
-            id: user.uid,
-            nama: displayName.trim().isEmpty ? 'Pengguna B-CARE' : displayName.trim(),
-            email: email,
-            noHp: '',
-            tanggalDaftar: DateTime.now(),
-            aktif: true,
-            role: 'user',
-          ),
-        );
+        await PreferenceService.instance.syncUserDataFromFirestore();
+      } else {
+        await PreferenceService.instance.syncUserDataFromFirestore();
       }
     } catch (e) {
       debugPrint('[RoleService] _ensureFirestoreUserExists error: $e');

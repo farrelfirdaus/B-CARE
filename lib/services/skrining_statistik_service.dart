@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../models/user_model.dart';
 import 'pasien_skrining_service.dart';
 import 'skrining_repository.dart';
 
@@ -12,6 +14,42 @@ enum PeriodeFilter {
   tigaBulan,
   enamBulan,
   custom,
+}
+
+/// Model representasi data skrining pasien untuk laporan dan ekspor tabel
+class LaporanKasusModel {
+  final String id;
+  final String uid;
+  final String nama;
+  final int? usia;
+  final String jenisKelamin;
+  final String alamat;
+  final String noHp;
+  final DateTime tanggalSkrining;
+  final bool berisiko; // true: Lanjut, false: Awal
+
+  const LaporanKasusModel({
+    required this.id,
+    required this.uid,
+    required this.nama,
+    this.usia,
+    required this.jenisKelamin,
+    required this.alamat,
+    required this.noHp,
+    required this.tanggalSkrining,
+    required this.berisiko,
+  });
+
+  String get hasilLabel => berisiko ? 'Lanjut' : 'Awal';
+  String get usiaDisplay => usia != null ? '$usia' : '-';
+  String get jenisKelaminDisplay =>
+      jenisKelamin.trim().isNotEmpty ? jenisKelamin.trim() : '-';
+  String get alamatDisplay =>
+      alamat.trim().isNotEmpty ? alamat.trim() : '-';
+  String get noHpDisplay =>
+      noHp.trim().isNotEmpty ? noHp.trim() : '-';
+  String get namaDisplay =>
+      nama.trim().isNotEmpty ? nama.trim() : '-';
 }
 
 /// Item data bulanan untuk grafik tren
@@ -80,7 +118,11 @@ class SkriningStatistikService extends ChangeNotifier {
       _instance ??= SkriningStatistikService._internal();
 
   final SkriningRepository _repository;
+  final FirebaseFirestore? _firestore;
   StreamSubscription<List<SkriningPasien>>? _subscription;
+  List<SkriningPasien> _rawPasienList = [];
+  final Map<String, UserModel> _userCache = {};
+  final Set<String> _pendingUserUids = {};
   List<SkriningDataModel> _items = [];
   bool _isLoading = true;
   String? _errorMessage;
@@ -90,14 +132,21 @@ class SkriningStatistikService extends ChangeNotifier {
     'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
   ];
 
-  SkriningStatistikService._internal({SkriningRepository? repository})
-      : _repository = repository ?? SkriningRepository() {
+  SkriningStatistikService._internal({
+    SkriningRepository? repository,
+    FirebaseFirestore? firestore,
+  })  : _repository = repository ?? SkriningRepository(),
+        _firestore = firestore ??
+            (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null) {
     _initStream();
     _listenLocalFallback();
   }
 
   @visibleForTesting
-  SkriningStatistikService.withRepository(this._repository) {
+  SkriningStatistikService.withRepository(
+    this._repository, {
+    FirebaseFirestore? firestore,
+  }) : _firestore = firestore {
     _initStream();
     _listenLocalFallback();
   }
@@ -118,6 +167,7 @@ class SkriningStatistikService extends ChangeNotifier {
       _subscription = _repository.streamSemuaPasien().listen(
         (data) {
           if (data.isNotEmpty) {
+            _rawPasienList = List<SkriningPasien>.from(data);
             final seenIds = <String>{};
             final list = <SkriningDataModel>[];
 
@@ -132,7 +182,9 @@ class SkriningStatistikService extends ChangeNotifier {
               }
             }
             _items = list;
+            _fetchUsersForPasienList(_rawPasienList);
           } else {
+            _rawPasienList = [];
             _syncFallbackData();
           }
           _isLoading = false;
@@ -298,8 +350,156 @@ class SkriningStatistikService extends ChangeNotifier {
     );
   }
 
+  Future<void> _fetchUsersForPasienList(List<SkriningPasien> list) async {
+    final firestore = _firestore ??
+        (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null);
+    if (firestore == null) return;
+
+    final uidsToFetch = <String>{};
+    for (final sp in list) {
+      final uid = sp.uid.trim();
+      if (uid.isNotEmpty &&
+          !_userCache.containsKey(uid) &&
+          !_pendingUserUids.contains(uid)) {
+        uidsToFetch.add(uid);
+      }
+    }
+
+    if (uidsToFetch.isEmpty) return;
+
+    _pendingUserUids.addAll(uidsToFetch);
+
+    bool hasNewData = false;
+    for (final uid in uidsToFetch) {
+      try {
+        final doc = await firestore.collection('users').doc(uid).get();
+        if (doc.exists && doc.data() != null) {
+          _userCache[uid] = UserModel.fromFirestore(doc.data()!);
+          hasNewData = true;
+        }
+      } catch (e) {
+        debugPrint(
+          '[SkriningStatistikService] Gagal memuat profil user ($uid): $e. '
+          'Jika ini permission-denied, periksa aturan keamanan Firestore untuk admin.',
+        );
+      } finally {
+        _pendingUserUids.remove(uid);
+      }
+    }
+
+    if (hasNewData) {
+      notifyListeners();
+    }
+  }
+
+  /// Menghitung usia pasien dalam tahun berdasarkan tanggalLahir
+  /// Mengembalikan null jika tanggalLahir null atau tidak valid
+  static int? hitungUsia(DateTime? tanggalLahir, {DateTime? clockNow}) {
+    if (tanggalLahir == null) return null;
+    final now = clockNow ?? DateTime.now();
+    int age = now.year - tanggalLahir.year;
+    if (now.month < tanggalLahir.month ||
+        (now.month == tanggalLahir.month && now.day < tanggalLahir.day)) {
+      age--;
+    }
+    return age >= 0 ? age : null;
+  }
+
+  /// Mengambil SEMUA kasus skrining pasien untuk periode terpilih,
+  /// diurutkan dari yang terbaru (tanggalSkrining descending).
+  /// Menggabungkan data skrining Firestore dengan data profil pengguna di users/{uid}.
+  List<LaporanKasusModel> getKasusUntukPeriode({
+    required PeriodeFilter periode,
+    DateTimeRange? customRange,
+    DateTime? clockNow,
+  }) {
+    final now = clockNow ?? DateTime.now();
+    DateTime start;
+    DateTime end;
+
+    switch (periode) {
+      case PeriodeFilter.bulanIni:
+        start = DateTime(now.year, now.month, 1, 0, 0, 0);
+        end = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
+        break;
+      case PeriodeFilter.tigaBulan:
+        start = DateTime(now.year, now.month - 2, 1, 0, 0, 0);
+        end = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
+        break;
+      case PeriodeFilter.enamBulan:
+        start = DateTime(now.year, now.month - 5, 1, 0, 0, 0);
+        end = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
+        break;
+      case PeriodeFilter.custom:
+        if (customRange != null) {
+          start = DateTime(
+            customRange.start.year,
+            customRange.start.month,
+            customRange.start.day,
+            0,
+            0,
+            0,
+          );
+          end = DateTime(
+            customRange.end.year,
+            customRange.end.month,
+            customRange.end.day,
+            23,
+            59,
+            59,
+            999,
+          );
+        } else {
+          start = DateTime(now.year, now.month, 1, 0, 0, 0);
+          end = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
+        }
+        break;
+    }
+
+    final result = <LaporanKasusModel>[];
+    final seenIds = <String>{};
+
+    for (final sp in _rawPasienList) {
+      final riwayat = sp.riwayat;
+      if (!seenIds.add(riwayat.id)) continue;
+
+      if (riwayat.tanggal.isBefore(start) || riwayat.tanggal.isAfter(end)) {
+        continue;
+      }
+
+      final user = _userCache[sp.uid];
+      final String namaFinal = (user != null && user.fullName.isNotEmpty)
+          ? user.fullName
+          : (riwayat.nama.trim().isNotEmpty ? riwayat.nama.trim() : '-');
+
+      final int? usiaFinal = hitungUsia(user?.tanggalLahir, clockNow: now);
+      final String jkFinal = user?.jenisKelamin?.trim() ?? '';
+      final String alamatFinal = user?.alamat?.trim() ?? '';
+      final String noHpFinal = user?.phoneNumber.trim() ?? '';
+
+      result.add(LaporanKasusModel(
+        id: riwayat.id,
+        uid: sp.uid,
+        nama: namaFinal,
+        usia: usiaFinal,
+        jenisKelamin: jkFinal,
+        alamat: alamatFinal,
+        noHp: noHpFinal,
+        tanggalSkrining: riwayat.tanggal,
+        berisiko: riwayat.berisiko,
+      ));
+    }
+
+    // Urutkan dari tanggal terbaru
+    result.sort((a, b) => b.tanggalSkrining.compareTo(a.tanggalSkrining));
+    return result;
+  }
+
   /// Sinkronisasi manual data Firestore & lokal (pull-to-refresh)
   Future<void> refresh() async {
+    if (_rawPasienList.isNotEmpty) {
+      await _fetchUsersForPasienList(_rawPasienList);
+    }
     _syncFallbackData();
     notifyListeners();
   }

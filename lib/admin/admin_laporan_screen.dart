@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/laporan_pdf_service.dart';
 import '../services/skrining_statistik_service.dart';
 import '../widgets/artikel_common.dart';
 import 'admin_constants.dart';
@@ -22,6 +23,7 @@ class AdminLaporanScreen extends StatefulWidget {
 class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
   PeriodeFilter _selectedPeriode = PeriodeFilter.enamBulan;
   DateTimeRange? _customDateRange;
+  bool _isDownloadingPdf = false;
 
   // Warna-warna khusus sesuai spesifikasi laporan
   static const Color _lineColor = Color(0xFFA63A5B);
@@ -168,9 +170,14 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
                     // 5. GRAFIK DONAT HASIL SKRINING
                     _buildHasilSkriningCard(stats),
 
+                    const SizedBox(height: 18),
+
+                    // 6. TABEL DATA SKRINING PASIEN
+                    _buildTabelDataSkrining(),
+
                     const SizedBox(height: 24),
 
-                    // 6. TOMBOL UNDUH PDF & EXCEL
+                    // 7. TOMBOL UNDUH PDF & EXCEL
                     _buildActionButtons(context),
                   ],
                 ),
@@ -670,20 +677,133 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
     );
   }
 
-  /// 6. Tombol Unduh PDF dan Excel (dua tombol sejajar, aksi snackbar "Segera hadir")
+  /// Aksi pembuatan dan pembagian PDF Laporan Skrining
+  Future<void> _handleUnduhPdf(BuildContext context) async {
+    if (_isDownloadingPdf) return;
+
+    final service = SkriningStatistikService.instance;
+
+    // Pastikan data Firestore paling mutakhir telah tersinkron
+    setState(() {
+      _isDownloadingPdf = true;
+    });
+
+    try {
+      await service.refresh();
+
+      final semuaKasus = service.getKasusUntukPeriode(
+        periode: _selectedPeriode,
+        customRange: _customDateRange,
+      );
+
+      if (semuaKasus.isEmpty) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Belum ada data pada periode ini',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              backgroundColor: const Color(0xFF7A2A45),
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        return;
+      }
+
+      final stats = service.hitungStatistik(
+        periode: _selectedPeriode,
+        customRange: _customDateRange,
+      );
+
+      String periodeKey;
+      switch (_selectedPeriode) {
+        case PeriodeFilter.bulanIni:
+          periodeKey =
+              'Bulan_Ini_${DateTime.now().year}_${DateTime.now().month}';
+          break;
+        case PeriodeFilter.tigaBulan:
+          periodeKey = '3_Bulan_Terakhir';
+          break;
+        case PeriodeFilter.enamBulan:
+          periodeKey = '6_Bulan_Terakhir';
+          break;
+        case PeriodeFilter.custom:
+          if (_customDateRange != null) {
+            final s = _customDateRange!.start;
+            final e = _customDateRange!.end;
+            periodeKey =
+                '${s.day}_${s.month}_${s.year}_sd_${e.day}_${e.month}_${e.year}';
+          } else {
+            periodeKey = 'Kustom';
+          }
+          break;
+      }
+
+      await LaporanPdfService.unduhDanBagikanPdf(
+        semuaKasus: semuaKasus,
+        periodeLabel: stats.periodeLabel,
+        periodeKey: periodeKey,
+      );
+    } catch (e) {
+      debugPrint('[AdminLaporanScreen] Gagal mengunduh PDF: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().contains('Belum ada data')
+                  ? 'Belum ada data pada periode ini'
+                  : 'Gagal membuat file PDF. Silakan coba lagi.',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            backgroundColor: const Color(0xFF7A2A45),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDownloadingPdf = false;
+        });
+      }
+    }
+  }
+
+  /// 7. Tombol Unduh PDF dan Excel
   Widget _buildActionButtons(BuildContext context) {
     return Row(
       children: [
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: () => _showSegeraHadir(context),
-            icon: const Icon(
-              Icons.picture_as_pdf_rounded,
-              size: 18,
-              color: AdminColors.primaryDark,
-            ),
+            onPressed: _isDownloadingPdf ? null : () => _handleUnduhPdf(context),
+            icon: _isDownloadingPdf
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AdminColors.primaryDark,
+                    ),
+                  )
+                : const Icon(
+                    Icons.picture_as_pdf_rounded,
+                    size: 18,
+                    color: AdminColors.primaryDark,
+                  ),
             label: Text(
-              'Unduh PDF',
+              _isDownloadingPdf ? 'Memproses...' : 'Unduh PDF',
               style: GoogleFonts.poppins(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -727,6 +847,351 @@ class _AdminLaporanScreenState extends State<AdminLaporanScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Format tanggal dd/MM/yy (misal: 24/11/26)
+  String _formatTanggalSkrining(DateTime dt) {
+    final d = dt.day.toString().padLeft(2, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final y = (dt.year % 100).toString().padLeft(2, '0');
+    return '$d/$m/$y';
+  }
+
+  /// 6. Tabel Data Skrining Pasien
+  Widget _buildTabelDataSkrining() {
+    final service = SkriningStatistikService.instance;
+    final semuaKasus = service.getKasusUntukPeriode(
+      periode: _selectedPeriode,
+      customRange: _customDateRange,
+    );
+
+    final total = semuaKasus.length;
+    final tampilCount = math.min(5, total);
+    final displayedKasus = semuaKasus.take(5).toList();
+
+    const Color headerBgColor = Color(0xFFFCE4EA);
+    const Color maroonColor = Color(0xFF7A2A45);
+    const Color borderColor = Color(0xFFF3C6D2);
+    const double rowHeight = 44.0;
+    const double headerHeight = 38.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Keterangan kecil di atas tabel
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Menampilkan $tampilCount dari $total data',
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: AdminColors.textMuted,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Geser',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: AdminColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 13,
+                    color: AdminColors.textMuted,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        // Kontainer kartu tabel
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor, width: 1.0),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: service.isLoading
+              ? Container(
+                  height: 120,
+                  alignment: Alignment.center,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: AdminColors.primary,
+                  ),
+                )
+              : total == 0
+                  ? Container(
+                      height: 100,
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Belum ada data',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: AdminColors.textMuted,
+                        ),
+                      ),
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // KOLOM NAMA (FIXED / PINNED DI KIRI)
+                        SizedBox(
+                          width: 125,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Header Nama
+                              Container(
+                                height: headerHeight,
+                                alignment: Alignment.centerLeft,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: headerBgColor,
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: borderColor,
+                                      width: 1.0,
+                                    ),
+                                    right: BorderSide(
+                                      color: borderColor,
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Nama',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: maroonColor,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              // Baris Data Nama
+                              ...displayedKasus.asMap().entries.map((entry) {
+                                final index = entry.key;
+                                final item = entry.value;
+                                final isLast =
+                                    index == displayedKasus.length - 1;
+
+                                return Container(
+                                  height: rowHeight,
+                                  alignment: Alignment.centerLeft,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      bottom: isLast
+                                          ? BorderSide.none
+                                          : const BorderSide(
+                                              color: borderColor,
+                                              width: 0.8,
+                                            ),
+                                      right: const BorderSide(
+                                        color: borderColor,
+                                        width: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    item.namaDisplay,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AdminColors.textDark,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+
+                        // KOLOM-KOLOM LAINNYA (DAPAT DIGESER HORIZONTAL)
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            child: SizedBox(
+                              width: 535,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Header Kolom Geser
+                                  Container(
+                                    height: headerHeight,
+                                    decoration: const BoxDecoration(
+                                      color: headerBgColor,
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: borderColor,
+                                          width: 1.0,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        _buildTableHeaderCell('Usia', 55),
+                                        _buildTableHeaderCell(
+                                            'Jenis Kelamin', 95),
+                                        _buildTableHeaderCell('Alamat', 135),
+                                        _buildTableHeaderCell('No HP', 105),
+                                        _buildTableHeaderCell(
+                                            'Tgl Skrining', 80),
+                                        _buildTableHeaderCell('Hasil', 65),
+                                      ],
+                                    ),
+                                  ),
+                                  // Baris-baris Data
+                                  ...displayedKasus.asMap().entries.map((entry) {
+                                    final index = entry.key;
+                                    final item = entry.value;
+                                    final isLast =
+                                        index == displayedKasus.length - 1;
+
+                                    return Container(
+                                      height: rowHeight,
+                                      decoration: BoxDecoration(
+                                        border: isLast
+                                            ? null
+                                            : const Border(
+                                                bottom: BorderSide(
+                                                  color: borderColor,
+                                                  width: 0.8,
+                                                ),
+                                              ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          _buildTableCell(
+                                              item.usiaDisplay, 55),
+                                          _buildTableCell(
+                                              item.jenisKelaminDisplay, 95),
+                                          _buildTableCell(
+                                            item.alamatDisplay,
+                                            135,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          _buildTableCell(
+                                              item.noHpDisplay, 105),
+                                          _buildTableCell(
+                                            _formatTanggalSkrining(
+                                                item.tanggalSkrining),
+                                            80,
+                                          ),
+                                          _buildHasilBadgeCell(
+                                              item.berisiko, 65),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTableHeaderCell(String text, double width) {
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Text(
+          text,
+          style: GoogleFonts.poppins(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF7A2A45),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTableCell(
+    String text,
+    double width, {
+    int maxLines = 1,
+    TextOverflow overflow = TextOverflow.ellipsis,
+  }) {
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Text(
+          text,
+          style: GoogleFonts.poppins(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w400,
+            color: AdminColors.textDark,
+          ),
+          maxLines: maxLines,
+          overflow: overflow,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHasilBadgeCell(bool berisiko, double width) {
+    final isLanjut = berisiko;
+    final bg = isLanjut ? const Color(0xFF7A2A45) : const Color(0xFFFCE4EA);
+    final fg = isLanjut ? Colors.white : const Color(0xFF7A2A45);
+    final label = isLanjut ? 'Lanjut' : 'Awal';
+
+    return SizedBox(
+      width: width,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(AdminRadius.pill),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.poppins(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

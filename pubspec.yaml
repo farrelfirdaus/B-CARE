@@ -57,6 +57,8 @@ dependencies:
   firebase_storage: ^14.0.1
   cached_network_image: ^4.0.7
   image: ^4.13.1
+  pdf: ^3.13.1
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

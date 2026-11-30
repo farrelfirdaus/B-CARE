@@ -28,6 +28,11 @@ class MasukScreen extends StatefulWidget {
 }
 
 class _MasukScreenState extends State<MasukScreen> {
+  static const Set<String> _unverifiedBypassEmails = {
+    'admin12345@gmail.com',
+    'carmenayu@gmail.com',
+  };
+
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   final FocusNode _emailFocus = FocusNode();
@@ -180,8 +185,10 @@ Future<void> _syncSatusehat() async {
       }
 
       // Pastikan email sudah terverifikasi sebelum mengizinkan masuk beranda
+      // (kecuali dua email pengecualian di _unverifiedBypassEmails)
       var fbUser = result.user ?? FirebaseAuth.instance.currentUser;
-      if (fbUser != null) {
+      final normalizedEmail = (fbUser?.email ?? email).trim().toLowerCase();
+      if (fbUser != null && !_unverifiedBypassEmails.contains(normalizedEmail)) {
         try {
           await fbUser.reload();
           fbUser = FirebaseAuth.instance.currentUser ?? fbUser;
@@ -305,6 +312,23 @@ Future<void> _handleGoogleLogin() async {
     });
 
     if (!authResult.isSuccess) {
+      if (authResult.belumTerdaftar) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              authResult.errorMessage ??
+                  'Akun belum terdaftar. Silakan daftar terlebih dahulu.',
+            ),
+            backgroundColor: AuthColors.primary,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (context) => const DaftarScreen()),
+        );
+        return;
+      }
+
       final errorMessage = authResult.errorMessage ?? '';
 
       // Jangan tampilkan pesan jika pengguna membatalkan pemilihan akun

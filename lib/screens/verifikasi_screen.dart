@@ -11,11 +11,15 @@ import 'masuk_screen.dart';
 class VerifikasiScreen extends StatefulWidget {
   final String email;
   final bool sendOnInit;
+  /// Jika non-null, berarti pengiriman email verifikasi saat registrasi gagal.
+  /// Pesan ini ditampilkan ke pengguna agar mereka tahu harus menekan "Kirim ulang".
+  final String? emailVerificationWarning;
 
   const VerifikasiScreen({
     super.key,
     required this.email,
     this.sendOnInit = false,
+    this.emailVerificationWarning,
   });
 
   @override
@@ -39,6 +43,19 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
     super.initState();
     if (widget.sendOnInit) {
       _sendInitialVerification();
+    } else if (widget.emailVerificationWarning != null) {
+      // Tampilkan peringatan setelah frame pertama selesai dirender
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(widget.emailVerificationWarning!),
+            backgroundColor: _primaryPink,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      });
     }
     _startCooldownTimer();
     _startVerificationPolling();

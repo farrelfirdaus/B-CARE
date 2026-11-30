@@ -114,11 +114,21 @@ class _BuatKataSandiScreenState extends State<BuatKataSandiScreen> {
         _isLoading = false;
       });
 
-      // Pendaftaran berhasil, arahkan ke verifikasi email
-      Navigator.of(context).push(
+      // Pendaftaran berhasil — SELALU arahkan ke VerifikasiScreen, hapus stack navigasi
+      // agar pengguna tidak bisa menekan Back dan melewati verifikasi.
+      // Jika email verifikasi gagal terkirim, tampilkan peringatan di VerifikasiScreen.
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (context) => VerifikasiScreen(email: widget.email),
+          builder: (context) => VerifikasiScreen(
+            email: widget.email,
+            // sendOnInit: false karena RoleService.register() sudah mencoba sendEmailVerification.
+            // Jika gagal, result.emailVerificationWarning non-null → tampilkan di VerifikasiScreen.
+            sendOnInit: false,
+            emailVerificationWarning: result.emailVerificationWarning,
+          ),
         ),
+        // Hapus seluruh stack sehingga tombol Back tidak membawa kembali ke form pendaftaran
+        (route) => false,
       );
     } catch (_) {
       if (!mounted) return;

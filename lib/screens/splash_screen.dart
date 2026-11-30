@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../admin/admin_beranda_screen.dart';
+import '../services/auth_session.dart';
 import '../services/preference_service.dart';
 import 'beranda_screen.dart';
 import 'onboarding_screen.dart';
+import 'verifikasi_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -107,8 +110,39 @@ class _PreciseSplashScreenState extends State<PreciseSplashScreen> {
     // SELESAI: Arahkan sesuai status sesi aktif
     await Future.delayed(const Duration(milliseconds: 2500));
     if (mounted) {
+      const unverifiedBypassEmails = {
+        'admin12345@gmail.com',
+        'carmenayu@gmail.com',
+      };
       final isLoggedIn = await PreferenceService.instance.isLoggedIn();
       if (isLoggedIn) {
+        try {
+          var fbUser = FirebaseAuth.instance.currentUser;
+          if (fbUser != null) {
+            final normalizedEmail = (fbUser.email ?? '').trim().toLowerCase();
+            if (!unverifiedBypassEmails.contains(normalizedEmail)) {
+              try {
+                await fbUser.reload();
+                fbUser = FirebaseAuth.instance.currentUser ?? fbUser;
+              } catch (_) {}
+              if (fbUser != null && !fbUser.emailVerified) {
+                AuthSession.instance.logout();
+                if (!mounted) return;
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => VerifikasiScreen(
+                      email: fbUser?.email ?? '',
+                      sendOnInit: true,
+                    ),
+                  ),
+                );
+                return;
+              }
+            }
+          }
+        } catch (_) {}
+
         await PreferenceService.instance.restoreSession();
         final role = await PreferenceService.instance.getSavedRole();
         if (!mounted) return;

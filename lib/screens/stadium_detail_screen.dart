@@ -157,7 +157,7 @@ class _StadiumDetailScreenState extends State<StadiumDetailScreen> {
                 // 3. Foto Stadium dalam Card Radius 20 dengan Shadow Rose
                 Container(
                   width: double.infinity,
-                  height: 180,
+                  constraints: const BoxConstraints(maxHeight: 260),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -175,10 +175,10 @@ class _StadiumDetailScreenState extends State<StadiumDetailScreen> {
                         child: Image.asset(
                           stadium.imageAsset,
                           width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            color: _tint,
-                            child: const Center(
+                          fit: BoxFit.fitWidth,
+                          errorBuilder: (context, error, stackTrace) => SizedBox(
+                            height: 200,
+                            child: Center(
                               child: Icon(
                                 Icons.broken_image,
                                 size: 50,

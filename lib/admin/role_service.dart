@@ -14,6 +14,11 @@ class AuthResult {
   final String role; // 'admin' atau 'user'
   final String email;
   final User? user;
+  final bool belumTerdaftar;
+  /// Pesan peringatan jika pengiriman email verifikasi saat registrasi gagal.
+  /// Non-null berarti akun berhasil dibuat tetapi email verifikasi tidak terkirim;
+  /// pengguna perlu menekan "Kirim ulang" di VerifikasiScreen.
+  final String? emailVerificationWarning;
 
   const AuthResult({
     required this.isSuccess,
@@ -21,18 +26,22 @@ class AuthResult {
     this.role = 'user',
     required this.email,
     this.user,
+    this.emailVerificationWarning,
+    this.belumTerdaftar = false,  
   });
 
   factory AuthResult.success({
     required String email,
     required String role,
     User? user,
+    String? emailVerificationWarning,
   }) {
     return AuthResult(
       isSuccess: true,
       email: email,
       role: role,
       user: user,
+      emailVerificationWarning: emailVerificationWarning,
     );
   }
 
@@ -42,6 +51,17 @@ class AuthResult {
       errorMessage: message,
       email: email,
       role: 'user',
+    );
+  }
+  
+  factory AuthResult.notRegistered({String email = ''}) {
+    return AuthResult(
+      isSuccess: false,
+      errorMessage:
+          'Akun B-CARE dengan email ini belum terdaftar. Silakan daftar terlebih dahulu.',
+      email: email,
+      role: 'user',
+      belumTerdaftar: true,
     );
   }
 }
@@ -175,11 +195,17 @@ class RoleService {
       // Update displayName di Firebase Auth
       await user.updateDisplayName('$cleanFirst $cleanLast'.trim());
 
-      // Kirim email verifikasi bawaan Firebase
+      // Kirim email verifikasi bawaan Firebase; jika gagal, teruskan peringatan ke layar
+      String? emailVerificationWarning;
       try {
         await user.sendEmailVerification();
       } catch (e) {
         debugPrint('[RoleService] Gagal mengirim email verifikasi awal: $e');
+        String warnMsg = 'Email verifikasi gagal terkirim otomatis. Gunakan tombol "Kirim ulang" di layar verifikasi.';
+        if (e is FirebaseAuthException && e.code == 'too-many-requests') {
+          warnMsg = 'Terlalu banyak permintaan pengiriman email verifikasi. Gunakan tombol "Kirim ulang" setelah beberapa saat.';
+        }
+        emailVerificationWarning = warnMsg;
       }
 
       // Update cache in-memory PreferenceService
@@ -199,6 +225,7 @@ class RoleService {
         email: cleanEmail,
         role: 'user',
         user: user,
+        emailVerificationWarning: emailVerificationWarning,
       );
     } on FirebaseAuthException catch (e) {
       debugPrint('[RoleService] FirebaseAuthException saat registrasi [${e.code}]: ${e.message}');
@@ -300,71 +327,109 @@ class RoleService {
     return AuthResult.success(email: cleanEmail, role: 'user');
   }
 
-  /// Login resmi Google menggunakan GoogleAuthProvider di Firebase Authentication.
-  /// Membuka alur resmi Google (pemilih akun / form email & password resmi dari Google).
+    /// Login resmi Google menggunakan GoogleAuthProvider di Firebase Authentication.
+  /// Hanya akun yang SUDAH terdaftar di B-CARE (punya dokumen users/{uid}) yang boleh masuk.
   Future<AuthResult> signInWithGoogle() async {
     try {
-    final googleSignIn = GoogleSignIn.instance;
+      final googleSignIn = GoogleSignIn.instance;
 
-    await googleSignIn.initialize();
+      await googleSignIn.initialize();
 
-    final googleUser = await googleSignIn.authenticate();
-    final googleAuth = googleUser.authentication;
+      final googleUser = await googleSignIn.authenticate();
+      final googleAuth = googleUser.authentication;
 
-    final credential = GoogleAuthProvider.credential(
-      idToken: googleAuth.idToken,
-    );
-
-    final userCredential = await _auth.signInWithCredential(credential);
-    final user = userCredential.user;
-
-    if (user == null) {
-      return AuthResult.failed(
-        'Gagal masuk dengan Google. Akun tidak ditemukan.',
+      final credential = GoogleAuthProvider.credential(
+        idToken: googleAuth.idToken,
       );
-    }
 
-    final email = user.email ?? '';
-    await _ensureFirestoreUserExists(user, email);
-    final role = await _fetchAndSyncUserRole(user.uid, email);
+      final userCredential = await _auth.signInWithCredential(credential);
+      final user = userCredential.user;
 
-    debugPrint(
-      '[RoleService] Google login berhasil sebagai $role '
-      '($email, uid: ${user.uid})',
-    );
+      if (user == null) {
+        return AuthResult.failed(
+          'Gagal masuk dengan Google. Akun tidak ditemukan.',
+        );
+      }
 
-    return AuthResult.success(
-      email: email,
-      role: role,
-      user: user,
-    );
-  } on FirebaseAuthException catch (e) {
-    debugPrint(
-      '[RoleService] FirebaseAuthException saat login Google '
-      '[${e.code}]: ${e.message}',
-    );
+      final email = user.email ?? '';
 
-    return AuthResult.failed(_mapAuthErrorMessage(e));
-  } catch (e) {
-    debugPrint('[RoleService] Error signInWithGoogle: $e');
+      // Hanya akun yang SUDAH terdaftar di B-CARE yang boleh masuk
+      bool sudahTerdaftar;
+      try {
+        final doc = await _firestore.collection('users').doc(user.uid).get();
+        sudahTerdaftar = doc.exists;
+      } catch (e) {
+        debugPrint('[RoleService] Gagal memeriksa akun Google: $e');
+        await _keluarkanSesiGoogle();
+        return AuthResult.failed(
+          'Tidak dapat memeriksa akun. Periksa koneksi internet lalu coba lagi.',
+          email: email,
+        );
+      }
 
-    final errorStr = e.toString().toLowerCase();
+      if (!sudahTerdaftar) {
+        // Firebase otomatis membuat akun saat login Google pertama kali.
+        // Hapus agar tidak ada akun yatim.
+        try {
+          if (userCredential.additionalUserInfo?.isNewUser == true) {
+            await user.delete();
+          }
+        } catch (e) {
+          debugPrint('[RoleService] Gagal menghapus akun Google baru: $e');
+        }
+        await _keluarkanSesiGoogle();
+        return AuthResult.notRegistered(email: email);
+      }
 
-    if (errorStr.contains('cancel') ||
-        errorStr.contains('batal') ||
-        errorStr.contains('closed')) {
-      return AuthResult.failed('Proses login Google dibatalkan.');
-    }
+      final role = await _fetchAndSyncUserRole(user.uid, email);
 
-    if (errorStr.contains('network') || errorStr.contains('socket')) {
-      return AuthResult.failed(
-        'Tidak ada koneksi internet. Pastikan perangkat Anda terhubung ke internet.',
+      debugPrint(
+        '[RoleService] Google login berhasil sebagai $role '
+        '($email, uid: ${user.uid})',
       );
-    }
 
-    return AuthResult.failed('Gagal masuk dengan Google: $e');
+      return AuthResult.success(
+        email: email,
+        role: role,
+        user: user,
+      );
+    } on FirebaseAuthException catch (e) {
+      debugPrint(
+        '[RoleService] FirebaseAuthException saat login Google '
+        '[${e.code}]: ${e.message}',
+      );
+
+      return AuthResult.failed(_mapAuthErrorMessage(e));
+    } catch (e) {
+      debugPrint('[RoleService] Error signInWithGoogle: $e');
+
+      final errorStr = e.toString().toLowerCase();
+
+      if (errorStr.contains('cancel') ||
+          errorStr.contains('batal') ||
+          errorStr.contains('closed')) {
+        return AuthResult.failed('Proses login Google dibatalkan.');
+      }
+
+      if (errorStr.contains('network') || errorStr.contains('socket')) {
+        return AuthResult.failed(
+          'Tidak ada koneksi internet. Pastikan perangkat Anda terhubung ke internet.',
+        );
+      }
+
+      return AuthResult.failed('Gagal masuk dengan Google: $e');
+    }
   }
-}
+
+  /// Keluar dari sesi Firebase dan Google (dipakai saat akun Google belum terdaftar)
+  Future<void> _keluarkanSesiGoogle() async {
+    try {
+      await _auth.signOut();
+    } catch (_) {}
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+  }
 
   /// Memastikan dokumen pengguna Google tersimpan di Cloud Firestore jika pengguna baru
   Future<void> _ensureFirestoreUserExists(User user, String email) async {

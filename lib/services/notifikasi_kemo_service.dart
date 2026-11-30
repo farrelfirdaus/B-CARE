@@ -276,14 +276,19 @@ class NotifikasiKemoService {
     final String activeSessionId =
         sessionId ?? jadwal.sessionId ?? AuthService.currentSessionId;
 
+    final int baseId = (jadwal.docId != null && jadwal.docId!.isNotEmpty)
+        ? docIdToNotificationId(jadwal.docId!)
+        : jadwal.id;
+
     final String payloadData = jsonEncode({
-      'jadwalId': jadwal.id,
+      'docId': jadwal.docId,
+      'jadwalId': baseId,
       'userId': activeUserId,
       'sessionId': activeSessionId,
     });
 
     debugPrint(
-        '[NotifikasiKemoService] Menjadwalkan alarm #jadwal_${jadwal.id} untuk user: "$activeUserId", session: "$activeSessionId" pada ${jadwal.waktu}');
+        '[NotifikasiKemoService] Menjadwalkan alarm #$baseId pada ${jadwal.waktu}');
 
     // 1. Notifikasi Pengingat (disesuaikan dengan preferensi pengingat)
     Duration? reminderOffset;
@@ -337,7 +342,7 @@ class NotifikasiKemoService {
       );
 
       await _plugin.zonedSchedule(
-        id: _idPengingat(jadwal.id),
+        id: _idPengingat(baseId),
         title: 'Pengingat ${jadwal.tindakan}',
         body: '$reminderText: ${jadwal.tindakan} Anda pukul $jamStr.',
         scheduledDate: tz.TZDateTime.from(waktuPengingat, tz.local),
@@ -381,7 +386,7 @@ class NotifikasiKemoService {
     );
 
     await _plugin.zonedSchedule(
-      id: _idAlarm(jadwal.id),
+      id: _idAlarm(baseId),
       title: 'Waktunya Kemoterapi',
       body: 'Jadwal kemoterapi Anda pukul $jamStr sekarang.',
       scheduledDate: tz.TZDateTime.from(jadwal.waktu, tz.local),
@@ -401,11 +406,14 @@ class NotifikasiKemoService {
   }
 
   /// Membatalkan kedua notifikasi untuk suatu jadwal
-  Future<void> batalkanNotifikasi(int idJadwal) async {
+  Future<void> batalkanNotifikasi(int idJadwal, {String? docId}) async {
     await init();
-    await _plugin.cancel(id: _idPengingat(idJadwal));
-    await _plugin.cancel(id: _idAlarm(idJadwal));
-    debugPrint('[NotifikasiKemoService] Notifikasi & alarm dibatalkan untuk jadwal #$idJadwal');
+    final baseId = (docId != null && docId.isNotEmpty)
+        ? docIdToNotificationId(docId)
+        : idJadwal;
+    await _plugin.cancel(id: _idPengingat(baseId));
+    await _plugin.cancel(id: _idAlarm(baseId));
+    debugPrint('[NotifikasiKemoService] Notifikasi & alarm dibatalkan untuk #$baseId');
   }
 
   /// Batalkan seluruh notifikasi dan alarm lokal (misal saat logout atau sesi berakhir)

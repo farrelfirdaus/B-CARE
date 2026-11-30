@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/jadwal_kemo_model.dart';
 import 'auth_service.dart';
+import 'auth_session.dart';
 import 'calendar_kemo_service.dart';
+import 'device_id_service.dart';
+import 'jadwal_kemo_repository.dart';
 import 'notifikasi_kemo_service.dart';
-import 'preference_service.dart';
 
 /// Hasil operasi penambahan / pengubahan jadwal
 class OperasiJadwalResult {
@@ -27,49 +30,149 @@ class OperasiJadwalResult {
 }
 
 /// Service ChangeNotifier untuk mengelola daftar jadwal kemoterapi,
-/// sinkronisasi SharedPreferences, dan integrasi NotifikasiKemoService serta CalendarKemoService.
+/// sinkronisasi Cloud Firestore secara real-time, isolasi alarm per-perangkat,
+/// dan integrasi NotifikasiKemoService serta CalendarKemoService.
 class JadwalKemoService extends ChangeNotifier {
   static const String _defaultStorageKey = 'bcare_jadwal_kemo_data';
   static JadwalKemoService? activeInstance;
 
   final NotifikasiKemoService _notifikasiService;
   final CalendarKemoService _calendarService;
+  final JadwalKemoRepository _repository;
+  final FirebaseAuth? _customAuth;
+
+  StreamSubscription<User?>? _authSubscription;
+  StreamSubscription<List<JadwalKemo>>? _firestoreSubscription;
+
   List<JadwalKemo> _daftarJadwal = [];
   bool _isLoading = true;
+  String _currentDeviceId = '';
 
   late final Future<void> inisialisasiFuture;
 
   JadwalKemoService({
     NotifikasiKemoService? notifikasiService,
     CalendarKemoService? calendarService,
+    JadwalKemoRepository? repository,
+    FirebaseAuth? auth,
   })  : _notifikasiService = notifikasiService ?? NotifikasiKemoService(),
-        _calendarService = calendarService ?? CalendarKemoService() {
+        _calendarService = calendarService ?? CalendarKemoService(),
+        _repository = repository ?? JadwalKemoRepository(),
+        _customAuth = auth {
     activeInstance = this;
-    inisialisasiFuture = _muatDataDanJadwalkanUlang();
+    inisialisasiFuture = _inisialisasiAuthListener();
+  }
+
+  FirebaseAuth? get _auth {
+    if (_customAuth != null) return _customAuth;
+    try {
+      return FirebaseAuth.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Mengambil UID Firebase aktif atau ID pengguna dari AuthSession untuk pengujian.
+  String get _activeUserId {
+    final firebaseUser = _auth?.currentUser;
+
+    if (firebaseUser != null && firebaseUser.uid.isNotEmpty) {
+      return firebaseUser.uid;
+    }
+
+    return AuthSession.instance.userId ?? '';
+  }
+
+  /// Mengambil ID sesi pengguna aktif.
+  String get _activeSessionId {
+    return AuthSession.instance.sessionId ?? '';
   }
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
+    _firestoreSubscription?.cancel();
     if (activeInstance == this) activeInstance = null;
     super.dispose();
   }
 
-  /// Mengosongkan daftar jadwal di memori saat logout
-  void bersihkanDataMemori() {
-    _daftarJadwal = [];
-    notifyListeners();
-    debugPrint('[JadwalKemoService] Data jadwal di memori dibersihkan saat sesi berakhir');
-  }
-
-  /// Membatalkan seluruh notifikasi dan alarm jadwal kemo
-  Future<void> batalkanSemuaNotifikasi() async {
-    await _notifikasiService.batalkanSemua();
-  }
+  /// ID perangkat aktif saat ini untuk isolasi pengingat lokal
+  String get currentDeviceId => _currentDeviceId;
 
   /// Daftar jadwal terurut menurut waktu (paling awal ke paling akhir)
   List<JadwalKemo> get daftarJadwal => List.unmodifiable(_daftarJadwal);
 
   bool get isLoading => _isLoading;
+
+  /// Mengosongkan daftar jadwal di memori saat logout
+  void bersihkanDataMemori() {
+    _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
+    _daftarJadwal = [];
+    notifyListeners();
+    debugPrint('[JadwalKemoService] Data jadwal di memori dibersihkan saat sesi berakhir');
+  }
+
+  /// Membatalkan seluruh notifikasi dan alarm jadwal kemo di perangkat ini
+  Future<void> batalkanSemuaNotifikasi() async {
+    await _notifikasiService.batalkanSemua();
+  }
+
+  /// Mendengarkan perubahan status autentikasi Firebase
+  /// Sesuai aturan: Jika akun berganti, hentikan pendengar Firestore,
+  /// batalkan semua alarm di perangkat ini, dan buat pendengar baru untuk akun aktif.
+  Future<void> _inisialisasiAuthListener() async {
+    final auth = _auth;
+    if (auth == null) {
+      debugPrint('[JadwalKemoService] Auth tidak aktif atau Firebase belum diinisialisasi');
+      _currentDeviceId = await DeviceIdService.getDeviceId();
+      final currentUid = AuthService.currentUserId;
+      if (currentUid.isNotEmpty) {
+        await _muatDataDanDengarkanFirestore(currentUid);
+      } else {
+        _firestoreSubscription = _repository.streamSemua().listen((items) async {
+        _daftarJadwal = List<JadwalKemo>.from(items);
+        _isLoading = false;
+          await _sinkronisasiAlarmPerangkatIni(items);
+          notifyListeners();
+        });
+        _isLoading = false;
+        notifyListeners();
+      }
+      return;
+    }
+
+    final completer = Completer<void>();
+    bool isFirstEmit = true;
+
+    _authSubscription = auth.authStateChanges().listen((user) async {
+      debugPrint('[JadwalKemoService] Auth state changed (UID: ${user?.uid ?? "null"})');
+      await _hentikanFirestoreListenerDanBatalkanAlarm();
+
+      if (user != null && user.uid.isNotEmpty) {
+        await _muatDataDanDengarkanFirestore(user.uid);
+      } else {
+        _daftarJadwal = [];
+        _isLoading = false;
+        notifyListeners();
+      }
+
+      if (isFirstEmit) {
+        isFirstEmit = false;
+        if (!completer.isCompleted) completer.complete();
+      }
+    }, onError: (_) {
+      if (!completer.isCompleted) completer.complete();
+    });
+
+    return completer.future;
+  }
+
+  Future<void> _hentikanFirestoreListenerDanBatalkanAlarm() async {
+    await _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
+    await _notifikasiService.batalkanSemua();
+  }
 
   /// Kunci penyimpanan lokal per-pengguna untuk isolasi akun
   Future<String> _getEffectiveStorageKey() async {
@@ -80,97 +183,99 @@ class JadwalKemoService extends ChangeNotifier {
     return _defaultStorageKey;
   }
 
-  /// Memuat ulang data pengguna aktif (misal setelah login/logout)
-  Future<void> reloadUserData() async {
-    await _muatDataDanJadwalkanUlang();
-  }
-
-  /// Memuat data dari SharedPreferences dan menjadwalkan ulang notifikasi masa depan
-  Future<void> _muatDataDanJadwalkanUlang() async {
+  /// Memuat data dan mendengarkan stream Cloud Firestore
+  Future<void> _muatDataDanDengarkanFirestore(String uid) async {
     _isLoading = true;
+    notifyListeners();
 
     try {
-      final activeUserId = AuthService.currentUserId;
-      final activeSessionId = AuthService.currentSessionId;
+      _currentDeviceId = await DeviceIdService.getDeviceId();
 
-      // Jika belum ada user yang login, batalkan alarm lama dan jangan muat jadwal akun sebelumnya
-      if (!AuthService.isLoggedIn && activeUserId.isEmpty) {
-        await _notifikasiService.batalkanSemua();
-        _daftarJadwal = [];
-        debugPrint(
-            '[JadwalKemoService] Tidak ada sesi login aktif. Notifikasi dibatalkan dan memori dikosongkan.');
-        return;
-      }
-
-      // Batalkan alarm dari sesi sebelumnya sebelum menjadwalkan ulang untuk sesi aktif ini
-      await _notifikasiService.batalkanSemua();
-
+      // 1. Muat cache lokal SharedPreferences terlebih dahulu agar UI responsif saat offline
       final prefs = await SharedPreferences.getInstance();
       final key = await _getEffectiveStorageKey();
-      String? rawJson = prefs.getString(key);
-
-      final List<JadwalKemo> loaded = [];
+      final rawJson = prefs.getString(key);
       if (rawJson != null && rawJson.isNotEmpty) {
-        final List<dynamic> decoded = jsonDecode(rawJson) as List<dynamic>;
-        loaded.addAll(
-          decoded.map((item) => JadwalKemo.fromJson(item as Map<String, dynamic>)),
-        );
-
-        // Urutkan menurut waktu asc
-        loaded.sort((a, b) => a.waktu.compareTo(b.waktu));
+        try {
+          final List<dynamic> decoded = jsonDecode(rawJson) as List<dynamic>;
+          _daftarJadwal = decoded
+              .map((item) => JadwalKemo.fromJson(item as Map<String, dynamic>))
+              .toList()
+            ..sort((a, b) => a.waktu.compareTo(b.waktu));
+        } catch (_) {}
       }
 
-      _daftarJadwal = loaded;
+      // 2. Migrasi data lokal ke Firestore jika sebelumnya ada data lokal tapi Firestore belum terisi
+      await _repository.migrasiDataLokalJikaPerlu(
+        _daftarJadwal,
+        deviceId: _currentDeviceId,
+      );
 
-      // Jadwalkan ulang semua jadwal tersimpan yang masih di masa depan khusus untuk akun dan sesi ini
-      final now = DateTime.now();
-      int scheduledCount = 0;
-      for (final jadwal in loaded) {
-        if (jadwal.waktu.isAfter(now) &&
-            jadwal.status != 'Dibatalkan' &&
-            jadwal.status != 'Selesai' &&
-            jadwal.pengingat != 'Tidak Ada') {
-          await _notifikasiService.jadwalkanNotifikasi(
-            jadwal,
-            userId: activeUserId,
-            sessionId: activeSessionId,
-          );
-          scheduledCount++;
-        }
-      }
+      // 3. Pasang realtime snapshot listener ke koleksi users/{uid}/jadwal_kemo
+      _firestoreSubscription = _repository.streamSemua().listen((items) async {
+        _daftarJadwal = List<JadwalKemo>.from(items);
+        _isLoading = false;
 
-      debugPrint(
-          '[JadwalKemoService] Selesai memuat jadwal untuk user: "$activeUserId", session: "$activeSessionId" (Total: ${loaded.length}, Dijadwalkan: $scheduledCount)');
+        // Sinkronisasi alarm: HANYA pasang alarm untuk jadwal yang mengaktifkan pengingat di HP ini
+        await _sinkronisasiAlarmPerangkatIni(_daftarJadwal);
+
+        // Perbarui cache lokal
+        try {
+          final listMap = items.map((j) => j.toJson()).toList();
+          await prefs.setString(key, jsonEncode(listMap));
+        } catch (_) {}
+
+        notifyListeners();
+      }, onError: (err) {
+        debugPrint('[JadwalKemoService] Error stream Firestore: $err');
+        _isLoading = false;
+        notifyListeners();
+      });
     } catch (e) {
-      debugPrint('[JadwalKemoService] Gagal memuat data dari SharedPreferences: $e');
-    } finally {
+      debugPrint('[JadwalKemoService] Gagal inisialisasi Firestore: $e');
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  /// Menyimpan daftar jadwal aktif ke SharedPreferences pengguna
-  Future<void> _simpanKeStorage() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final key = await _getEffectiveStorageKey();
-      final listMap = _daftarJadwal.map((j) => j.toJson()).toList();
-      await prefs.setString(key, jsonEncode(listMap));
-    } catch (e) {
-      debugPrint('[JadwalKemoService] Gagal menyimpan ke SharedPreferences: $e');
+  /// Sinkronisasi alarm dan notifikasi lokal di perangkat saat ini.
+  /// Menerapkan pure function shouldScheduleOnThisDevice.
+  Future<void> _sinkronisasiAlarmPerangkatIni(List<JadwalKemo> items) async {
+    final now = DateTime.now();
+    final deviceId = _currentDeviceId.isNotEmpty
+        ? _currentDeviceId
+        : await DeviceIdService.getDeviceId();
+
+    // Batalkan seluruh alarm sesi sebelumnya di perangkat ini
+    await _notifikasiService.batalkanSemua();
+
+    // Jadwalkan hanya yang memenuhi syarat di HP ini
+    int scheduledCount = 0;
+    for (final jadwal in items) {
+      if (shouldScheduleOnThisDevice(jadwal, deviceId, now)) {
+        await _notifikasiService.jadwalkanNotifikasi(
+          jadwal,
+          userId: _activeUserId,
+          sessionId: _activeSessionId,
+        );
+        scheduledCount++;
+      }
+    }
+
+    debugPrint(
+        '[JadwalKemoService] Sinkronisasi alarm selesai (Total: ${items.length}, Dijadwalkan di HP ini: $scheduledCount)');
+  }
+
+  /// Memuat ulang data secara manual jika diperlukan
+  Future<void> reloadUserData() async {
+    final uid = AuthService.currentUserId;
+    if (uid.isNotEmpty) {
+      await _muatDataDanDengarkanFirestore(uid);
     }
   }
 
-  /// Menghasilkan ID integer 32-bit unik yang belum dipakai
-  int _generateUniqueId() {
-    int idCandidate = (DateTime.now().millisecondsSinceEpoch ~/ 1000) % 200000000;
-    while (_daftarJadwal.any((j) => j.id == idCandidate)) {
-      idCandidate = (idCandidate + 1) % 200000000;
-    }
-    return idCandidate;
-  }
-
-  /// Menambahkan jadwal kemoterapi baru
+  /// Menambahkan jadwal kemoterapi baru ke Cloud Firestore.
+  /// Pengingat perangkat saat ini otomatis diaktifkan jika pengingat tidak 'Tidak Ada'.
   Future<OperasiJadwalResult> tambahJadwal(
     DateTime waktu, {
     String? tindakan,
@@ -206,13 +311,18 @@ class JadwalKemoService extends ChangeNotifier {
       );
     }
 
-    final activeUserId = AuthService.currentUserId;
-    final activeSessionId = AuthService.currentSessionId;
+    final activeUserId = _activeUserId;
+    final activeSessionId = _activeSessionId;
+    final deviceId = _currentDeviceId.isNotEmpty
+        ? _currentDeviceId
+        : await DeviceIdService.getDeviceId();
 
-    final newJadwal = JadwalKemo(
-      id: _generateUniqueId(),
+    final tempJadwal = JadwalKemo(
+      id: 0,
       waktu: waktu,
-      tindakan: (tindakan != null && tindakan.trim().isNotEmpty) ? tindakan.trim() : 'Sesi Kemoterapi',
+      tindakan: (tindakan != null && tindakan.trim().isNotEmpty)
+          ? tindakan.trim()
+          : 'Sesi Kemoterapi',
       catatan: catatan,
       rumahSakit: rumahSakit,
       alamatFaskes: alamatFaskes,
@@ -223,61 +333,73 @@ class JadwalKemoService extends ChangeNotifier {
       sessionId: activeSessionId,
     );
 
-    _daftarJadwal.add(newJadwal);
-    _daftarJadwal.sort((a, b) => a.waktu.compareTo(b.waktu));
-    await _simpanKeStorage();
-    notifyListeners();
-
-    // Jadwalkan notifikasi jika status tidak dibatalkan / selesai dan pengingat aktif
-    JadwalNotifikasiResult? notifResult;
-    if (newJadwal.status != 'Dibatalkan' && newJadwal.status != 'Selesai' && newJadwal.pengingat != 'Tidak Ada') {
-      notifResult = await _notifikasiService.jadwalkanNotifikasi(
-        newJadwal,
-        userId: activeUserId,
-        sessionId: activeSessionId,
+    String? createdDocId;
+    try {
+      createdDocId = await _repository.tambah(tempJadwal, deviceId: deviceId);
+    } catch (e) {
+      debugPrint('[JadwalKemoService] Gagal menambahkan jadwal ke Firestore: $e');
+      return OperasiJadwalResult(
+        sukses: false,
+        pesan: 'Gagal menyimpan jadwal ke Firebase: $e',
       );
     }
-    debugPrint(
-        '[JadwalKemoService] Jadwal #${newJadwal.id} berhasil ditambahkan untuk user: "$activeUserId", session: "$activeSessionId"');
 
-    // Sinkronisasi ke Kalender Perangkat (best-effort, tidak membatalkan jadwal jika gagal)
+    // Sinkronisasi ke Kalender Perangkat HANYA jika kalender berjenis LOCAL tersedia
     String? createdEventId;
     try {
       createdEventId = await _calendarService.createEvent(
-        waktu: newJadwal.waktu,
-        catatan: '${newJadwal.tindakan}${newJadwal.rumahSakit != null ? ' di ${newJadwal.rumahSakit}' : ''}\n${newJadwal.catatan ?? ''}',
+        waktu: tempJadwal.waktu,
+        catatan:
+            '${tempJadwal.tindakan}${tempJadwal.rumahSakit != null ? ' di ${tempJadwal.rumahSakit}' : ''}\n${tempJadwal.catatan ?? ''}',
       );
       if (createdEventId != null) {
-        final index = _daftarJadwal.indexWhere((j) => j.id == newJadwal.id);
-        if (index != -1) {
-          final updatedWithCal = _daftarJadwal[index].copyWith(calendarEventId: createdEventId);
-          _daftarJadwal[index] = updatedWithCal;
-          await _simpanKeStorage();
-          notifyListeners();
-        }
+        await _repository.updateCalendarEventId(createdDocId, createdEventId);
       }
     } catch (e) {
-      debugPrint('[JadwalKemoService] Calendar sync tambahJadwal gagal (diabaikan): $e');
+      debugPrint('[JadwalKemoService] Calendar sync tambahJadwal diabaikan: $e');
     }
 
-    final finalJadwal = _daftarJadwal.firstWhere(
-      (j) => j.id == newJadwal.id,
-      orElse: () => newJadwal,
+    final deterministicId = docIdToNotificationId(createdDocId);
+    final finalJadwal = tempJadwal.copyWith(
+      docId: createdDocId,
+      id: deterministicId,
+      calendarEventId: createdEventId,
+      pengingatDevices: tempJadwal.pengingat != 'Tidak Ada' && deviceId.isNotEmpty
+          ? [deviceId]
+          : const [],
     );
+
+    final existingIdx = _daftarJadwal.indexWhere(
+      (j) => j.docId == createdDocId,
+    );
+
+    final updatedList = List<JadwalKemo>.from(_daftarJadwal);
+
+    if (existingIdx == -1) {
+      updatedList.add(finalJadwal);
+    } else {
+      updatedList[existingIdx] = finalJadwal;
+    }
+
+    updatedList.sort((a, b) => a.waktu.compareTo(b.waktu));
+
+    _daftarJadwal = updatedList;
+    notifyListeners();
 
     return OperasiJadwalResult(
       sukses: true,
-      pesan: notifResult?.pesan ?? 'Jadwal berhasil ditambahkan',
+      pesan: 'Jadwal berhasil ditambahkan',
       jadwal: finalJadwal,
-      notifikasiResult: notifResult,
       calendarEventId: createdEventId,
     );
   }
 
-  /// Mengubah jadwal yang sudah ada
+  /// Mengubah jadwal yang sudah ada dengan update() pada field yang berubah saja.
+  /// Pengingat perangkat (pengingatDevices) JANGAN disertakan di sini.
   Future<OperasiJadwalResult> ubahJadwal(
     int id,
     DateTime waktuBaru, {
+    String? docId,
     String? tindakanBaru,
     String? catatanBaru,
     String? rumahSakitBaru,
@@ -294,17 +416,33 @@ class JadwalKemoService extends ChangeNotifier {
       );
     }
 
-    final index = _daftarJadwal.indexWhere((j) => j.id == id);
-    if (index == -1) {
+    JadwalKemo? existing;
+    if (docId != null && docId.isNotEmpty) {
+      existing = _daftarJadwal.firstWhere(
+        (j) => j.docId == docId,
+        orElse: () => _daftarJadwal.firstWhere(
+          (j) => j.id == id,
+          orElse: () => throw StateError('Jadwal tidak ditemukan'),
+        ),
+      );
+    } else {
+      existing = _daftarJadwal.firstWhere(
+        (j) => j.id == id,
+        orElse: () => throw StateError('Jadwal tidak ditemukan'),
+      );
+    }
+
+    final targetDocId = existing.docId ?? docId;
+    if (targetDocId == null || targetDocId.isEmpty) {
       return const OperasiJadwalResult(
         sukses: false,
-        pesan: 'Jadwal tidak ditemukan',
+        pesan: 'Dokumen jadwal tidak memiliki ID Firestore yang valid',
       );
     }
 
     // Periksa duplikasi waktu dengan jadwal lain
     final bool isDuplicate = _daftarJadwal.any((j) =>
-        j.id != id &&
+        (j.docId != targetDocId && j.id != id) &&
         j.waktu.year == waktuBaru.year &&
         j.waktu.month == waktuBaru.month &&
         j.waktu.day == waktuBaru.day &&
@@ -318,127 +456,187 @@ class JadwalKemoService extends ChangeNotifier {
       );
     }
 
-    // Batalkan notifikasi lama
-    await _notifikasiService.batalkanNotifikasi(id);
+    // Siapkan Map hanya untuk field yang berubah
+    final changedFields = <String, dynamic>{};
+    if (existing.waktu != waktuBaru) {
+      changedFields['waktu'] = Timestamp.fromDate(waktuBaru);
+    }
+    if (tindakanBaru != null && tindakanBaru != existing.tindakan) {
+      changedFields['tindakan'] = tindakanBaru;
+    }
+    if (catatanBaru != existing.catatan) {
+      changedFields['catatan'] = catatanBaru;
+    }
+    if (rumahSakitBaru != existing.rumahSakit) {
+      changedFields['rumahSakit'] = rumahSakitBaru;
+    }
+    if (alamatFaskesBaru != existing.alamatFaskes) {
+      changedFields['alamatFaskes'] = alamatFaskesBaru;
+    }
+    if (kontakFaskesBaru != existing.kontakFaskes) {
+      changedFields['kontakFaskes'] = kontakFaskesBaru;
+    }
+    if (statusBaru != null && statusBaru != existing.status) {
+      changedFields['status'] = statusBaru;
+    }
+    if (pengingatBaru != null && pengingatBaru != existing.pengingat) {
+      changedFields['pengingat'] = pengingatBaru;
+    }
 
-    final oldCalendarEventId = _daftarJadwal[index].calendarEventId;
+    if (changedFields.isNotEmpty) {
+      try {
+        await _repository.ubah(targetDocId, changedFields);
+      } catch (e) {
+        debugPrint('[JadwalKemoService] Gagal mengubah jadwal di Firestore: $e');
+        return OperasiJadwalResult(
+          sukses: false,
+          pesan: 'Gagal mengubah jadwal: $e',
+        );
+      }
+    }
 
-    final activeUserId = AuthService.currentUserId;
-    final activeSessionId = AuthService.currentSessionId;
+    // Update kalender jika ada event kalender dan kalender LOCAL digunakan
+    if (existing.calendarEventId != null &&
+        (changedFields.containsKey('waktu') ||
+            changedFields.containsKey('catatan') ||
+            changedFields.containsKey('tindakan'))) {
+      try {
+        final rsText = rumahSakitBaru ?? existing.rumahSakit;
+        final rsPart = (rsText != null && rsText.isNotEmpty) ? ' di $rsText' : '';
+        final newEventId = await _calendarService.updateEvent(
+          calendarEventId: existing.calendarEventId,
+          waktuBaru: waktuBaru,
+          catatanBaru:
+              '${tindakanBaru ?? existing.tindakan}$rsPart\n${catatanBaru ?? existing.catatan ?? ''}',
+        );
+        if (newEventId != null && newEventId != existing.calendarEventId) {
+          await _repository.updateCalendarEventId(targetDocId, newEventId);
+        }
+      } catch (e) {
+        debugPrint('[JadwalKemoService] Calendar sync ubahJadwal diabaikan: $e');
+      }
+    }
 
-    final updatedJadwal = _daftarJadwal[index].copyWith(
+    final updatedJadwal = existing.copyWith(
       waktu: waktuBaru,
-      tindakan: tindakanBaru ?? _daftarJadwal[index].tindakan,
-      catatan: catatanBaru ?? _daftarJadwal[index].catatan,
-      rumahSakit: rumahSakitBaru ?? _daftarJadwal[index].rumahSakit,
-      alamatFaskes: alamatFaskesBaru ?? _daftarJadwal[index].alamatFaskes,
-      kontakFaskes: kontakFaskesBaru ?? _daftarJadwal[index].kontakFaskes,
-      status: statusBaru ?? _daftarJadwal[index].status,
-      pengingat: pengingatBaru ?? _daftarJadwal[index].pengingat,
-      userId: activeUserId,
-      sessionId: activeSessionId,
+      tindakan: tindakanBaru ?? existing.tindakan,
+      catatan: catatanBaru ?? existing.catatan,
+      rumahSakit: rumahSakitBaru ?? existing.rumahSakit,
+      alamatFaskes: alamatFaskesBaru ?? existing.alamatFaskes,
+      kontakFaskes: kontakFaskesBaru ?? existing.kontakFaskes,
+      status: statusBaru ?? existing.status,
+      pengingat: pengingatBaru ?? existing.pengingat,
     );
+    final curIdx = _daftarJadwal.indexWhere(
+        (j) => (j.docId != null && j.docId == targetDocId) || j.id == id);
+    if (curIdx != -1) {
+      _daftarJadwal[curIdx] = updatedJadwal;
+      _daftarJadwal.sort((a, b) => a.waktu.compareTo(b.waktu));
+      notifyListeners();
+    }
 
-    _daftarJadwal[index] = updatedJadwal;
-    _daftarJadwal.sort((a, b) => a.waktu.compareTo(b.waktu));
-    await _simpanKeStorage();
-    notifyListeners();
+    final deviceId = _currentDeviceId.isNotEmpty
+        ? _currentDeviceId
+        : await DeviceIdService.getDeviceId();
 
-    // Jadwalkan notifikasi baru jika aktif
+    // Batalkan notifikasi lama
+    await _notifikasiService.batalkanNotifikasi(id, docId: targetDocId);
+
+    // Jadwalkan ulang jika pengingat aktif di perangkat ini
     JadwalNotifikasiResult? notifResult;
-    if (updatedJadwal.status != 'Dibatalkan' && updatedJadwal.status != 'Selesai' && updatedJadwal.pengingat != 'Tidak Ada') {
+    if (shouldScheduleOnThisDevice(updatedJadwal, deviceId, now)) {
       notifResult = await _notifikasiService.jadwalkanNotifikasi(
         updatedJadwal,
-        userId: activeUserId,
-        sessionId: activeSessionId,
+        userId: AuthService.currentUserId,
+        sessionId: AuthService.currentSessionId,
       );
     }
-    debugPrint(
-        '[JadwalKemoService] Jadwal #$id berhasil diperbarui untuk user: "$activeUserId", session: "$activeSessionId"');
-
-    // Sinkronisasi pembaruan ke Kalender Perangkat (best-effort)
-    String? newEventId;
-    try {
-      newEventId = await _calendarService.updateEvent(
-        calendarEventId: oldCalendarEventId,
-        waktuBaru: updatedJadwal.waktu,
-        catatanBaru: '${updatedJadwal.tindakan}${updatedJadwal.rumahSakit != null ? ' di ${updatedJadwal.rumahSakit}' : ''}\n${updatedJadwal.catatan ?? ''}',
-      );
-      if (newEventId != null && newEventId != oldCalendarEventId) {
-        final curIdx = _daftarJadwal.indexWhere((j) => j.id == id);
-        if (curIdx != -1) {
-          final withNewId = _daftarJadwal[curIdx].copyWith(calendarEventId: newEventId);
-          _daftarJadwal[curIdx] = withNewId;
-          await _simpanKeStorage();
-          notifyListeners();
-        }
-      }
-    } catch (e) {
-      debugPrint('[JadwalKemoService] Calendar sync ubahJadwal gagal (diabaikan): $e');
-    }
-
-    final finalJadwal = _daftarJadwal.firstWhere(
-      (j) => j.id == id,
-      orElse: () => updatedJadwal,
-    );
 
     return OperasiJadwalResult(
       sukses: true,
       pesan: notifResult?.pesan ?? 'Jadwal berhasil diperbarui',
-      jadwal: finalJadwal,
+      jadwal: updatedJadwal,
       notifikasiResult: notifResult,
-      calendarEventId: newEventId ?? oldCalendarEventId,
+    );
+  }
+
+  /// Mengaktifkan atau menonaktifkan pengingat di HP ini menggunakan FieldValue.arrayUnion / arrayRemove
+  Future<void> togglePengingatDiPerangkatIni(String docId, bool aktif) async {
+    final deviceId = _currentDeviceId.isNotEmpty
+        ? _currentDeviceId
+        : await DeviceIdService.getDeviceId();
+
+    await _repository.setPengingatDiPerangkatIni(
+      docId,
+      aktif: aktif,
+      deviceId: deviceId,
     );
   }
 
   /// Mengubah status jadwal (misal: Selesai, Dibatalkan, Akan datang)
-  Future<bool> ubahStatusJadwal(int id, String statusBaru) async {
-    final index = _daftarJadwal.indexWhere((j) => j.id == id);
-    if (index == -1) return false;
-
-    if (statusBaru == 'Dibatalkan' || statusBaru == 'Selesai') {
-      await _notifikasiService.batalkanNotifikasi(id);
+  Future<bool> ubahStatusJadwal(int id, String statusBaru, {String? docId}) async {
+    JadwalKemo? target;
+    if (docId != null && docId.isNotEmpty) {
+      target = _daftarJadwal.firstWhere(
+        (j) => j.docId == docId,
+        orElse: () => _daftarJadwal.firstWhere((j) => j.id == id),
+      );
     } else {
-      // Re-schedule jika kembali ke Akan datang
-      if (_daftarJadwal[index].waktu.isAfter(DateTime.now())) {
-        await _notifikasiService.jadwalkanNotifikasi(_daftarJadwal[index]);
-      }
+      target = _daftarJadwal.firstWhere((j) => j.id == id);
     }
 
-    _daftarJadwal[index] = _daftarJadwal[index].copyWith(status: statusBaru);
-    await _simpanKeStorage();
-    notifyListeners();
+    final targetDocId = target.docId ?? docId;
+    if (targetDocId == null || targetDocId.isEmpty) return false;
+
+    final curIdx = _daftarJadwal.indexWhere(
+        (j) => (j.docId != null && j.docId == targetDocId) || j.id == id);
+    if (curIdx != -1) {
+      _daftarJadwal[curIdx] =
+          _daftarJadwal[curIdx].copyWith(status: statusBaru);
+      notifyListeners();
+    }
+
+    await _repository.ubahStatus(targetDocId, statusBaru);
     return true;
   }
 
-  /// Menghapus jadwal dan membatalkan kedua notifikasinya serta event kalender
-  Future<bool> hapusJadwal(int id) async {
-    final index = _daftarJadwal.indexWhere((j) => j.id == id);
-    if (index == -1) return false;
-
-    final targetJadwal = _daftarJadwal[index];
-
-    // Batalkan notifikasi
-    await _notifikasiService.batalkanNotifikasi(id);
-    debugPrint(
-        '[JadwalKemoService] Menghapus jadwal #$id untuk user: "${AuthService.currentUserId}"');
-
-    // Hapus event kalender jika ada (best-effort, diabaikan jika gagal)
-    try {
-      if (targetJadwal.calendarEventId != null) {
-        await _calendarService.deleteEvent(targetJadwal.calendarEventId);
-      }
-    } catch (e) {
-      debugPrint('[JadwalKemoService] Calendar sync hapusJadwal gagal (diabaikan): $e');
+  /// Menghapus jadwal dari Firestore dan membatalkan notifikasi serta event kalender
+  Future<bool> hapusJadwal(int id, {String? docId}) async {
+    JadwalKemo? target;
+    if (docId != null && docId.isNotEmpty) {
+      target = _daftarJadwal.firstWhere(
+        (j) => j.docId == docId,
+        orElse: () => _daftarJadwal.firstWhere((j) => j.id == id),
+      );
+    } else {
+      target = _daftarJadwal.firstWhere((j) => j.id == id);
     }
 
-    _daftarJadwal.removeAt(index);
-    await _simpanKeStorage();
+    final targetDocId = target.docId ?? docId;
+    if (targetDocId == null || targetDocId.isEmpty) return false;
+
+    // Batalkan notifikasi lokal berdasarkan ID jadwal yang ditemukan
+    await _notifikasiService.batalkanNotifikasi(
+      target.id,
+      docId: targetDocId,
+    );
+
+    // Hapus event kalender jika ada
+    if (target.calendarEventId != null) {
+      try {
+        await _calendarService.deleteEvent(target.calendarEventId);
+      } catch (_) {}
+    }
+
+    _daftarJadwal.removeWhere(
+        (j) => (j.docId != null && j.docId == targetDocId) || j.id == id);
     notifyListeners();
+
+    await _repository.hapus(targetDocId);
     return true;
   }
 
-  /// Mengambil daftar jadwal yang jatuh pada tanggal tertentu (tahun, bulan, hari yang sama)
+  /// Mengambil daftar jadwal yang jatuh pada tanggal tertentu
   List<JadwalKemo> jadwalPadaTanggal(DateTime tanggal) {
     return _daftarJadwal.where((j) =>
         j.waktu.year == tanggal.year &&
@@ -455,10 +653,19 @@ class JadwalKemoService extends ChangeNotifier {
         j.waktu.day == tanggal.day);
   }
 
-  /// Mengambil jadwal berdasarkan ID
+  /// Mengambil jadwal berdasarkan ID integer
   JadwalKemo? getJadwalById(int id) {
     try {
       return _daftarJadwal.firstWhere((j) => j.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Mengambil jadwal berdasarkan ID dokumen Firestore
+  JadwalKemo? getJadwalByDocId(String docId) {
+    try {
+      return _daftarJadwal.firstWhere((j) => j.docId == docId);
     } catch (_) {
       return null;
     }

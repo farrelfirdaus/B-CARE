@@ -1004,6 +1004,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                               final res = await service.ubahJadwal(
                                 editJadwal.id,
                                 targetDateTime,
+                                docId: editJadwal.docId,
                                 tindakanBaru: tindakanCtrl.text.trim(),
                                 catatanBaru: catatanCtrl.text.trim().isNotEmpty
                                     ? catatanCtrl.text.trim()
@@ -1251,6 +1252,105 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
               ),
               const SizedBox(height: 12),
 
+              // Kontrol Pengingat Khusus Perangkat Ini
+              Builder(builder: (bCtx) {
+                final service = context.watch<JadwalKemoService>();
+                final currentDeviceId = service.currentDeviceId;
+                final bool isAktifDiHpIni = currentDeviceId.isNotEmpty &&
+                    jadwal.pengingatDevices.contains(currentDeviceId);
+
+                String reminderLabelStatus;
+                Color reminderStatusColor;
+                if (isAktifDiHpIni) {
+                  reminderLabelStatus = 'Aktif di HP ini';
+                  reminderStatusColor = _semanticGreen;
+                } else if (jadwal.pengingatDevices.isNotEmpty) {
+                  reminderLabelStatus = 'Aktif di HP lain';
+                  reminderStatusColor = _semanticAmber;
+                } else {
+                  reminderLabelStatus = 'Mati';
+                  reminderStatusColor = _textMuted;
+                }
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF8FA),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _border),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: const BoxDecoration(
+                          color: _tint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.notifications_active_rounded,
+                          color: _primary,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Bunyikan pengingat di HP ini',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: _textTitle,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              reminderLabelStatus,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: reminderStatusColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: isAktifDiHpIni,
+                        activeColor: _primary,
+                        onChanged: (jadwal.docId == null || jadwal.docId!.isEmpty)
+                            ? null
+                            : (val) async {
+                                await service.togglePengingatDiPerangkatIni(
+                                  jadwal.docId!,
+                                  val,
+                                );
+                                if (sheetCtx.mounted) {
+                                  Navigator.pop(sheetCtx);
+                                }
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(val
+                                          ? 'Pengingat diaktifkan di HP ini'
+                                          : 'Pengingat dimatikan di HP ini'),
+                                      backgroundColor: _primary,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              },
+                      ),
+                    ],
+                  ),
+                );
+              }),
+
               _buildDetailRow(
                 icon: Icons.flag_rounded,
                 label: 'Status Tindakan',
@@ -1277,7 +1377,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                       onPressed: () async {
                         final service = context.read<JadwalKemoService>();
                         final newStatus = jadwal.status == 'Selesai' ? 'Akan datang' : 'Selesai';
-                        await service.ubahStatusJadwal(jadwal.id, newStatus);
+                        await service.ubahStatusJadwal(jadwal.id, newStatus, docId: jadwal.docId);
                         if (!sheetCtx.mounted) return;
                         Navigator.pop(sheetCtx);
                         if (mounted) {
@@ -1309,7 +1409,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                       onPressed: () async {
                         final service = context.read<JadwalKemoService>();
                         final newStatus = jadwal.status == 'Dibatalkan' ? 'Akan datang' : 'Dibatalkan';
-                        await service.ubahStatusJadwal(jadwal.id, newStatus);
+                        await service.ubahStatusJadwal(jadwal.id, newStatus, docId: jadwal.docId);
                         if (!sheetCtx.mounted) return;
                         Navigator.pop(sheetCtx);
                         if (mounted) {

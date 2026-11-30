@@ -90,7 +90,11 @@ class JadwalKemoHelper {
     );
 
     final service = context.read<JadwalKemoService>();
-    final result = await service.ubahJadwal(jadwal.id, targetDateTime);
+    final result = await service.ubahJadwal(
+      jadwal.id,
+      targetDateTime,
+      docId: jadwal.docId,
+    );
 
     if (!context.mounted) return;
 
@@ -146,7 +150,7 @@ class JadwalKemoHelper {
 
     if (confirm == true && context.mounted) {
       final service = context.read<JadwalKemoService>();
-      await service.hapusJadwal(jadwal.id);
+      await service.hapusJadwal(jadwal.id, docId: jadwal.docId);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

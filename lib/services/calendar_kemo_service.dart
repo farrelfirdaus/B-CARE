@@ -83,46 +83,89 @@ class CalendarKemoService {
     }
   }
 
+  /// Mengecek apakah suatu kalender berjenis LOCAL (bukan Google / cloud-synced)
+  static bool isLocalCalendar(Calendar cal) {
+    final accType = (cal.accountType ?? '').toLowerCase();
+    final accName = (cal.accountName ?? '').toLowerCase();
+    final name = (cal.name ?? '').toLowerCase();
+
+    // Akun Google atau layanan cloud sync lain BUKAN LOCAL
+    if (accType.contains('google') ||
+        accName.contains('@gmail.com') ||
+        name.contains('@gmail.com') ||
+        accType.contains('exchange') ||
+        accType.contains('yahoo') ||
+        accType.contains('outlook')) {
+      return false;
+    }
+
+    // Identifikasi kalender lokal perangkat
+    if (accType == 'local' ||
+        accType == 'phone' ||
+        accType == 'device' ||
+        accType == 'com.android.calendar' ||
+        accName == 'local' ||
+        accName == 'phone' ||
+        accName == 'device' ||
+        accName.isEmpty) {
+      return true;
+    }
+
+    return false;
+  }
+
+  /// Mengecek apakah hanya ada kalender akun Google/cloud-sync (tidak ada kalender LOCAL)
+  Future<bool> hasOnlyGoogleCalendars() async {
+    try {
+      final calendars = await getWritableCalendars();
+      if (calendars.isEmpty) return false;
+      return calendars.every((cal) => !isLocalCalendar(cal));
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Menentukan ID target kalender secara otomatis:
-  /// 1. Gunakan kalender yang tersimpan di SharedPreferences jika masih ada di daftar writable.
-  /// 2. Jika tidak ada atau tidak valid lagi, cari kalender akun Google (email @gmail.com atau accountType com.google).
-  /// 3. Jika tidak ada Google Calendar, pilih kalender default atau writable pertama.
-  /// 4. Simpan hasilnya ke SharedPreferences.
-  Future<String?> getOrResolveTargetCalendarId() async {
+  /// Persyaratan: HANYA menulis ke kalender berjenis LOCAL agar tidak ikut
+  /// tersinkronisasi ke perangkat lain via akun Google.
+  /// Jika hanya ada kalender akun Google, jangan menulis otomatis dan kembalikan null.
+  Future<String?> getOrResolveTargetCalendarId({bool onlyLocal = true}) async {
     try {
       final writableCalendars = await getWritableCalendars();
       if (writableCalendars.isEmpty) return null;
 
       final savedId = await getSavedCalendarId();
       if (savedId != null) {
-        final stillExists = writableCalendars.any((cal) => cal.id == savedId);
-        if (stillExists) {
-          return savedId;
+        final savedCal = writableCalendars.firstWhere(
+          (cal) => cal.id == savedId,
+          orElse: () => Calendar(),
+        );
+        if (savedCal.id != null) {
+          if (!onlyLocal || isLocalCalendar(savedCal)) {
+            return savedId;
+          }
         }
       }
 
-      // Cari kalender akun Google utama
-      Calendar? chosen;
+      // Cari kalender lokal perangkat
+      Calendar? chosenLocal;
       for (final cal in writableCalendars) {
-        final accountName = cal.accountName?.toLowerCase() ?? '';
-        final name = cal.name?.toLowerCase() ?? '';
-        if (accountName.contains('@gmail.com') ||
-            accountName.contains('google') ||
-            name.contains('@gmail.com')) {
-          chosen = cal;
+        if (isLocalCalendar(cal)) {
+          chosenLocal = cal;
           break;
         }
       }
 
-      // Fallback ke kalender default atau pertama
-      chosen ??= writableCalendars.firstWhere(
-        (c) => c.isDefault == true,
-        orElse: () => writableCalendars.first,
-      );
+      if (chosenLocal != null && chosenLocal.id != null) {
+        await setSelectedCalendarId(chosenLocal.id!);
+        return chosenLocal.id;
+      }
 
-      if (chosen.id != null) {
-        await setSelectedCalendarId(chosen.id!);
-        return chosen.id;
+      // Jika hanya ada kalender akun Google (bukan LOCAL), jangan menulis otomatis
+      if (onlyLocal) {
+        debugPrint(
+            '[CalendarKemoService] Hanya ditemukan kalender akun cloud/Google (bukan LOCAL). Penulisan otomatis kalender dibatalkan.');
+        return null;
       }
     } catch (e) {
       debugPrint('[CalendarKemoService] Gagal meresolve kalender target: $e');

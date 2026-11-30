@@ -301,13 +301,54 @@ class _FaskesScreenState extends State<FaskesScreen>
     }
   }
 
-  Future<void> _bukaDiMaps(double lat, double lon) async {
-    final Uri mapUri =
-        Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lon');
+  Future<void> _bukaDiMaps(double? lat, double? lon, {String? namaFaskes}) async {
+    final bool hasValidCoords = lat != null &&
+        lon != null &&
+        !lat.isNaN &&
+        !lon.isNaN &&
+        (lat != 0.0 || lon != 0.0);
+
+    String query;
+    if (hasValidCoords) {
+      query = '$lat,$lon';
+    } else if (namaFaskes != null && namaFaskes.trim().isNotEmpty) {
+      query = namaFaskes.trim();
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Lokasi fasilitas kesehatan tidak valid'),
+          backgroundColor: _primary,
+        ));
+      }
+      return;
+    }
+
+    final Uri mapUri = Uri.https(
+      'www.google.com',
+      '/maps/search/',
+      {
+        'api': '1',
+        'query': query,
+      },
+    );
+
     try {
-      if (await canLaunchUrl(mapUri)) {
-        await launchUrl(mapUri, mode: LaunchMode.externalApplication);
-      } else if (mounted) {
+      bool launched = false;
+      try {
+        launched = await launchUrl(mapUri, mode: LaunchMode.externalApplication);
+      } catch (e) {
+        debugPrint('[FaskesScreen] launchUrl externalApplication gagal: $e');
+      }
+
+      if (!launched) {
+        try {
+          launched = await launchUrl(mapUri, mode: LaunchMode.platformDefault);
+        } catch (e) {
+          debugPrint('[FaskesScreen] launchUrl platformDefault gagal: $e');
+        }
+      }
+
+      if (!launched && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Tidak dapat membuka aplikasi Google Maps'),
           backgroundColor: _primary,
@@ -417,7 +458,8 @@ class _FaskesScreenState extends State<FaskesScreen>
                         ),
                         onPressed: () {
                           Navigator.pop(ctx);
-                          _bukaDiMaps(faskes.latitude, faskes.longitude);
+                          _bukaDiMaps(faskes.latitude, faskes.longitude,
+                              namaFaskes: faskes.nama);
                         },
                         icon: const Icon(Icons.map_outlined, size: 18),
                         label: FittedBox(
@@ -1307,8 +1349,9 @@ class _FaskesScreenState extends State<FaskesScreen>
                         shape: const StadiumBorder(),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
-                      onPressed: () =>
-                          _bukaDiMaps(faskes.latitude, faskes.longitude),
+                      onPressed: () => _bukaDiMaps(
+                          faskes.latitude, faskes.longitude,
+                          namaFaskes: faskes.nama),
                       icon: const Icon(Icons.map_outlined, size: 16),
                       label: FittedBox(
                         fit: BoxFit.scaleDown,

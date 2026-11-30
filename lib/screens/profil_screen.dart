@@ -20,6 +20,7 @@ import 'kebijakan_privasi_screen.dart';
 import 'pengaturan_notifikasi_screen.dart';
 import 'privasi_keamanan_screen.dart';
 import 'syarat_ketentuan_screen.dart';
+import 'login_screen.dart';
 
 /// Halaman Profil Pengguna B-CARE dengan Desain Feminin & Modern
 class ProfilScreen extends StatefulWidget {
@@ -771,7 +772,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   Future<void> _showLogoutDialog() async {
     if (!mounted) return;
-    await konfirmasiDanKeluarAplikasi(context);
+    final shouldLogout = await showKonfirmasiKeluar(context);
+    if (shouldLogout == true && mounted) {
+      await AuthService.logout();
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    }
   }
 
   // ─── BUILD UTAMA ───────────────────────────────────────────────────────────
@@ -781,38 +790,85 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final mediaQuery = MediaQuery.of(context);
     final screenHeight = mediaQuery.size.height;
     final screenWidth = mediaQuery.size.width;
+    final hScale = (screenHeight / 800.0).clamp(0.9, 1.15);
 
     return Scaffold(
       backgroundColor: Colors.white,
+      extendBody: true,
       bottomNavigationBar:
           widget.showBottomNav ? _buildStandaloneBottomNav() : null,
       body: Stack(
+        clipBehavior: Clip.none,
         children: [
-          // 1. Gelombang Dekorasi Atas (Soft Pink Wave)
+          // 1. Gelombang Dekorasi Atas (Soft Pink Wave, gradasi halus menyatu tanpa terpotong tajam)
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: buildSoftBlobWidget(
               width: screenWidth,
-              height: screenHeight * 0.16,
-              painter: const AuthTopBlobPainter(),
+              height: screenHeight * (_isAdmin ? 0.25 : 0.16),
+              painter: _isAdmin
+                  ? const BerandaTopBlobPainter()
+                  : const AuthTopBlobPainter(),
             ),
           ),
 
-          // 2. Gelombang Dekorasi Bawah (Soft Pink Wave)
+          // 2. Gelombang / Gradasi Dekorasi Bawah (Mentok ke tepi paling bawah di belakang navbar, lebar penuh kiri-kanan)
           Positioned(
-            bottom: 0,
+            bottom: -80,
             left: 0,
             right: 0,
-            child: buildSoftBlobWidget(
-              width: screenWidth,
-              height: screenHeight * 0.18,
-              painter: const AuthBottomBlobPainter(),
+            child: IgnorePointer(
+              child: _isAdmin
+                  ? Container(
+                      width: screenWidth,
+                      height: screenHeight * 0.30,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [
+                            Color(0xFFFFD9E0),
+                            Color(0xFFFFF1F4),
+                            Color(0x00FFF1F4),
+                          ],
+                          stops: [0.0, 0.45, 1.0],
+                        ),
+                      ),
+                    )
+                  : buildSoftBlobWidget(
+                      width: screenWidth,
+                      height: screenHeight * 0.18,
+                      painter: const AuthBottomBlobPainter(),
+                    ),
             ),
           ),
 
-          // 3. Konten Utama Scrollable
+          // 3. Dekorasi Doodle Hati di Kanan Layar (diperkecil ~22% dan digeser naik agar memberi jarak jelas dari cincin avatar)
+          if (_isAdmin)
+            Positioned(
+              top: 68 * hScale,
+              right: 0,
+              width: 125,
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/images/dekor_hati_garis.png',
+                  width: 125,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.centerRight,
+                  errorBuilder: (context, error, stackTrace) => Image.asset(
+                    'assets/images/dekor_hati_garis.png.png',
+                    width: 125,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.centerRight,
+                    errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+
+          // 4. Konten Utama Scrollable
           _isAdmin ? _buildAdminProfileContent() : _buildUserProfileContent(),
         ],
       ),
@@ -825,12 +881,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return SafeArea(
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         child: Column(
           children: [
-            const SizedBox(height: 12),
-
-            // Header Judul "Profil Admin" (rata kiri)
+            // Header Judul "Profil Admin" (rata kiri, konsisten dengan Beranda)
             _buildAdminHeaderTitle(),
 
             const SizedBox(height: 18),
@@ -838,7 +892,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             // Foto Profil Lingkaran dengan Aksi Ganti Foto & Dekorasi Hati
             _buildAdminAvatarSection(),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // Nama Admin
             Text(
@@ -851,17 +905,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
             // Card 1: Informasi Akun (Nama, Email dinamis Firebase Auth, Peran)
             _buildAdminAccountInfoCard(),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
             // Card 2: Pengaturan Akun (Ubah Kata Sandi, Keluar)
             _buildAdminAccountSettingsCard(),
 
-            const SizedBox(height: 36),
+            const SizedBox(height: 24),
           ],
         ),
       ),
@@ -869,10 +923,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _buildAdminHeaderTitle() {
-    return Align(
-      alignment: Alignment.centerLeft,
+    return Center(
       child: Text(
         'Profil Admin',
+        textAlign: TextAlign.center,
         style: GoogleFonts.poppins(
           fontSize: 24,
           fontWeight: FontWeight.bold,
@@ -891,25 +945,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          // Dekorasi Hati & Garis di Sisi Kanan Atas Avatar (sesuai screenshot)
-          Positioned(
-            top: -12,
-            left: 55,
-            child: IgnorePointer(
-              child: Image.asset(
-                'assets/images/dekor_hati_garis.png',
-                width: 140,
-                fit: BoxFit.contain,
-                errorBuilder: (ctx, err, stack) => Image.asset(
-                  'assets/images/dekor_hati_garis.png.png',
-                  width: 140,
-                  fit: BoxFit.contain,
-                  errorBuilder: (c, e, s) => const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
-
           // Lingkaran Foto Besar dengan Border Pink Muda (diameter 108dp)
           GestureDetector(
             onTap: _showAdminPhotoSourceDialog,
@@ -1124,7 +1159,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
             // Baris 3: Peran (dinamis dari Firestore)
             _buildAdminInfoRow(
-              icon: Icons.edit_rounded,
+              icon: Icons.admin_panel_settings_outlined,
               label: 'Peran',
               value: _adminRole,
             ),

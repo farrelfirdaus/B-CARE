@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import '../models/artikel_model.dart';
 import '../services/artikel_service.dart';
 import 'artikel_detail_screen.dart';
@@ -38,14 +39,18 @@ class _ArtikelPratinjauScreenState extends State<ArtikelPratinjauScreen> {
     );
 
     final existing = service.findById(widget.artikel.id);
+    final String nowFormatted =
+        DateFormat('dd MMMM yyyy', 'id_ID').format(DateTime.now());
+
+    final artikelToPublish = widget.artikel.copyWith(
+      status: 'Dipublikasikan',
+      tanggal: nowFormatted,
+    );
+
     if (existing != null) {
-      service.updateArtikel(
-        widget.artikel.copyWith(status: 'Dipublikasikan'),
-      );
+      service.updateArtikel(artikelToPublish);
     } else {
-      service.tambahArtikel(
-        widget.artikel.copyWith(status: 'Dipublikasikan'),
-      );
+      service.tambahArtikel(artikelToPublish);
     }
 
     ScaffoldMessenger.of(context).showSnackBar(

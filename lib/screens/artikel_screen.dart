@@ -1,8 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import '../data/dummy_articles.dart';
 import '../models/article.dart';
+import '../models/artikel_model.dart';
+import '../services/artikel_service.dart';
 import '../widgets/artikel_common.dart';
 import 'artikel_detail_screen.dart';
 
@@ -21,26 +26,98 @@ class ArtikelScreen extends StatefulWidget {
 
 class _ArtikelScreenState extends State<ArtikelScreen> {
   String _selectedCategory = 'Semua';
-  bool _isLoading = false;
-  late List<Article> _allArticles;
+  bool _isRefreshing = false;
 
-  @override
-  void initState() {
-    super.initState();
-    // Urutkan artikel dari yang paling baru ke terlama
-    _allArticles = List<Article>.from(dummyArticles)
-      ..sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+  /// Konversi dari ArtikelModel (Firestore) ke Article (model view)
+  static Article _convertFromModel(ArtikelModel m) {
+    final blocks = m.isiKonten.split('\n\n');
+    final List<ArticleSection> sections = [];
+    String? currentHeading;
+    List<String> currentParagraphs = [];
+
+    for (final block in blocks) {
+      final lines = block.split('\n');
+      if (lines.length > 1 &&
+          !lines[0].trim().endsWith('.') &&
+          lines[0].trim().length < 65) {
+        if (currentParagraphs.isNotEmpty || currentHeading != null) {
+          sections.add(
+            ArticleSection(
+              heading: currentHeading,
+              paragraphs: List<String>.from(currentParagraphs),
+            ),
+          );
+          currentParagraphs.clear();
+        }
+        currentHeading = lines[0].trim();
+        currentParagraphs
+            .addAll(lines.sublist(1).where((l) => l.trim().isNotEmpty));
+      } else {
+        if (block.trim().isNotEmpty) {
+          currentParagraphs.add(block.trim());
+        }
+      }
+    }
+
+    if (currentParagraphs.isNotEmpty || currentHeading != null) {
+      sections.add(
+        ArticleSection(
+          heading: currentHeading,
+          paragraphs: List<String>.from(currentParagraphs),
+        ),
+      );
+    }
+
+    DateTime published = DateTime.now();
+    try {
+      published = DateFormat('dd MMMM yyyy', 'id_ID').parse(m.tanggal);
+    } catch (_) {
+      try {
+        if (m.createdAt != null) {
+          published = m.createdAt is DateTime
+              ? m.createdAt as DateTime
+              : DateTime.parse(m.createdAt.toString());
+        }
+      } catch (_) {}
+    }
+
+    int readMins = 4;
+    try {
+      final match = RegExp(r'\d+').firstMatch(m.waktuBaca);
+      if (match != null) {
+        readMins = int.tryParse(match.group(0) ?? '') ?? 4;
+      }
+    } catch (_) {}
+
+    return Article(
+      id: m.id,
+      title: m.judul,
+      category: m.kategori.replaceAll('Artikel ', '').trim(),
+      imageUrl: m.gambar,
+      publishedAt: published,
+      readMinutes: readMins,
+      summary: m.isiKonten.length > 120
+          ? '${m.isiKonten.substring(0, 120)}...'
+          : m.isiKonten,
+      sections: sections.isNotEmpty
+          ? sections
+          : [
+              ArticleSection(heading: null, paragraphs: [m.isiKonten]),
+            ],
+    );
   }
 
-  /// Simulasi pull-to-refresh
+  /// Pull-to-refresh: memanggil refresh() pada ArtikelService
   Future<void> _handleRefresh() async {
     setState(() {
-      _isLoading = true;
+      _isRefreshing = true;
     });
-    await Future.delayed(const Duration(milliseconds: 650));
+    try {
+      await Provider.of<ArtikelService>(context, listen: false).refresh();
+    } catch (_) {}
     if (mounted) {
       setState(() {
-        _isLoading = false;
+        _isRefreshing = false;
       });
     }
   }
@@ -67,13 +144,22 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Filter artikel berdasarkan kategori terpilih
+    final artikelService = Provider.of<ArtikelService>(context);
+    final bool isLoading = (artikelService.isLoading && artikelService.daftarArtikel.isEmpty) || _isRefreshing;
+
+    // Ambil hanya artikel yang berstatus 'Dipublikasikan' dari Firestore
+    final List<Article> publishedArticles = artikelService.artikelDipublikasikan
+        .map((m) => _convertFromModel(m))
+        .toList();
+
+    // Filter artikel berdasarkan kategori terpilih (case-insensitive & substring match)
     final filtered = _selectedCategory == 'Semua'
-        ? _allArticles
-        : _allArticles
-            .where((a) =>
-                a.category.toLowerCase() == _selectedCategory.toLowerCase())
-            .toList();
+        ? publishedArticles
+        : publishedArticles.where((a) {
+            final catA = a.category.toLowerCase().replaceAll('artikel', '').trim();
+            final catFilter = _selectedCategory.toLowerCase().trim();
+            return catA.contains(catFilter) || catFilter.contains(catA);
+          }).toList();
 
     // Di kategori "Semua", artikel paling baru dijadikan Featured Card
     final Article? featuredArticle =
@@ -146,7 +232,7 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
                   // Konten: State loading / Kosong / Daftar Artikel
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
-                    child: _isLoading
+                    child: isLoading
                         ? const ArtikelSkeletonLoading()
                         : _buildArticlesContent(
                             featuredArticle: featuredArticle,

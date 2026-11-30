@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 /// Model data untuk fitur Artikel B-Care
 class ArtikelModel {
   final String id;
@@ -11,6 +13,8 @@ class ArtikelModel {
   final String? ditinjauOleh;
   final String status; // "Draft" atau "Dipublikasikan"
   final bool gambarDariFile; // default false; true jika gambar dari galeri
+  final dynamic createdAt;
+  final dynamic updatedAt;
 
   const ArtikelModel({
     required this.id,
@@ -24,7 +28,68 @@ class ArtikelModel {
     this.ditinjauOleh,
     this.status = 'Draft',
     this.gambarDariFile = false,
+    this.createdAt,
+    this.updatedAt,
   });
+
+  /// Factory untuk membuat instance dari Map / Firestore data
+  factory ArtikelModel.fromMap(Map<String, dynamic> map, String docId) {
+    final String gambarVal = (map['gambar'] ?? '').toString();
+    final bool isFromDeviceFile = map['gambarDariFile'] == true;
+
+    return ArtikelModel(
+      id: docId.isNotEmpty ? docId : (map['id'] ?? '').toString(),
+      gambar: gambarVal,
+      kategori: (map['kategori'] ?? '').toString(),
+      judul: (map['judul'] ?? '').toString(),
+      tanggal: (map['tanggal'] ?? '').toString(),
+      waktuBaca: (map['waktuBaca'] ?? '').toString(),
+      isiKonten: (map['isiKonten'] ?? '').toString(),
+      penulis: (map['penulis'] ?? '').toString(),
+      ditinjauOleh: map['ditinjauOleh'] != null ? map['ditinjauOleh'].toString() : null,
+      status: (map['status'] ?? 'Draft').toString(),
+      gambarDariFile: isFromDeviceFile,
+      createdAt: map['createdAt'],
+      updatedAt: map['updatedAt'],
+    );
+  }
+
+  /// Factory untuk membaca langsung dari Firestore DocumentSnapshot
+  factory ArtikelModel.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>? ?? {};
+    return ArtikelModel.fromMap(data, doc.id);
+  }
+
+  /// Konversi data ke Map untuk disimpan ke Cloud Firestore
+  Map<String, dynamic> toMap() {
+    String safeGambar = gambar;
+    if (gambarDariFile ||
+        safeGambar.startsWith('/') ||
+        safeGambar.startsWith(r'C:\') ||
+        safeGambar.startsWith('file:')) {
+      if (!safeGambar.startsWith('http://') &&
+          !safeGambar.startsWith('https://') &&
+          !safeGambar.startsWith('assets/')) {
+        safeGambar = '';
+      }
+    }
+
+    return {
+      'id': id,
+      'gambar': safeGambar,
+      'kategori': kategori,
+      'judul': judul,
+      'tanggal': tanggal,
+      'waktuBaca': waktuBaca,
+      'isiKonten': isiKonten,
+      'penulis': penulis,
+      'ditinjauOleh': ditinjauOleh,
+      'status': status,
+      'gambarDariFile': false,
+      'createdAt': createdAt ?? FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
 
   ArtikelModel copyWith({
     String? id,
@@ -38,6 +103,8 @@ class ArtikelModel {
     String? ditinjauOleh,
     String? status,
     bool? gambarDariFile,
+    dynamic createdAt,
+    dynamic updatedAt,
   }) {
     return ArtikelModel(
       id: id ?? this.id,
@@ -51,6 +118,8 @@ class ArtikelModel {
       ditinjauOleh: ditinjauOleh ?? this.ditinjauOleh,
       status: status ?? this.status,
       gambarDariFile: gambarDariFile ?? this.gambarDariFile,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 }

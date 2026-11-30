@@ -51,8 +51,13 @@ class _ArtikelFormScreenState extends State<ArtikelFormScreen> {
 
     final nowStr = DateFormat('dd MMMM yyyy', 'id_ID').format(DateTime.now());
     _tanggalController = TextEditingController(text: a?.tanggal ?? nowStr);
-    _waktuBacaController =
-        TextEditingController(text: a?.waktuBaca ?? '07.30 WIB');
+
+    // Format waktu baca default 4 menit baca jika belum ada
+    String initialWaktuBaca = a?.waktuBaca ?? '4 menit baca';
+    if (initialWaktuBaca.contains('WIB')) {
+      initialWaktuBaca = '4 menit baca';
+    }
+    _waktuBacaController = TextEditingController(text: initialWaktuBaca);
     _isiController = TextEditingController(text: a?.isiKonten ?? '');
     _penulisController =
         TextEditingController(text: a?.penulis ?? 'Petugas B-Care');
@@ -178,7 +183,7 @@ class _ArtikelFormScreenState extends State<ArtikelFormScreen> {
       tanggal: _tanggalController.text.trim(),
       waktuBaca: _waktuBacaController.text.trim().isNotEmpty
           ? _waktuBacaController.text.trim()
-          : '07.30 WIB',
+          : '4 menit baca',
       isiKonten: _isiController.text.trim(),
       penulis: _penulisController.text.trim().isNotEmpty
           ? _penulisController.text.trim()
@@ -308,7 +313,7 @@ class _ArtikelFormScreenState extends State<ArtikelFormScreen> {
                       _buildFieldLabel('Waktu Baca'),
                       _buildTextField(
                         controller: _waktuBacaController,
-                        hintText: '07.30 WIB',
+                        hintText: '4 menit baca',
                       ),
                     ],
                   ),

@@ -437,10 +437,11 @@ class ArtikelCardWidget extends StatelessWidget {
                             ),
                           ),
                           ArtikelMetaItem(
-                            icon: Icons.access_time_rounded,
-                            text: ArtikelDateFormatter.formatTime(
-                              article.publishedAt,
+                            icon: Icons.timer_outlined,
+                            text: ArtikelDateFormatter.formatReadMinutes(
+                              article.readMinutes,
                             ),
+                            color: ArtikelColors.primary,
                           ),
                         ],
                       ),

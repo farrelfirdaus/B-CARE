@@ -167,7 +167,7 @@ class ArtikelDetailScreen extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
-                  // Baris meta: tanggal panjang ("14 Agustus 2026"), jam, dan estimasi waktu baca
+                  // Baris meta: tanggal panjang ("14 Agustus 2026") dan estimasi waktu baca
                   Wrap(
                     spacing: 14,
                     runSpacing: 6,
@@ -176,12 +176,6 @@ class ArtikelDetailScreen extends StatelessWidget {
                       ArtikelMetaItem(
                         icon: Icons.calendar_today_rounded,
                         text: ArtikelDateFormatter.formatLongDate(
-                          articleData.publishedAt,
-                        ),
-                      ),
-                      ArtikelMetaItem(
-                        icon: Icons.access_time_rounded,
-                        text: ArtikelDateFormatter.formatTime(
                           articleData.publishedAt,
                         ),
                       ),
@@ -452,30 +446,12 @@ class ArtikelBodyContent extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // 4. Gambar (Asset atau File dari galeri)
+        // 4. Gambar (Asset, Network, atau File dari galeri)
         AspectRatio(
           aspectRatio: 16 / 9,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: artikel.gambarDariFile
-                ? Image.file(
-                    File(artikel.gambar),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _buildPlaceholderImage(),
-                  )
-                : Image.asset(
-                    artikel.gambar,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) {
-                      final fallback =
-                          artikel.gambar.replaceAll('.png', '.jpeg');
-                      return Image.asset(
-                        fallback,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _buildPlaceholderImage(),
-                      );
-                    },
-                  ),
+            child: _buildArtikelImage(artikel),
           ),
         ),
         const SizedBox(height: 20),
@@ -542,6 +518,59 @@ class ArtikelBodyContent extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildArtikelImage(ArtikelModel artikel) {
+    final String gbr = artikel.gambar.trim();
+
+    if (gbr.isEmpty) {
+      return _buildPlaceholderImage();
+    }
+
+    if (artikel.gambarDariFile) {
+      return Image.file(
+        File(gbr),
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _buildPlaceholderImage(),
+      );
+    }
+
+    if (gbr.startsWith('http://') || gbr.startsWith('https://')) {
+      return Image.network(
+        gbr,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            color: ArtikelColors.tint,
+            child: const Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: ArtikelColors.primarySoft,
+                ),
+              ),
+            ),
+          );
+        },
+        errorBuilder: (_, _, _) => _buildPlaceholderImage(),
+      );
+    }
+
+    return Image.asset(
+      gbr,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) {
+        final fallback = gbr.replaceAll('.png', '.jpeg');
+        return Image.asset(
+          fallback,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _buildPlaceholderImage(),
+        );
+      },
     );
   }
 

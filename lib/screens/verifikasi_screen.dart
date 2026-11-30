@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
 import '../widgets/wave_header.dart';
 import 'beranda_screen.dart';
+import 'daftar_screen.dart';
 import 'masuk_screen.dart';
 
 /// Halaman Verifikasi Email Firebase B-Care
 class VerifikasiScreen extends StatefulWidget {
   final String email;
+  final bool sendOnInit;
 
   const VerifikasiScreen({
     super.key,
     required this.email,
+    this.sendOnInit = false,
   });
 
   @override
@@ -26,21 +29,53 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
 
   bool _isChecking = false;
   bool _isResending = false;
+  bool _isVerified = false;
   int _resendCooldown = 60;
   Timer? _cooldownTimer;
+  Timer? _verificationTimer;
 
   @override
   void initState() {
     super.initState();
-    // Kirim email verifikasi pertama kali saat masuk ke layar ini (jika user ada)
-    _sendInitialVerification();
+    if (widget.sendOnInit) {
+      _sendInitialVerification();
+    }
     _startCooldownTimer();
+    _startVerificationPolling();
   }
 
   @override
   void dispose() {
     _cooldownTimer?.cancel();
+    _verificationTimer?.cancel();
     super.dispose();
+  }
+
+  void _startVerificationPolling() {
+    _verificationTimer?.cancel();
+    _verificationTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      _pollVerificationStatus();
+    });
+  }
+
+  Future<void> _pollVerificationStatus() async {
+    if (!mounted || _isChecking || _isVerified) return;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+      await user.reload();
+      final refreshedUser = FirebaseAuth.instance.currentUser;
+      if (!mounted || _isVerified) return;
+      if (refreshedUser != null && refreshedUser.emailVerified) {
+        _verificationTimer?.cancel();
+        setState(() {
+          _isVerified = true;
+        });
+        _showSuccessBottomSheet();
+      }
+    } catch (_) {
+      // Abaikan error polling latar belakang agar tidak mengganggu pengguna
+    }
   }
 
   void _startCooldownTimer() {
@@ -94,8 +129,10 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
         if (!mounted) return;
 
         if (refreshedUser != null && refreshedUser.emailVerified) {
+          _verificationTimer?.cancel();
           setState(() {
             _isChecking = false;
+            _isVerified = true;
           });
           _showSuccessBottomSheet();
           return;
@@ -474,12 +511,47 @@ class _VerifikasiScreenState extends State<VerifikasiScreen> {
                           ],
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 16),
+
+                        // Tombol Ganti Email
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: () async {
+                              _verificationTimer?.cancel();
+                              _cooldownTimer?.cancel();
+                              await FirebaseAuth.instance.signOut();
+                              if (!context.mounted) return;
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(
+                                  builder: (context) => const DaftarScreen(),
+                                ),
+                                (route) => false,
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: _primaryPink,
+                            ),
+                            label: const Text(
+                              'Ganti Email',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: _primaryPink,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
 
                         // Tombol Kembali ke Halaman Masuk
                         Center(
                           child: TextButton(
                             onPressed: () async {
+                              _verificationTimer?.cancel();
+                              _cooldownTimer?.cancel();
                               await FirebaseAuth.instance.signOut();
                               if (!context.mounted) return;
                               Navigator.of(context).pushAndRemoveUntil(

@@ -157,7 +157,7 @@ class _StadiumDetailScreenState extends State<StadiumDetailScreen> {
                 // 3. Foto Stadium dalam Card Radius 20 dengan Shadow Rose
                 Container(
                   width: double.infinity,
-                  height: 200,
+                  height: 180,
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -172,14 +172,11 @@ class _StadiumDetailScreenState extends State<StadiumDetailScreen> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(19),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12.0),
-                      child: Center(
                         child: Image.asset(
                           stadium.imageAsset,
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Container(
                             color: _tint,
                             child: const Center(
                               child: Icon(
@@ -192,8 +189,6 @@ class _StadiumDetailScreenState extends State<StadiumDetailScreen> {
                         ),
                       ),
                     ),
-                  ),
-                ),
                 const SizedBox(height: 18),
 
                 // 4. Nama Stadium + Subjudul
@@ -233,8 +228,6 @@ class _StadiumDetailScreenState extends State<StadiumDetailScreen> {
                 _buildDisclaimerBox(),
                 const SizedBox(height: 20),
 
-                // 7. Tombol Pill "Mulai Skrining Sekarang"
-                _buildCtaButton(context),
               ],
             ),
           ),

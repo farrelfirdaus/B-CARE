@@ -15,6 +15,7 @@ import '../widgets/auth_text_field.dart';
 import '../widgets/pill_buttons.dart';
 import 'beranda_screen.dart';
 import 'daftar_screen.dart';
+import 'verifikasi_screen.dart';
 
 /// Halaman Masuk Aku / Login Form B-Care sesuai desain Figma (Screen 2)
 class MasukScreen extends StatefulWidget {
@@ -136,6 +137,40 @@ class _MasukScreenState extends State<MasukScreen> {
           ),
         );
         return;
+      }
+
+      // Pastikan email sudah terverifikasi sebelum mengizinkan masuk beranda
+      var fbUser = result.user ?? FirebaseAuth.instance.currentUser;
+      if (fbUser != null) {
+        try {
+          await fbUser.reload();
+          fbUser = FirebaseAuth.instance.currentUser ?? fbUser;
+        } catch (_) {}
+
+        if (fbUser != null && !fbUser.emailVerified) {
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Email Anda belum diverifikasi. Silakan verifikasi email terlebih dahulu.',
+              ),
+              backgroundColor: AuthColors.primary,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => VerifikasiScreen(
+                email: fbUser?.email ?? email,
+                sendOnInit: true,
+              ),
+            ),
+          );
+          return;
+        }
       }
 
       // Berhasil autentikasi -> Catat sesi in-memory

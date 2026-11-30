@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -379,7 +381,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ],
           ),
         ),
-        // Ikon lonceng solid (Icons.notifications_rounded) warna primer 28 dp, margin kanan 20 dp, sejajar nama, TANPA lingkaran/border/container
+        // Ikon lonceng solid dengan badge belum-dibaca realtime dari users/{uid}/notifications
         Padding(
           padding: const EdgeInsets.only(right: 2.0),
           child: InkWell(
@@ -392,14 +394,75 @@ class _BerandaScreenState extends State<BerandaScreen> {
               );
             },
             borderRadius: BorderRadius.circular(14),
-            child: const Icon(
+            child: _buildNotificationBellWithBadge(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNotificationBellWithBadge() {
+    final fbUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = fbUid.isNotEmpty ? fbUid : AuthService.currentUserId;
+
+    if (uid.isEmpty) {
+      return const Icon(
+        Icons.notifications_rounded,
+        color: _primary,
+        size: 28,
+      );
+    }
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('notifications')
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? const [];
+        final unreadCount = docs.where((d) {
+          final data = d.data();
+          final read = (data['read'] as bool?) ?? (data['isRead'] as bool?) ?? false;
+          return !read;
+        }).length;
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(
               Icons.notifications_rounded,
               color: _primary,
               size: 28,
             ),
-          ),
-        ),
-      ],
+            if (unreadCount > 0)
+              Positioned(
+                right: -4,
+                top: -4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD32F2F),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Center(
+                    child: Text(
+                      unreadCount > 99 ? '99+' : '$unreadCount',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.bold,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 

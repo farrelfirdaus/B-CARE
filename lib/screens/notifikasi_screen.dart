@@ -1,10 +1,9 @@
-import 'dart:async';
-
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../models/community_notification.dart';
-import '../services/community_notification_firestore_service.dart';
+import '../services/auth_service.dart';
 import 'artikel_screen.dart';
 import 'edukasi_screen.dart';
 import 'home_feed_screen.dart';
@@ -12,33 +11,8 @@ import 'jadwal_kemo_screen.dart';
 import 'post_detail_screen.dart';
 import 'riwayat_skrining_screen.dart';
 
-/// Jenis kategori notifikasi B-Care (untuk item lama / lokal).
-enum NotificationType { skrining, jadwalKemo, artikel, edukasi, forum, komunitas }
-
-/// Model data item notifikasi lokal (tipe lama / notifikasi terjadwal/kemo).
-/// Notifikasi komunitas menggunakan [CommunityNotification] dari Firestore.
-class BcareNotificationItem {
-  final String id;
-  final NotificationType type;
-  final String title;
-  final String description;
-  final String time;
-  final IconData icon;
-  bool isRead;
-
-  BcareNotificationItem({
-    required this.id,
-    required this.type,
-    required this.title,
-    required this.description,
-    required this.time,
-    required this.icon,
-    this.isRead = false,
-  });
-}
-
-/// Halaman Notifikasi B-Care — menggabungkan notifikasi lokal (lama) dan
-/// notifikasi komunitas dari Firestore.
+/// Halaman Notifikasi B-Care — membaca notifikasi secara realtime dari
+/// koleksi `users/{uid}/notifications` menggunakan StreamBuilder.
 class NotifikasiScreen extends StatefulWidget {
   const NotifikasiScreen({super.key});
 
@@ -57,113 +31,56 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
   // Filter: 0 = Semua, 1 = Belum Dibaca
   int _selectedFilterIndex = 0;
 
-  // Notifikasi lokal (lama — kemoterapi, artikel, dll)
-  late final List<BcareNotificationItem> _localNotifications;
-
-  // Notifikasi komunitas dari Firestore
-  List<CommunityNotification> _communityNotifications = [];
-  StreamSubscription<List<CommunityNotification>>? _communityNotifSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _localNotifications = [
-      BcareNotificationItem(
-        id: '1',
-        type: NotificationType.skrining,
-        title: 'Hasil Skrining Sudah Tersedia',
-        description: 'Hasil skrining payudaramu sudah dapat dilihat.',
-        time: 'Hari ini, 09.30',
-        icon: Icons.assignment_turned_in_rounded,
-        isRead: false,
-      ),
-      BcareNotificationItem(
-        id: '2',
-        type: NotificationType.jadwalKemo,
-        title: 'Jadwal Kemoterapi',
-        description: 'Kamu memiliki jadwal kemoterapi yang akan datang.',
-        time: 'Kemarin, 15.20',
-        icon: Icons.calendar_month_rounded,
-        isRead: false,
-      ),
-      BcareNotificationItem(
-        id: '3',
-        type: NotificationType.artikel,
-        title: 'Artikel Baru untukmu',
-        description: 'Yuk baca informasi terbaru seputar kesehatan payudara.',
-        time: '2 hari lalu',
-        icon: Icons.article_rounded,
-        isRead: false,
-      ),
-      BcareNotificationItem(
-        id: '4',
-        type: NotificationType.edukasi,
-        title: 'Materi Edukasi Baru',
-        description: 'Ada materi edukasi baru yang bisa kamu pelajari.',
-        time: '3 hari lalu',
-        icon: Icons.school_rounded,
-        isRead: true,
-      ),
-      BcareNotificationItem(
-        id: '5',
-        type: NotificationType.forum,
-        title: 'Aktivitas Forum',
-        description: 'Ada aktivitas baru di Forum B-Care.',
-        time: '5 hari lalu',
-        icon: Icons.forum_rounded,
-        isRead: true,
-      ),
-    ];
-
-    _startCommunityStream();
+  String get _uid {
+    final fbUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (fbUid.isNotEmpty) return fbUid;
+    return AuthService.currentUserId;
   }
 
-  void _startCommunityStream() {
-    _communityNotifSub = CommunityNotificationFirestoreService
-        .notificationsStream()
-        .listen(
-      (notifs) {
-        if (mounted) {
-          setState(() {
-            _communityNotifications = notifs;
-          });
+  CollectionReference<Map<String, dynamic>>? get _notificationsRef {
+    final uid = _uid;
+    if (uid.isEmpty) return null;
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('notifications');
+  }
+
+  DateTime _parseCreatedAt(Map<String, dynamic> data) {
+    final raw = data['createdAt'] ?? data['timestamp'];
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is DateTime) return raw;
+    if (raw is String) {
+      return DateTime.tryParse(raw) ?? DateTime.fromMillisecondsSinceEpoch(0);
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  bool _isNotificationRead(Map<String, dynamic> data) {
+    if (data['read'] is bool) return data['read'] as bool;
+    if (data['isRead'] is bool) return data['isRead'] as bool;
+    return false;
+  }
+
+  /// Menandai semua notifikasi di `users/{uid}/notifications` menjadi `read: true`
+  Future<void> _markAllAsRead() async {
+    final ref = _notificationsRef;
+    if (ref == null) return;
+
+    try {
+      final snapshot = await ref.get();
+      final unreadDocs =
+          snapshot.docs.where((doc) => !_isNotificationRead(doc.data())).toList();
+      if (unreadDocs.isNotEmpty) {
+        final batch = FirebaseFirestore.instance.batch();
+        for (final doc in unreadDocs) {
+          batch.update(doc.reference, {'read': true});
         }
-      },
-      onError: (e) {
-        // Stream error tidak perlu ditampilkan ke pengguna
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _communityNotifSub?.cancel();
-    super.dispose();
-  }
-
-  // ─── Helpers ──────────────────────────────────────────────────────────────
-
-  /// Jumlah total belum dibaca dari kedua sumber
-  int get _totalUnreadCount {
-    final localUnread = _localNotifications.where((n) => !n.isRead).length;
-    final communityUnread = _communityNotifications.where((n) => !n.isRead).length;
-    return localUnread + communityUnread;
-  }
-
-  /// Total semua notifikasi
-  int get _totalCount =>
-      _localNotifications.length + _communityNotifications.length;
-
-  /// Menandai semua notifikasi menjadi sudah dibaca
-  void _markAllAsRead() {
-    setState(() {
-      for (var n in _localNotifications) {
-        n.isRead = true;
+        await batch.commit();
       }
-    });
-    // Tandai notifikasi komunitas di Firestore
-    CommunityNotificationFirestoreService.markAllAsRead();
+    } catch (_) {}
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -178,58 +95,24 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  /// Menangani ketukan pada kartu notifikasi lokal (lama)
-  void _onLocalNotificationTapped(BcareNotificationItem item) {
-    setState(() {
-      item.isRead = true;
-    });
-
-    switch (item.type) {
-      case NotificationType.skrining:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const RiwayatSkriningScreen()),
-        );
-        break;
-      case NotificationType.jadwalKemo:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const JadwalKemoScreen()),
-        );
-        break;
-      case NotificationType.artikel:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ArtikelScreen()),
-        );
-        break;
-      case NotificationType.edukasi:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const EdukasiScreen()),
-        );
-        break;
-      case NotificationType.forum:
-      case NotificationType.komunitas:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
-        );
-        break;
-    }
-  }
-
-  /// Menangani ketukan pada kartu notifikasi komunitas (Firestore)
-  Future<void> _onCommunityNotificationTapped(CommunityNotification notif) async {
-    // Tandai terbaca di Firestore
-    if (!notif.isRead) {
-      await CommunityNotificationFirestoreService.markAsRead(notif.id);
+  /// Menangani ketukan pada kartu notifikasi: tandai `read: true` lalu arahkan sesuai tipe
+  Future<void> _onNotificationTapped(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) async {
+    final data = doc.data();
+    final isRead = _isNotificationRead(data);
+    if (!isRead) {
+      try {
+        await doc.reference.update({'read': true});
+      } catch (_) {}
     }
 
     if (!mounted) return;
 
-    if (notif.type == 'post_removed') {
-      // Post sudah dihapus — buka komunitas dengan pesan
+    final type = (data['type'] as String?) ?? '';
+    final postId = (data['postId'] as String?) ?? '';
+
+    if (type == 'post_removed') {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
@@ -245,69 +128,147 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           duration: const Duration(seconds: 3),
         ),
       );
+    } else if (postId.isNotEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PostDetailScreen(postId: postId),
+        ),
+      );
     } else {
-      // post_held, post_under_review, post_approved, report_ignored → buka detail post
-      if (notif.postId.isNotEmpty) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => PostDetailScreen(postId: notif.postId),
-          ),
-        );
+      switch (type) {
+        case 'skrining':
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const RiwayatSkriningScreen()),
+          );
+          break;
+        case 'jadwalKemo':
+        case 'jadwal_kemo':
+        case 'kemo':
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const JadwalKemoScreen()),
+          );
+          break;
+        case 'artikel':
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ArtikelScreen()),
+          );
+          break;
+        case 'edukasi':
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const EdukasiScreen()),
+          );
+          break;
+        case 'forum':
+        case 'komunitas':
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeFeedScreen()),
+          );
+          break;
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Bangun daftar campuran berdasarkan filter
-    // Notifikasi komunitas ditampilkan pertama (terbaru), lalu lokal
-    final filteredCommunity = _selectedFilterIndex == 1
-        ? _communityNotifications.where((n) => !n.isRead).toList()
-        : _communityNotifications;
-
-    final filteredLocal = _selectedFilterIndex == 1
-        ? _localNotifications.where((n) => !n.isRead).toList()
-        : _localNotifications;
-
-    final isEmpty = filteredCommunity.isEmpty && filteredLocal.isEmpty;
+    final ref = _notificationsRef;
 
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: _buildHeader(),
-      body: Column(
-        children: [
-          // 2. Baris Filter: "Semua" | "Belum Dibaca"
-          _buildFilterBar(),
+      body: ref == null
+          ? Column(
+              children: [
+                _buildFilterBar(totalCount: 0, unreadCount: 0),
+                const Divider(color: Color(0xFFF2F2F2), thickness: 1, height: 1),
+                Expanded(child: _buildEmptyState()),
+              ],
+            )
+          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: ref.snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return Column(
+                    children: [
+                      _buildFilterBar(totalCount: 0, unreadCount: 0),
+                      const Divider(
+                        color: Color(0xFFF2F2F2),
+                        thickness: 1,
+                        height: 1,
+                      ),
+                      const Expanded(
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: _primaryPink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
 
-          const Divider(color: Color(0xFFF2F2F2), thickness: 1, height: 1),
+                final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+                  snapshot.data?.docs ?? const [],
+                );
 
-          // 3 & 5. Daftar Notifikasi atau Empty State
-          Expanded(
-            child: isEmpty
-                ? _buildEmptyState()
-                : ListView.separated(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
+                // Urutkan terbaru di atas
+                docs.sort(
+                  (a, b) => _parseCreatedAt(b.data())
+                      .compareTo(_parseCreatedAt(a.data())),
+                );
+
+                final totalCount = docs.length;
+                final unreadCount =
+                    docs.where((d) => !_isNotificationRead(d.data())).length;
+
+                final filteredDocs = _selectedFilterIndex == 1
+                    ? docs.where((d) => !_isNotificationRead(d.data())).toList()
+                    : docs;
+
+                return Column(
+                  children: [
+                    // Baris Filter: "Semua" | "Belum Dibaca"
+                    _buildFilterBar(
+                      totalCount: totalCount,
+                      unreadCount: unreadCount,
                     ),
-                    itemCount: filteredCommunity.length + filteredLocal.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      if (index < filteredCommunity.length) {
-                        return _buildCommunityNotificationCard(
-                          filteredCommunity[index],
-                        );
-                      }
-                      final localIndex = index - filteredCommunity.length;
-                      return _buildLocalNotificationCard(filteredLocal[localIndex]);
-                    },
-                  ),
-          ),
-        ],
-      ),
+
+                    const Divider(
+                      color: Color(0xFFF2F2F2),
+                      thickness: 1,
+                      height: 1,
+                    ),
+
+                    // Daftar Notifikasi atau Empty State
+                    Expanded(
+                      child: filteredDocs.isEmpty
+                          ? _buildEmptyState()
+                          : ListView.separated(
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                              itemCount: filteredDocs.length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) {
+                                return _buildNotificationCard(
+                                  filteredDocs[index],
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
     );
   }
 
@@ -385,21 +346,24 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
   // ─── Filter Bar ───────────────────────────────────────────────────────────
 
-  Widget _buildFilterBar() {
+  Widget _buildFilterBar({
+    required int totalCount,
+    required int unreadCount,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
       child: Row(
         children: [
           _buildFilterChip(
             label: 'Semua',
-            count: _totalCount,
+            count: totalCount,
             isSelected: _selectedFilterIndex == 0,
             onTap: () => setState(() => _selectedFilterIndex = 0),
           ),
           const SizedBox(width: 10),
           _buildFilterChip(
             label: 'Belum Dibaca',
-            count: _totalUnreadCount,
+            count: unreadCount,
             isSelected: _selectedFilterIndex == 1,
             onTap: () => setState(() => _selectedFilterIndex = 1),
           ),
@@ -477,10 +441,10 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  // ─── Kartu Notifikasi Komunitas (Firestore) ───────────────────────────────
+  // ─── Kartu Notifikasi Firestore (`users/{uid}/notifications`) ────────────
 
-  /// Mengembalikan ikon konsisten sesuai tipe notifikasi komunitas.
-  IconData _communityIcon(String type) {
+  /// Mengembalikan ikon konsisten sesuai tipe notifikasi.
+  IconData _notificationIcon(String type) {
     switch (type) {
       case 'post_held':
         return Icons.pause_circle_outline_rounded;
@@ -492,13 +456,27 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         return Icons.thumb_up_alt_outlined;
       case 'post_removed':
         return Icons.delete_outline_rounded;
+      case 'skrining':
+        return Icons.assignment_turned_in_rounded;
+      case 'jadwalKemo':
+      case 'jadwal_kemo':
+      case 'kemo':
+        return Icons.calendar_month_rounded;
+      case 'artikel':
+        return Icons.article_rounded;
+      case 'edukasi':
+        return Icons.school_rounded;
+      case 'forum':
+      case 'komunitas':
+        return Icons.forum_rounded;
       default:
-        return Icons.groups_rounded;
+        return Icons.notifications_rounded;
     }
   }
 
   /// Format [DateTime] ke teks waktu relatif sederhana.
   String _formatTime(DateTime dt) {
+    if (dt.millisecondsSinceEpoch == 0) return 'Baru saja';
     final now = DateTime.now();
     final diff = now.difference(dt);
     if (diff.inMinutes < 1) return 'Baru saja';
@@ -509,22 +487,34 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     return '${dt.day}/${dt.month}/${dt.year}';
   }
 
-  Widget _buildCommunityNotificationCard(CommunityNotification notif) {
+  Widget _buildNotificationCard(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final data = doc.data();
+    final isRead = _isNotificationRead(data);
+    final title = (data['title'] as String?) ?? 'Notifikasi';
+    final message = (data['message'] as String?) ??
+        (data['body'] as String?) ??
+        (data['description'] as String?) ??
+        '';
+    final type = (data['type'] as String?) ?? '';
+    final createdAt = _parseCreatedAt(data);
+
     return InkWell(
-      onTap: () => _onCommunityNotificationTapped(notif),
+      onTap: () => _onNotificationTapped(doc),
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: notif.isRead ? Colors.white : const Color(0xFFFFF9FA),
+          color: isRead ? Colors.white : const Color(0xFFFFF9FA),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: notif.isRead ? const Color(0xFFEEEEEE) : _cardBorderColor,
-            width: notif.isRead ? 1 : 1.2,
+            color: isRead ? const Color(0xFFEEEEEE) : _cardBorderColor,
+            width: isRead ? 1 : 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: notif.isRead
+              color: isRead
                   ? Colors.black.withValues(alpha: 0.02)
                   : _primaryPink.withValues(alpha: 0.06),
               blurRadius: 8,
@@ -535,18 +525,18 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Ikon komunitas
+            // Ikon notifikasi
             Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: notif.isRead ? const Color(0xFFF7F7F7) : _palePinkBg,
+                color: isRead ? const Color(0xFFF7F7F7) : _palePinkBg,
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                _communityIcon(notif.type),
+                _notificationIcon(type),
                 size: 22,
-                color: notif.isRead ? const Color(0xFF9E9E9E) : _primaryPink,
+                color: isRead ? const Color(0xFF9E9E9E) : _primaryPink,
               ),
             ),
 
@@ -561,17 +551,16 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          notif.title,
+                          title,
                           style: GoogleFonts.poppins(
                             fontSize: 13.5,
-                            fontWeight: notif.isRead
-                                ? FontWeight.w600
-                                : FontWeight.bold,
+                            fontWeight:
+                                isRead ? FontWeight.w600 : FontWeight.bold,
                             color: _textDark,
                           ),
                         ),
                       ),
-                      if (!notif.isRead) ...[
+                      if (!isRead) ...[
                         const SizedBox(width: 8),
                         Container(
                           width: 8,
@@ -585,17 +574,18 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                     ],
                   ),
 
-                  const SizedBox(height: 4),
-
-                  Text(
-                    notif.message,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.normal,
-                      color: const Color(0xFF666666),
-                      height: 1.35,
+                  if (message.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      message,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.normal,
+                        color: const Color(0xFF666666),
+                        height: 1.35,
+                      ),
                     ),
-                  ),
+                  ],
 
                   const SizedBox(height: 8),
 
@@ -608,145 +598,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        _formatTime(notif.createdAt),
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: FontWeight.normal,
-                          color: const Color(0xFF9E9E9E),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Badge sumber: "Komunitas"
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _palePinkBg,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'Komunitas',
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: _primaryPink,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ─── Kartu Notifikasi Lokal (lama) ────────────────────────────────────────
-
-  Widget _buildLocalNotificationCard(BcareNotificationItem item) {
-    return InkWell(
-      onTap: () => _onLocalNotificationTapped(item),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: item.isRead ? Colors.white : const Color(0xFFFFF9FA),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: item.isRead ? const Color(0xFFEEEEEE) : _cardBorderColor,
-            width: item.isRead ? 1 : 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: item.isRead
-                  ? Colors.black.withValues(alpha: 0.02)
-                  : _primaryPink.withValues(alpha: 0.06),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: item.isRead ? const Color(0xFFF7F7F7) : _palePinkBg,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                item.icon,
-                size: 22,
-                color: item.isRead ? const Color(0xFF9E9E9E) : _primaryPink,
-              ),
-            ),
-
-            const SizedBox(width: 14),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.title,
-                          style: GoogleFonts.poppins(
-                            fontSize: 13.5,
-                            fontWeight: item.isRead
-                                ? FontWeight.w600
-                                : FontWeight.bold,
-                            color: _textDark,
-                          ),
-                        ),
-                      ),
-                      if (!item.isRead) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: _primaryPink,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  Text(
-                    item.description,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.normal,
-                      color: const Color(0xFF666666),
-                      height: 1.35,
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.access_time_rounded,
-                        size: 12,
-                        color: Color(0xFF9E9E9E),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        item.time,
+                        _formatTime(createdAt),
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.normal,

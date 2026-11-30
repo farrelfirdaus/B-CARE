@@ -153,11 +153,8 @@ class SkriningPersetujuanScreen extends StatelessWidget {
                                 height: 44,
                                 child: ElevatedButton(
                                   onPressed: () {
-                                    // Keluar dari alur skrining ke halaman asal pemanggil
-                                    var count = 0;
-                                    Navigator.of(context).popUntil((route) {
-                                      return count++ >= 2 || route.isFirst;
-                                    });
+                                    // Kembali ke halaman awal skrining
+                                    Navigator.of(context).pop();
                                   },
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: _btnTidak,

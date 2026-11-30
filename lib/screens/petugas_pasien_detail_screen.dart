@@ -29,11 +29,13 @@ class PetugasPasienDetailScreen extends StatelessWidget {
                     berisiko: pasien.berisiko,
                     jawaban: {
                       ...pasien.jawaban,
-                      1: pasien.usia.toString(),
+                      1: (pasien.usia > 0) ? pasien.usia.toString() : '-',
                     },
-                    beratBadan: pasien.beratBadan,
-                    tinggiBadan: pasien.tinggiBadan,
-                    nilaiIMT: pasien.imt,
+                    beratBadan:
+                        (pasien.beratBadan > 0) ? pasien.beratBadan : null,
+                    tinggiBadan:
+                        (pasien.tinggiBadan > 0) ? pasien.tinggiBadan : null,
+                    nilaiIMT: (pasien.imt > 0) ? pasien.imt : null,
                   )
                 : throw ArgumentError('Harus menyediakan riwayat atau pasien'));
 
@@ -194,8 +196,17 @@ class PetugasPasienDetailScreen extends StatelessWidget {
 
     // Ambil usia dari jawaban no. 1
     final rawUsia = riwayat.jawaban[1]?.toString().trim();
+    final matchNumber =
+        rawUsia != null ? RegExp(r'\d+').firstMatch(rawUsia) : null;
+    final parsedUsia =
+        matchNumber != null ? int.tryParse(matchNumber.group(0)!) : null;
+
     final String usiaStr;
-    if (rawUsia != null && rawUsia.isNotEmpty && rawUsia != '-') {
+    if (rawUsia != null &&
+        rawUsia.isNotEmpty &&
+        rawUsia != '-' &&
+        parsedUsia != null &&
+        parsedUsia > 0) {
       usiaStr = rawUsia.toLowerCase().contains('tahun')
           ? rawUsia
           : '$rawUsia Tahun';
@@ -241,10 +252,9 @@ class PetugasPasienDetailScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  (riwayat.nama.isNotEmpty &&
-                          riwayat.nama.toLowerCase() != 'carmenita lestari')
-                      ? riwayat.nama
-                      : AuthService.activeUserName,
+                  riwayat.nama.trim().isNotEmpty
+                      ? riwayat.nama.trim()
+                      : 'Pengguna',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
@@ -389,20 +399,24 @@ class PetugasPasienDetailScreen extends StatelessWidget {
   /// 2. Kartu Informasi IMT: judul pendek, subjudul di bawahnya, 3 ubin angka,
   /// dan strip Kategori IMT
   Widget _buildImtCard() {
-    final imtVal = riwayat.nilaiIMT;
+    final imtVal = (riwayat.nilaiIMT != null && riwayat.nilaiIMT! > 0)
+        ? riwayat.nilaiIMT
+        : null;
     final imtInfo = imtVal != null ? ImtInfo.fromValue(imtVal) : null;
 
-    final String beratStr = riwayat.beratBadan != null
-        ? (riwayat.beratBadan! % 1 == 0
-            ? '${riwayat.beratBadan!.toInt()} kg'
-            : '${riwayat.beratBadan!.toStringAsFixed(1)} kg')
-        : '-';
+    final String beratStr =
+        (riwayat.beratBadan != null && riwayat.beratBadan! > 0)
+            ? (riwayat.beratBadan! % 1 == 0
+                ? '${riwayat.beratBadan!.toInt()} kg'
+                : '${riwayat.beratBadan!.toStringAsFixed(1)} kg')
+            : '-';
 
-    final String tinggiStr = riwayat.tinggiBadan != null
-        ? (riwayat.tinggiBadan! % 1 == 0
-            ? '${riwayat.tinggiBadan!.toInt()} cm'
-            : '${riwayat.tinggiBadan!.toStringAsFixed(1)} cm')
-        : '-';
+    final String tinggiStr =
+        (riwayat.tinggiBadan != null && riwayat.tinggiBadan! > 0)
+            ? (riwayat.tinggiBadan! % 1 == 0
+                ? '${riwayat.tinggiBadan!.toInt()} cm'
+                : '${riwayat.tinggiBadan!.toStringAsFixed(1)} cm')
+            : '-';
 
     final String imtFormatted = imtVal != null
         ? imtVal.toStringAsFixed(1).replaceAll('.', ',')

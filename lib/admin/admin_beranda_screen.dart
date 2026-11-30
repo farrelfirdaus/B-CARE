@@ -76,6 +76,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
 
     await PasienSkriningService.instance.refresh();
     await AdminUserService.instance.fetchUsers(notify: false);
+    await SkriningStatistikService.instance.refresh();
 
     try {
       await artikelService.refresh();
@@ -395,7 +396,7 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
                     const SizedBox(height: 18),
 
                     // 5. AKTIVITAS TERBARU
-                    _buildRecentActivitiesSection(skriningService),
+                    _buildRecentActivitiesSection(),
                   ],
                 ),
               ),
@@ -1338,9 +1339,45 @@ class _AdminBerandaScreenState extends State<AdminBerandaScreen> {
     );
   }
 
-  /// 7. AKTIVITAS TERBARU
-  Widget _buildRecentActivitiesSection(PasienSkriningService service) {
-    final activities = service.aktivitasTerbaru;
+  /// Konversi data skrining Firestore (SkriningPasien) ke PasienSkriningModel
+  /// untuk kebutuhan tampilan Aktivitas Terbaru dan navigasi detail pasien.
+  PasienSkriningModel _konversiKePasienModel(SkriningPasien sp) {
+    final r = sp.riwayat;
+
+    // Ambil usia dari jawaban kuesioner no. 1 jika ada (tanpa nilai buatan)
+    final rawUsia = r.jawaban[1]?.toString().trim() ?? '';
+    final match = RegExp(r'\d+').firstMatch(rawUsia);
+    final usia = match != null ? (int.tryParse(match.group(0)!) ?? 0) : 0;
+
+    // Petakan jawaban kuesioner langsung dari dokumen Firestore
+    final Map<int, String> convertedJawaban = {};
+    r.jawaban.forEach((key, val) {
+      if (val != null) {
+        convertedJawaban[key] = val.toString();
+      }
+    });
+
+    return PasienSkriningModel(
+      id: r.id,
+      nama: r.nama.trim().isNotEmpty ? r.nama.trim() : 'Pengguna',
+      tanggal: r.tanggal,
+      berisiko: r.berisiko,
+      usia: usia,
+      beratBadan: r.beratBadan ?? 0.0,
+      tinggiBadan: r.tinggiBadan ?? 0.0,
+      imt: r.nilaiIMT ?? 0.0,
+      jawaban: convertedJawaban,
+    );
+  }
+
+  /// 5. AKTIVITAS TERBARU (MAKSIMAL 5 DATA SKRINING TERBARU DARI CLOUD FIRESTORE)
+  Widget _buildRecentActivitiesSection() {
+    final rawList = SkriningStatistikService.instance.rawPasienList;
+
+    // Pastikan terurut berdasarkan tanggal skrining terbaru dan ambil maksimal 5
+    final sorted = List<SkriningPasien>.from(rawList)
+      ..sort((a, b) => b.riwayat.tanggal.compareTo(a.riwayat.tanggal));
+    final activities = sorted.take(5).map(_konversiKePasienModel).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

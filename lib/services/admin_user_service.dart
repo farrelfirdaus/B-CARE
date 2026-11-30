@@ -171,43 +171,20 @@ class AdminUserData {
 /// Service untuk Manajemen Pengguna oleh Admin
 class AdminUserService extends ChangeNotifier {
   AdminUserService._internal() {
-    _initDefaultUsers();
     _syncWithUserService();
     UserService.instance.addListener(_syncWithUserService);
   }
 
   void _syncWithUserService() {
     final userAccounts = UserService.instance.users;
-    if (userAccounts.isNotEmpty) {
-      _users.clear();
-      for (final u in userAccounts) {
-        _users.add(AdminUserData.fromUserAccount(u));
-      }
-      notifyListeners();
-    }
+    _users
+      ..clear()
+      ..addAll(userAccounts.map(AdminUserData.fromUserAccount));
+    notifyListeners();
   }
 
   static final AdminUserService instance = AdminUserService._internal();
 
-  FirebaseFirestore? _mockFirestore;
-
-  /// Memeriksa ketersediaan Firebase sebelum mengakses Firestore
-  bool get _isFirebaseAvailable {
-    try {
-      return _mockFirestore != null || Firebase.apps.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Instance FirebaseFirestore (non-null) untuk operasi database pengguna
-  FirebaseFirestore get _firestore =>
-      _mockFirestore ?? FirebaseFirestore.instance;
-
-  @visibleForTesting
-  void setMockFirestore(FirebaseFirestore? firestore) {
-    _mockFirestore = firestore;
-  }
   final List<AdminUserData> _users = [];
   bool _isLoading = false;
 
@@ -218,154 +195,15 @@ class AdminUserService extends ChangeNotifier {
   int get activeUsers => _users.where((u) => u.isActive).length;
   int get inactiveUsers => _users.where((u) => !u.isActive).length;
 
-  void _initDefaultUsers() {
-    _users.clear();
-    _users.addAll([
-      AdminUserData(
-        uid: 'user_001',
-        firstName: 'Carmenita',
-        lastName: 'Lestari',
-        email: 'carmenita.lestari@gmail.com',
-        phoneNumber: '0812-8821-4401',
-        photoUrl: 'assets/images/profiles/carmenita_lestari.png',
-        role: 'user',
-        isActive: true,
-        registeredAt: DateTime(2026, 1, 10),
-        screeningCount: 3,
-        latestBmi: 20.3,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      AdminUserData(
-        uid: 'user_002',
-        firstName: 'Dewi',
-        lastName: 'Anggraeni',
-        email: 'dewi.anggraeni@gmail.com',
-        phoneNumber: '0813-4920-8812',
-        role: 'user',
-        isActive: true,
-        registeredAt: DateTime(2026, 1, 14),
-        screeningCount: 4,
-        latestBmi: 28.3,
-        latestBmiCategory: 'Kelebihan Berat',
-      ),
-      AdminUserData(
-        uid: 'user_003',
-        firstName: 'Ratna',
-        lastName: 'Sari',
-        email: 'ratna.sari@yahoo.com',
-        phoneNumber: '0857-1123-9941',
-        role: 'user',
-        isActive: true,
-        registeredAt: DateTime(2026, 1, 19),
-        screeningCount: 2,
-        latestBmi: 21.5,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      AdminUserData(
-        uid: 'user_004',
-        firstName: 'Siti',
-        lastName: 'Rahma',
-        email: 'siti.rahma@gmail.com',
-        phoneNumber: '0821-9988-3312',
-        role: 'user',
-        isActive: true,
-        registeredAt: DateTime(2026, 1, 24),
-        screeningCount: 2,
-        latestBmi: 22.8,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      AdminUserData(
-        uid: 'user_005',
-        firstName: 'Maya',
-        lastName: 'Indah',
-        email: 'maya.indah88@gmail.com',
-        phoneNumber: '0878-6654-1290',
-        role: 'user',
-        isActive: false,
-        registeredAt: DateTime(2026, 1, 29),
-        screeningCount: 1,
-        latestBmi: 24.1,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      AdminUserData(
-        uid: 'user_006',
-        firstName: 'Dian',
-        lastName: 'Sastrowardoyo',
-        email: 'dian.sastro@outlook.com',
-        phoneNumber: '0811-2345-6789',
-        role: 'user',
-        isActive: true,
-        registeredAt: DateTime(2026, 2, 1),
-        screeningCount: 5,
-        latestBmi: 19.8,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      AdminUserData(
-        uid: 'user_007',
-        firstName: 'Nina',
-        lastName: 'Kurnia',
-        email: 'nina.kurnia@gmail.com',
-        phoneNumber: '0856-7890-1234',
-        role: 'user',
-        isActive: false,
-        registeredAt: DateTime(2026, 2, 2),
-        screeningCount: 0,
-        latestBmi: 0.0,
-        latestBmiCategory: 'Belum Skrining',
-      ),
-      AdminUserData(
-        uid: 'admin_001',
-        firstName: 'dr. Farida',
-        lastName: 'Sp.B(K)Onk',
-        email: 'admin.farida@bcare.health',
-        phoneNumber: '0812-9900-1122',
-        role: 'admin',
-        isActive: true,
-        registeredAt: DateTime(2025, 12, 1),
-        screeningCount: 0,
-        latestBmi: 22.0,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-    ]);
-  }
-
-  /// Sinkronisasi dengan koleksi 'users' di Cloud Firestore (dengan fallback mulus)
+  /// Sinkronisasi data pengguna dari UserService
   Future<void> fetchUsers({bool notify = true}) async {
     _isLoading = true;
     if (notify) notifyListeners();
 
-    if (!_isFirebaseAvailable) {
-      debugPrint('[AdminUserService] Firebase belum diinisialisasi. Menggunakan cache data pengguna lokal.');
-      _isLoading = false;
-      if (notify) notifyListeners();
-      return;
-    }
+    _syncWithUserService();
 
-    try {
-      final snapshot = await _firestore.collection('users').get();
-      if (snapshot.docs.isNotEmpty) {
-        final List<AdminUserData> remoteList = [];
-        for (final doc in snapshot.docs) {
-          final data = doc.data();
-          remoteList.add(AdminUserData.fromMap(doc.id, data));
-        }
-
-        // Gabungkan pengguna lokal yang belum ada di Firestore
-        for (final local in _users) {
-          if (!remoteList.any((r) => r.email.toLowerCase() == local.email.toLowerCase())) {
-            remoteList.add(local);
-          }
-        }
-
-        _users.clear();
-        _users.addAll(remoteList);
-      }
-    } catch (e) {
-      debugPrint('[AdminUserService] Gagal mengambil data pengguna dari Firestore (menggunakan data lokal): $e');
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+    _isLoading = false;
+    if (notify) notifyListeners();
   }
 
   /// Mengubah status aktif / nonaktif akun pengguna
@@ -378,22 +216,7 @@ class AdminUserService extends ChangeNotifier {
     }
 
     await UserService.instance.setAktif(uid, nextStatus);
-
-    if (!_isFirebaseAvailable) {
-      debugPrint('[AdminUserService] Firebase belum diinisialisasi. Perubahan status hanya disimpan di memori lokal.');
-      return true;
-    }
-
-    try {
-      await _firestore.collection('users').doc(uid).set({
-        'isActive': nextStatus,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      return true;
-    } catch (e) {
-      debugPrint('[AdminUserService] Gagal update status ke Firestore (disimpan secara lokal): $e');
-      return true;
-    }
+    return true;
   }
 
   /// Cari pengguna berdasarkan UID

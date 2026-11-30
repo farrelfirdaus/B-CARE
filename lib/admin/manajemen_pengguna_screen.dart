@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/admin_user_service.dart';
+import '../services/skrining_statistik_service.dart';
 import '../services/user_service.dart';
 import 'admin_constants.dart';
 import 'admin_route_guard.dart';
@@ -42,6 +43,13 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
 
   void _onUserDataChanged() {
     if (mounted) setState(() {});
+  }
+
+  String _jumlahSkriningText(String uid) {
+    final statistik = SkriningStatistikService.instance;
+    if (statistik.isLoading) return '-';
+    final jumlah = statistik.rawPasienList.where((sp) => sp.uid == uid).length;
+    return '${jumlah}x Skrining';
   }
 
   Future<void> _handleRefresh() async {
@@ -614,12 +622,15 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                           const Icon(Icons.medical_services_outlined,
                               size: 12, color: AdminColors.primary),
                           const SizedBox(width: 4),
-                          Text(
-                            '${user.screeningCount}x Skrining',
-                            style: GoogleFonts.poppins(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: AdminColors.primary,
+                          ListenableBuilder(
+                            listenable: SkriningStatistikService.instance,
+                            builder: (context, _) => Text(
+                              _jumlahSkriningText(user.id),
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: AdminColors.primary,
+                              ),
                             ),
                           ),
                         ],
@@ -700,8 +711,14 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                     _buildDetailItem(Icons.calendar_today_outlined,
                         'Tanggal Daftar', currentUser.tanggalDaftarFormatted),
                     const SizedBox(height: 8),
-                    _buildDetailItem(Icons.medical_services_outlined,
-                        'Jumlah Skrining', '${currentUser.screeningCount}x Skrining'),
+                    ListenableBuilder(
+                      listenable: SkriningStatistikService.instance,
+                      builder: (context, _) => _buildDetailItem(
+                        Icons.medical_services_outlined,
+                        'Jumlah Skrining',
+                        _jumlahSkriningText(currentUser.id),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     const Divider(color: AdminColors.border, height: 1),
                     const SizedBox(height: 14),

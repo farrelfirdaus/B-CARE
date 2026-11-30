@@ -196,6 +196,10 @@ class SkriningStatistikService extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   List<SkriningDataModel> get semuaSkrining => List.unmodifiable(_items);
 
+  /// Seluruh data riwayat skrining pasien dari Firestore beserta UID pengguna
+  List<SkriningPasien> get rawPasienList =>
+      List.unmodifiable(_rawPasienList);
+
   /// Total seluruh skrining yang tersimpan di Firestore / sistem
   int get totalSkriningKeseluruhan => _items.length;
 

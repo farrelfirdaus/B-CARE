@@ -66,7 +66,7 @@ class SkriningScreen extends StatelessWidget {
 
                         // 2. Judul & Paragraf Deskripsi (bagian atas judul di ~23.5% tinggi body)
                         Positioned(
-                          top: effectiveHeight * 0.235,
+                          top: effectiveHeight * 0.12,
                           left: 24,
                           right: 24,
                           child: Column(
@@ -104,10 +104,10 @@ class SkriningScreen extends StatelessWidget {
                         // 3. Ilustrasi wanita pita: selebar layar, dari ~45% sampai ~75% tinggi body
                         // Overlap dengan tombol maksimal 6 dp (<= 8 dp)
                         Positioned(
-                          top: effectiveHeight * 0.45,
+                          top: effectiveHeight * 0.39,
                           left: 0,
                           right: 0,
-                          height: (effectiveHeight * 0.30) + 6.0,
+                          height: (effectiveHeight * 0.36) + 6.0,
                           child: Image.asset(
                             'assets/images/ilus_wanita_pita.png',
                             width: screenWidth,

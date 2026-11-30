@@ -17,10 +17,11 @@ import '../widgets/pink_blob_background.dart';
 import 'bantuan_screen.dart';
 import 'edit_profil_screen.dart';
 import 'kebijakan_privasi_screen.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'pengaturan_notifikasi_screen.dart';
 import 'privasi_keamanan_screen.dart';
 import 'syarat_ketentuan_screen.dart';
-import 'login_screen.dart';
+import 'masuk_screen.dart';
 
 /// Halaman Profil Pengguna B-CARE dengan Desain Feminin & Modern
 class ProfilScreen extends StatefulWidget {
@@ -770,17 +771,65 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   // ─── MODAL KONFIRMASI LOGOUT ───────────────────────────────────────────────
 
-  Future<void> _showLogoutDialog() async {
+      Future<void> _showLogoutDialog() async {
     if (!mounted) return;
-    final shouldLogout = await showKonfirmasiKeluar(context);
-    if (shouldLogout == true && mounted) {
+
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: Text(
+          'Keluar Akun',
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.bold,
+            color: _primaryPink,
+          ),
+        ),
+        content: Text(
+          'Apakah kamu yakin ingin keluar dari akun ini?',
+          style: GoogleFonts.poppins(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.poppins(color: Colors.grey[700]),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              'Keluar',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.bold,
+                color: _primaryPink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (yakin != true || !mounted) return;
+
+    try {
       await AuthService.logout();
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
-    }
+    } catch (_) {}
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => MasukScreen()),
+      (route) => false,
+    );
   }
 
   // ─── BUILD UTAMA ───────────────────────────────────────────────────────────

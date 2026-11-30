@@ -25,11 +25,12 @@ class JadwalMendatangScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final jadwalService = context.watch<JadwalKemoService>();
     final now = DateTime.now();
+    final nowMinute = DateTime(now.year, now.month, now.day, now.hour, now.minute);
     final timezoneLabel = JadwalKemoHelper.getTimezoneLabel();
 
     // Saring hanya jadwal hari ini dan yang akan datang
     final upcomingJadwal = jadwalService.daftarJadwal
-        .where((j) => !j.waktu.isBefore(now))
+        .where((j) => !j.waktu.isBefore(nowMinute))
         .toList()
       ..sort((a, b) => a.waktu.compareTo(b.waktu));
 

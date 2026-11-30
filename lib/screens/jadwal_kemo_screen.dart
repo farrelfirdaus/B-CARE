@@ -458,7 +458,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
 
     TimeOfDay formTime = editJadwal != null
         ? TimeOfDay(hour: editJadwal.waktu.hour, minute: editJadwal.waktu.minute)
-        : const TimeOfDay(hour: 8, minute: 0);
+        : TimeOfDay(hour: now.hour, minute: now.minute);
 
     String formStatus = editJadwal?.status ?? 'Akan datang';
     String formPengingat = editJadwal?.pengingat ?? '30 Menit Sebelumnya';
@@ -983,6 +983,8 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                               formTime.hour,
                               formTime.minute,
                             );
+
+                            final openedAt = DateTime(now.year, now.month, now.day, now.hour, now.minute);
 
                             if (!isEdit && targetDateTime.isBefore(DateTime.now())) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -1659,11 +1661,12 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
 
   /// Tiga Kartu Ringkasan Sejajar dengan Expanded & Jarak 12 (FittedBox)
   Widget _buildSummaryCards(JadwalKemoService service) {
-    final now = DateTime.now();
+    final now = DateTime.now();  
+    final nowMinute = DateTime(now.year, now.month, now.day, now.hour, now.minute);
     final all = service.daftarJadwal;
-
+    
     final upcomingCount = all
-        .where((j) => j.waktu.isAfter(now) && j.status != 'Selesai' && j.status != 'Dibatalkan')
+        .where((j) => j.waktu.isBefore(nowMinute) && j.status != 'Selesai' && j.status != 'Dibatalkan')
         .length;
 
     final todayCount = all
@@ -1675,7 +1678,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
         .length;
 
     final finishedCount = all
-        .where((j) => j.status == 'Selesai' || (j.waktu.isBefore(now) && j.status != 'Dibatalkan'))
+        .where((j) => j.status == 'Selesai' || (j.waktu.isBefore(nowMinute) && j.status != 'Dibatalkan'))
         .length;
 
     return Row(

@@ -51,3 +51,18 @@ backend/dataset_master.csv
 backend/*.pkl
 backend/*.db
 backend/__pycache__/
+
+# Environment configuration
+.env
+*.env
+backend/.env
+!.env.example
+!backend/.env.example
+
+# Firebase service account credentials
+*serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+backend/*service_account*.json
+
+

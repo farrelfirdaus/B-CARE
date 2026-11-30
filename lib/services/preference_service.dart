@@ -203,6 +203,7 @@ class PreferenceService {
           'firstName': user.firstName.trim(),
           'lastName': user.lastName.trim(),
           'email': user.email.trim(),
+          'updatedAt': FieldValue.serverTimestamp(),
         };
         // PENTING: Hanya simpan phoneNumber jika tidak kosong. Jangan pernah mengosongkan phoneNumber di Firestore!
         if (cleanPhone.isNotEmpty) {

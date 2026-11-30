@@ -39,6 +39,23 @@ class AuthService {
     return '';
   }
 
+/// Mengambil Firebase ID Token pengguna yang sedang login.
+static Future<String?> getFirebaseIdToken() async {
+  try {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      debugPrint('[AuthService] Tidak ada pengguna Firebase yang login.');
+      return null;
+    }
+
+    return await user.getIdToken();
+  } catch (e) {
+    debugPrint('[AuthService] Gagal mengambil Firebase ID Token: ${e.runtimeType}');
+    return null;
+  }
+}
+
   /// Mengambil Session ID aktif di perangkat
   static String get currentSessionId {
     return AuthSession.instance.sessionId ?? '';

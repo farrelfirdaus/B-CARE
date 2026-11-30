@@ -2,7 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import '../services/skrining_api_service.dart';
 import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
 import '../services/auth_session.dart';
@@ -69,6 +71,44 @@ class _MasukScreenState extends State<MasukScreen> {
     _passwordFocus.dispose();
     super.dispose();
   }
+
+
+Future<void> _syncSatusehat() async {
+  try {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      debugPrint('[SATUSEHAT] Pengguna belum login Firebase.');
+      return;
+    }
+
+    final idToken = await user.getIdToken();
+
+    if (idToken == null || idToken.isEmpty) {
+      debugPrint('[SATUSEHAT] Firebase ID Token tidak tersedia.');
+      return;
+    }
+
+    final response = await http.post(
+      Uri.parse('$kBaseUrl/satusehat/sync-me'),
+      headers: {
+        'Authorization': 'Bearer $idToken',
+        'Content-Type': 'application/json',
+      },
+    ).timeout(const Duration(seconds: 45));
+
+    debugPrint(
+      '[SATUSEHAT] HTTP Status: ${response.statusCode}',
+    );
+
+    debugPrint(
+      '[SATUSEHAT] Response Body: ${response.body}',
+    );
+
+  } catch (e) {
+    debugPrint('[SATUSEHAT] Sinkronisasi gagal: ${e.runtimeType}');
+  }
+}
 
   void _handleMasukClick() {
     if (_isLoading) return;
@@ -171,6 +211,13 @@ class _MasukScreenState extends State<MasukScreen> {
           );
           return;
         }
+      }
+
+      // Sinkronisasi pasien ke SATUSEHAT hanya untuk akun pengguna
+      final role = result.role.toLowerCase();
+
+      if (role != 'admin' && role != 'petugas') {
+        await _syncSatusehat();
       }
 
       // Berhasil autentikasi -> Catat sesi in-memory
@@ -296,10 +343,15 @@ Future<void> _handleGoogleLogin() async {
 
     // Tentukan hak akses pengguna
     final assignedRole =
-        (authResult.role.toLowerCase() == 'admin' ||
-                authResult.role.toLowerCase() == 'petugas')
-            ? 'petugas'
-            : 'user';
+    (authResult.role.toLowerCase() == 'admin' ||
+    authResult.role.toLowerCase() == 'petugas')
+    ? 'petugas'
+    : 'user';
+
+    // Sinkronisasi pasien ke SATUSEHAT
+    if (assignedRole == 'user') {
+      await _syncSatusehat();
+      }
 
     final googleName = authResult.user?.displayName?.trim();
 

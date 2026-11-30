@@ -2,3 +2,9 @@ flask
 flask-cors
 pandas
 scikit-learn==1.8.0
+requests
+python-dotenv
+google-auth
+firebase-admin
+pytest
+gunicorn

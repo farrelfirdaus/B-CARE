@@ -1,0 +1,14 @@
+# Ignore environment variables with secrets
+.env
+*.env
+!.env.example
+
+# Firebase service account credentials
+*serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+service_account*.json
+
+# Python cache
+__pycache__/
+*.py[cod]

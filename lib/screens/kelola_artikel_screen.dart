@@ -424,37 +424,7 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
                   child: SizedBox(
                     width: 85,
                     height: 85,
-                    child: artikel.gambarDariFile
-                        ? Image.file(
-                            File(artikel.gambar),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: const Color(0xFFFBE4E8),
-                              child: const Icon(
-                                Icons.broken_image,
-                                color: Colors.grey,
-                              ),
-                            ),
-                          )
-                        : Image.asset(
-                            artikel.gambar,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) {
-                              final fallback =
-                                  artikel.gambar.replaceAll('.png', '.jpeg');
-                              return Image.asset(
-                                fallback,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  color: const Color(0xFFFBE4E8),
-                                  child: const Icon(
-                                    Icons.article_rounded,
-                                    color: _primaryPink,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                    child: _buildThumbnailImage(artikel),
                   ),
                 ),
 
@@ -615,6 +585,85 @@ class _KelolaArtikelScreenState extends State<KelolaArtikelScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Helper untuk merender thumbnail artikel secara cerdas (Asset, Network, File, Fallback)
+  Widget _buildThumbnailImage(ArtikelModel artikel) {
+    final String gbr = artikel.gambar.trim();
+
+    if (gbr.isEmpty) {
+      return Container(
+        color: const Color(0xFFFBE4E8),
+        child: const Icon(
+          Icons.article_rounded,
+          color: _primaryPink,
+        ),
+      );
+    }
+
+    if (artikel.gambarDariFile) {
+      return Image.file(
+        File(gbr),
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => Container(
+          color: const Color(0xFFFBE4E8),
+          child: const Icon(
+            Icons.broken_image_rounded,
+            color: Colors.grey,
+          ),
+        ),
+      );
+    }
+
+    if (gbr.startsWith('http://') || gbr.startsWith('https://')) {
+      return Image.network(
+        gbr,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            color: const Color(0xFFF3CBD4).withAlpha(80),
+            child: const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: _primaryPink,
+                ),
+              ),
+            ),
+          );
+        },
+        errorBuilder: (_, _, _) => Container(
+          color: const Color(0xFFFBE4E8),
+          child: const Icon(
+            Icons.article_rounded,
+            color: _primaryPink,
+          ),
+        ),
+      );
+    }
+
+    // Default: Asset Image
+    return Image.asset(
+      gbr,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) {
+        final fallback = gbr.replaceAll('.png', '.jpeg');
+        return Image.asset(
+          fallback,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Container(
+            color: const Color(0xFFFBE4E8),
+            child: const Icon(
+              Icons.article_rounded,
+              color: _primaryPink,
+            ),
+          ),
+        );
+      },
     );
   }
 }

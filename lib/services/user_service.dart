@@ -165,7 +165,6 @@ class UserService extends ChangeNotifier {
   factory UserService() => instance;
 
   UserService._internal() {
-    _initDefaultUsers();
     _initFirestoreListener();
   }
 
@@ -184,103 +183,6 @@ class UserService extends ChangeNotifier {
   /// Jumlah pengguna nonaktif
   int get jumlahNonaktif => _users.where((u) => !u.aktif).length;
 
-  /// 8 data awal pengguna statis (6 aktif, 2 nonaktif)
-  void _initDefaultUsers() {
-    _users.clear();
-    _users.addAll([
-      UserAccount(
-        id: 'user_001',
-        nama: 'Carmenita Lestari',
-        email: 'carmenita.lestari@gmail.com',
-        noHp: '0812-8821-4401',
-        photoUrl: 'assets/images/profiles/carmenita_lestari.png',
-        tanggalDaftar: DateTime(2026, 1, 10),
-        aktif: true,
-        screeningCount: 3,
-        latestBmi: 20.3,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      UserAccount(
-        id: 'user_002',
-        nama: 'Dewi Anggraeni',
-        email: 'dewi.anggraeni@gmail.com',
-        noHp: '0813-4920-8812',
-        tanggalDaftar: DateTime(2026, 1, 14),
-        aktif: true,
-        screeningCount: 4,
-        latestBmi: 28.3,
-        latestBmiCategory: 'Kelebihan Berat',
-      ),
-      UserAccount(
-        id: 'user_003',
-        nama: 'Ratna Sari',
-        email: 'ratna.sari@yahoo.com',
-        noHp: '0857-1123-9941',
-        tanggalDaftar: DateTime(2026, 1, 19),
-        aktif: true,
-        screeningCount: 2,
-        latestBmi: 21.5,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      UserAccount(
-        id: 'user_004',
-        nama: 'Siti Rahma',
-        email: 'siti.rahma@gmail.com',
-        noHp: '0821-9988-3312',
-        tanggalDaftar: DateTime(2026, 1, 24),
-        aktif: true,
-        screeningCount: 2,
-        latestBmi: 22.8,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      UserAccount(
-        id: 'user_005',
-        nama: 'Maya Indah',
-        email: 'maya.indah88@gmail.com',
-        noHp: '0878-6654-1290',
-        tanggalDaftar: DateTime(2026, 1, 29),
-        aktif: false,
-        screeningCount: 1,
-        latestBmi: 24.1,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      UserAccount(
-        id: 'user_006',
-        nama: 'Dian Sastrowardoyo',
-        email: 'dian.sastro@outlook.com',
-        noHp: '0811-2345-6789',
-        tanggalDaftar: DateTime(2026, 2, 1),
-        aktif: true,
-        screeningCount: 5,
-        latestBmi: 19.8,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-      UserAccount(
-        id: 'user_007',
-        nama: 'Nina Kurnia',
-        email: 'nina.kurnia@gmail.com',
-        noHp: '0856-7890-1234',
-        tanggalDaftar: DateTime(2026, 2, 2),
-        aktif: false,
-        screeningCount: 0,
-        latestBmi: 0.0,
-        latestBmiCategory: 'Belum Skrining',
-      ),
-      UserAccount(
-        id: 'admin_001',
-        nama: 'dr. Farida Sp.B(K)Onk',
-        email: 'admin.farida@bcare.health',
-        noHp: '0812-9900-1122',
-        tanggalDaftar: DateTime(2025, 12, 1),
-        aktif: true,
-        role: 'admin',
-        screeningCount: 0,
-        latestBmi: 22.0,
-        latestBmiCategory: 'Normal (Ideal)',
-      ),
-    ]);
-  }
-
   /// Realtime snapshot listener dari Firestore collection 'users'
   void _initFirestoreListener() {
     try {
@@ -289,32 +191,15 @@ class UserService extends ChangeNotifier {
             .collection('users')
             .snapshots()
             .listen((snapshot) {
-          if (snapshot.docs.isEmpty) return;
-          bool hasChanges = false;
-          for (final doc in snapshot.docs) {
-            final data = doc.data();
-            final email = (data['email'] as String?)?.toLowerCase().trim();
-            final isAktif = (data['aktif'] as bool?) ?? (data['isActive'] as bool?);
+          final List<UserAccount> remoteUsers = snapshot.docs
+              .map((doc) => UserAccount.fromMap(doc.id, doc.data()))
+              .toList();
 
-            final index = _users.indexWhere((u) =>
-                u.id == doc.id ||
-                (email != null &&
-                    email.isNotEmpty &&
-                    u.email.toLowerCase().trim() == email));
+          _users
+            ..clear()
+            ..addAll(remoteUsers);
 
-            if (index != -1) {
-              if (isAktif != null && _users[index].aktif != isAktif) {
-                _users[index] = _users[index].copyWith(aktif: isAktif);
-                hasChanges = true;
-              }
-            } else {
-              _users.add(UserAccount.fromMap(doc.id, data));
-              hasChanges = true;
-            }
-          }
-          if (hasChanges) {
-            notifyListeners();
-          }
+          notifyListeners();
         }, onError: (err) {
           debugPrint('[UserService] Firestore snapshots error: $err');
         });

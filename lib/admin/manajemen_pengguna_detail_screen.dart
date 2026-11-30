@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/pasien_skrining_model.dart';
 import '../services/admin_user_service.dart';
-import '../services/pasien_skrining_service.dart';
+import '../services/skrining_statistik_service.dart';
 import 'admin_constants.dart';
 import 'admin_route_guard.dart';
 import 'petugas_pasien_detail_screen.dart';
@@ -33,18 +33,41 @@ class _ManajemenPenggunaDetailScreenState
     _currentUser = widget.user;
   }
 
-  /// Daftar skrining yang berkaitan dengan pengguna ini
+  /// Daftar skrining yang berkaitan dengan pengguna ini berdasarkan UID
   List<PasienSkriningModel> _getUserScreenings() {
-    final all = PasienSkriningService.instance.semuaPasien;
-    final cleanName = _currentUser.fullName.toLowerCase().trim();
-    final first = _currentUser.firstName.toLowerCase().trim();
+    final all = SkriningStatistikService.instance.rawPasienList;
+    final userScreenings =
+        all.where((sp) => sp.uid == _currentUser.uid).toList()
+          ..sort((a, b) => b.riwayat.tanggal.compareTo(a.riwayat.tanggal));
 
-    final matches = all.where((p) {
-      final pName = p.nama.toLowerCase().trim();
-      return pName.contains(cleanName) || cleanName.contains(pName) || pName.contains(first);
+    return userScreenings.map((sp) {
+      final r = sp.riwayat;
+
+      // Ambil usia dari jawaban kuesioner no. 1 jika ada
+      final rawUsia = r.jawaban[1]?.toString().trim() ?? '';
+      final match = RegExp(r'\d+').firstMatch(rawUsia);
+      final usia = match != null ? (int.tryParse(match.group(0)!) ?? 0) : 0;
+
+      // Petakan jawaban kuesioner langsung dari dokumen Firestore
+      final Map<int, String> convertedJawaban = {};
+      r.jawaban.forEach((key, val) {
+        if (val != null) {
+          convertedJawaban[key] = val.toString();
+        }
+      });
+
+      return PasienSkriningModel(
+        id: r.id,
+        nama: r.nama.trim().isNotEmpty ? r.nama.trim() : _currentUser.fullName,
+        tanggal: r.tanggal,
+        berisiko: r.berisiko,
+        usia: usia,
+        beratBadan: r.beratBadan ?? 0.0,
+        tinggiBadan: r.tinggiBadan ?? 0.0,
+        imt: r.nilaiIMT ?? 0.0,
+        jawaban: convertedJawaban,
+      );
     }).toList();
-
-    return matches;
   }
 
   Future<void> _handleToggleStatus() async {

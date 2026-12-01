@@ -562,36 +562,20 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  // Warna pastel per kartu menu
-  static const List<Color> _menuCardColors = [
-    Color(0xFFFFECF0), // Skrining – pink
-    Color(0xFFE3F4FF), // Faskes – biru muda
-    Color(0xFFF3E8FF), // SADARI – lavender
-    Color(0xFFFFF8E1), // Edukasi – kuning muda
-    Color(0xFFE8F5E9), // Komunitas – hijau muda
-    Color(0xFFFFF3E0), // Jadwal Kemo – oranye muda
-  ];
-  static const List<Color> _menuCardBorder = [
-    Color(0xFFF8C8D4), // Skrining
-    Color(0xFFB8DDF5), // Faskes
-    Color(0xFFD8C0F0), // SADARI
-    Color(0xFFF5E4A0), // Edukasi
-    Color(0xFFA8D8AA), // Komunitas
-    Color(0xFFF5D8A0), // Jadwal Kemo
-  ];
+  // Warna seragam tema pink untuk semua kartu menu
+  static const Color _menuCardBgColor = Color(0xFFFFF0F3);
+  static const Color _menuCardBorderColor = Color(0xFFF8C8D4);
 
   /// 4. 2 baris x 3 kolom Menu Grid: 95 x 95 dp, ikon besar, label 8 dp di bawah, animasi scale
   Widget _buildMenuGrid() {
     final row1 = _menuItems.sublist(0, 3);
     final row2 = _menuItems.sublist(3, 6);
 
-    Widget buildMenuItem(MainMenuItem item, int globalIndex) {
-      final bgColor = _menuCardColors[globalIndex];
-      final borderColor = _menuCardBorder[globalIndex];
+    Widget buildMenuItem(MainMenuItem item) {
       return _AnimatedMenuCard(
         item: item,
-        bgColor: bgColor,
-        borderColor: borderColor,
+        bgColor: _menuCardBgColor,
+        borderColor: _menuCardBorderColor,
         onTap: () => _onMenuItemTapped(item.title),
       );
     }
@@ -601,13 +585,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: List.generate(3, (i) => buildMenuItem(row1[i], i)),
+          children: List.generate(3, (i) => buildMenuItem(row1[i])),
         ),
         const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: List.generate(3, (i) => buildMenuItem(row2[i], i + 3)),
+          children: List.generate(3, (i) => buildMenuItem(row2[i])),
         ),
       ],
     );

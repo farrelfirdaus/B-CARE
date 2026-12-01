@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'auth_styles.dart';
 
 /// Form input berbentuk pill untuk autentikasi (Masuk, Daftar, Buat Kata Sandi)
@@ -22,6 +23,7 @@ class AuthTextField extends StatefulWidget {
   final void Function(String)? onChanged;
   final void Function(String)? onFieldSubmitted;
   final EdgeInsets scrollPadding;
+  final List<TextInputFormatter>? inputFormatters;
 
   const AuthTextField({
     super.key,
@@ -38,6 +40,7 @@ class AuthTextField extends StatefulWidget {
     this.onChanged,
     this.onFieldSubmitted,
     this.scrollPadding = const EdgeInsets.all(20.0),
+    this.inputFormatters,
   });
 
   @override
@@ -78,6 +81,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
             validator: widget.validator,
             onChanged: widget.onChanged,
             onFieldSubmitted: widget.onFieldSubmitted,
+            inputFormatters: widget.inputFormatters,
             style: AuthStyles.inputStyle,
             decoration: InputDecoration(
               filled: true,

@@ -812,34 +812,62 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                               );
 
                               if (confirm == true) {
+                                try {
+                                  await UserService.instance
+                                      .setAktif(currentUser.id, false);
+                                  setModalState(() {});
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                            'Akun ${currentUser.nama} dinonaktifkan'),
+                                        duration: const Duration(seconds: 2),
+                                        backgroundColor: const Color(0xFFBD4560),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  setModalState(() {});
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                            'Gagal menonaktifkan akun: $e'),
+                                        duration: const Duration(seconds: 3),
+                                        backgroundColor: AdminColors.statusRed,
+                                      ),
+                                    );
+                                  }
+                                }
+                              }
+                            } else {
+                              // Mengaktifkan kembali tanpa konfirmasi
+                              try {
                                 await UserService.instance
-                                    .setAktif(currentUser.id, false);
+                                    .setAktif(currentUser.id, true);
                                 setModalState(() {});
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                          'Akun ${currentUser.nama} dinonaktifkan'),
+                                          'Akun ${currentUser.nama} berhasil diaktifkan'),
                                       duration: const Duration(seconds: 2),
-                                      backgroundColor: const Color(0xFFBD4560),
+                                      backgroundColor: AdminColors.statusGreen,
                                     ),
                                   );
                                 }
-                              }
-                            } else {
-                              // Mengaktifkan kembali tanpa konfirmasi
-                              await UserService.instance
-                                  .setAktif(currentUser.id, true);
-                              setModalState(() {});
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                        'Akun ${currentUser.nama} berhasil diaktifkan'),
-                                    duration: const Duration(seconds: 2),
-                                    backgroundColor: AdminColors.statusGreen,
-                                  ),
-                                );
+                              } catch (e) {
+                                setModalState(() {});
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                          'Gagal mengaktifkan akun: $e'),
+                                      duration: const Duration(seconds: 3),
+                                      backgroundColor: AdminColors.statusRed,
+                                    ),
+                                  );
+                                }
                               }
                             }
                           },

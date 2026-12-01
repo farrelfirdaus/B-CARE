@@ -201,33 +201,56 @@ class ArtikelImageWidget extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
   });
 
-  bool get _isAsset => imageUrl.startsWith('assets/');
-
   @override
   Widget build(BuildContext context) {
+    final trimmedUrl = imageUrl.trim();
+    Widget content;
+    if (trimmedUrl.isEmpty) {
+      content = _buildPlaceholder();
+    } else if (trimmedUrl.startsWith('http://') ||
+        trimmedUrl.startsWith('https://')) {
+      content = _buildNetworkImage(trimmedUrl);
+    } else if (trimmedUrl.startsWith('assets/')) {
+      content = _buildAssetImage(trimmedUrl);
+    } else {
+      content = _buildPlaceholder();
+    }
+
     return ClipRRect(
       borderRadius: borderRadius,
       child: SizedBox(
         width: width,
         height: height,
-        child: _isAsset ? _buildAssetImage() : _buildNetworkImage(),
+        child: content,
       ),
     );
   }
 
-  Widget _buildAssetImage() {
+  Widget _buildAssetImage(String path) {
     return Image.asset(
-      imageUrl,
+      path,
       width: width,
       height: height,
       fit: fit,
-      errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+      errorBuilder: (context, error, stackTrace) {
+        final altPath = path.replaceAll('.png', '.jpeg');
+        if (altPath != path) {
+          return Image.asset(
+            altPath,
+            width: width,
+            height: height,
+            fit: fit,
+            errorBuilder: (c, e, s) => _buildPlaceholder(),
+          );
+        }
+        return _buildPlaceholder();
+      },
     );
   }
 
-  Widget _buildNetworkImage() {
+  Widget _buildNetworkImage(String url) {
     return Image.network(
-      imageUrl,
+      url,
       width: width,
       height: height,
       fit: fit,

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import '../utils/phone_helper.dart';
 import 'user_service.dart';
 
 /// Model Pengguna untuk modul Manajemen Pengguna Admin
@@ -111,10 +111,10 @@ class AdminUserData {
       firstName: (data['firstName'] as String?) ?? '',
       lastName: (data['lastName'] as String?) ?? '',
       email: (data['email'] as String?) ?? '',
-      phoneNumber: (data['phoneNumber'] ?? data['phone'] ?? data['nomorHandphone'] as String?) ?? '0812-3456-7890',
+      phoneNumber: PhoneHelper.extractFromMap(data),
       photoUrl: (data['photoUrl'] ?? data['avatarUrl'] as String?),
       role: (data['role'] as String?) ?? 'user',
-      isActive: (data['isActive'] as bool?) ?? true,
+      isActive: (data['aktif'] as bool?) ?? (data['isActive'] as bool?) ?? true,
       registeredAt: parsedDate,
       screeningCount: (data['screeningHistoryCount'] ?? data['screeningCount'] as num?)?.toInt() ?? 0,
       latestBmi: bmi,
@@ -127,9 +127,11 @@ class AdminUserData {
       'firstName': firstName,
       'lastName': lastName,
       'email': email,
+      'noHp': phoneNumber,
       'phoneNumber': phoneNumber,
       'photoUrl': photoUrl,
       'role': role,
+      'aktif': isActive,
       'isActive': isActive,
       'registeredAt': registeredAt.toIso8601String(),
       'screeningCount': screeningCount,
@@ -200,6 +202,7 @@ class AdminUserService extends ChangeNotifier {
     _isLoading = true;
     if (notify) notifyListeners();
 
+    UserService.instance.ensureListening();
     _syncWithUserService();
 
     _isLoading = false;
@@ -215,8 +218,17 @@ class AdminUserService extends ChangeNotifier {
       notifyListeners();
     }
 
-    await UserService.instance.setAktif(uid, nextStatus);
-    return true;
+    try {
+      await UserService.instance.setAktif(uid, nextStatus);
+      return true;
+    } catch (e) {
+      debugPrint('[AdminUserService] Gagal toggleUserStatus: $e');
+      if (index != -1) {
+        _users[index] = _users[index].copyWith(isActive: currentStatus);
+        notifyListeners();
+      }
+      return false;
+    }
   }
 
   /// Cari pengguna berdasarkan UID

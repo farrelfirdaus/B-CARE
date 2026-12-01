@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/dummy_articles.dart';
@@ -68,18 +67,8 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
       );
     }
 
-    DateTime published = DateTime.now();
-    try {
-      published = DateFormat('dd MMMM yyyy', 'id_ID').parse(m.tanggal);
-    } catch (_) {
-      try {
-        if (m.createdAt != null) {
-          published = m.createdAt is DateTime
-              ? m.createdAt as DateTime
-              : DateTime.parse(m.createdAt.toString());
-        }
-      } catch (_) {}
-    }
+    final DateTime published =
+        ArtikelService.resolvePublishDate(m) ?? DateTime.now();
 
     int readMins = 4;
     try {

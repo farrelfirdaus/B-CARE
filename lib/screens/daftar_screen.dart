@@ -1,7 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../utils/phone_helper.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_styles.dart';
 import '../widgets/auth_text_field.dart';
@@ -24,14 +26,17 @@ class _DaftarScreenState extends State<DaftarScreen> {
   late final TextEditingController _namaDepanController;
   late final TextEditingController _namaBelakangController;
   late final TextEditingController _emailController;
+  late final TextEditingController _noHpController;
 
   late final FocusNode _namaDepanFocus;
   late final FocusNode _namaBelakangFocus;
   late final FocusNode _emailFocus;
+  late final FocusNode _noHpFocus;
 
   final GlobalKey _namaDepanKey = GlobalKey();
   final GlobalKey _namaBelakangKey = GlobalKey();
   final GlobalKey _emailKey = GlobalKey();
+  final GlobalKey _noHpKey = GlobalKey();
 
   late final TapGestureRecognizer _termsRecognizer;
   late final TapGestureRecognizer _privacyRecognizer;
@@ -44,14 +49,17 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController = TextEditingController();
     _namaBelakangController = TextEditingController();
     _emailController = TextEditingController();
+    _noHpController = TextEditingController();
 
     _namaDepanFocus = FocusNode();
     _namaBelakangFocus = FocusNode();
     _emailFocus = FocusNode();
+    _noHpFocus = FocusNode();
 
     _namaDepanFocus.addListener(() => _handleFocusChanged(_namaDepanFocus, _namaDepanKey));
     _namaBelakangFocus.addListener(() => _handleFocusChanged(_namaBelakangFocus, _namaBelakangKey));
     _emailFocus.addListener(() => _handleFocusChanged(_emailFocus, _emailKey));
+    _noHpFocus.addListener(() => _handleFocusChanged(_noHpFocus, _noHpKey));
 
     _termsRecognizer = TapGestureRecognizer()..onTap = _openSyaratKetentuan;
     _privacyRecognizer = TapGestureRecognizer()..onTap = _openKebijakanPrivasi;
@@ -80,9 +88,11 @@ class _DaftarScreenState extends State<DaftarScreen> {
     _namaDepanController.dispose();
     _namaBelakangController.dispose();
     _emailController.dispose();
+    _noHpController.dispose();
     _namaDepanFocus.dispose();
     _namaBelakangFocus.dispose();
     _emailFocus.dispose();
+    _noHpFocus.dispose();
     super.dispose();
   }
 
@@ -122,6 +132,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
     final namaDepan = _namaDepanController.text.trim();
     final namaBelakang = _namaBelakangController.text.trim();
     final email = _emailController.text.trim();
+    final noHp = _noHpController.text.trim();
 
     if (namaDepan.isEmpty) {
       _showWarningSnackBar('Silakan isi Nama Depan');
@@ -138,6 +149,14 @@ class _DaftarScreenState extends State<DaftarScreen> {
       return;
     }
 
+    final phoneError = PhoneHelper.validateIndonesianPhone(noHp);
+    if (phoneError != null) {
+      _showWarningSnackBar(phoneError);
+      return;
+    }
+
+    final normalizedPhone = PhoneHelper.normalize(noHp);
+
     if (!_agreeToTerms) {
       _showWarningSnackBar(
         'Harap setujui Syarat & Ketentuan dan Kebijakan Privasi',
@@ -151,6 +170,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
           namaDepan: namaDepan,
           namaBelakang: namaBelakang,
           email: email,
+          noHp: normalizedPhone,
           agreeToTerms: _agreeToTerms,
         ),
       ),
@@ -228,14 +248,35 @@ class _DaftarScreenState extends State<DaftarScreen> {
             controller: _emailController,
             focusNode: _emailFocus,
             keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            scrollPadding: dynamicScrollPadding,
+            onFieldSubmitted: (_) {
+              FocusScope.of(context).requestFocus(_noHpFocus);
+            },
+            prefixIcon: const Icon(Icons.mail_outline_rounded),
+          ),
+          SizedBox(height: 14 * hScale),
+
+          // 5. Field 4: Nomor Handphone*
+          AuthTextField(
+            key: _noHpKey,
+            label: 'Nomor Handphone',
+            isRequired: true,
+            hintText: 'Contoh: 081234567890',
+            controller: _noHpController,
+            focusNode: _noHpFocus,
+            keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
             scrollPadding: dynamicScrollPadding,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
+            ],
             onFieldSubmitted: (_) => _handleLanjut(),
-            prefixIcon: const Icon(Icons.mail_outline_rounded),
+            prefixIcon: const Icon(Icons.phone_outlined),
           ),
           SizedBox(height: 18 * hScale),
 
-          // 5. Checkbox S&K & Kebijakan Privasi
+          // 6. Checkbox S&K & Kebijakan Privasi
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

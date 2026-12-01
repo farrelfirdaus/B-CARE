@@ -14,6 +14,7 @@ class BuatKataSandiScreen extends StatefulWidget {
   final String namaDepan;
   final String namaBelakang;
   final String email;
+  final String noHp;
   final bool agreeToTerms;
 
   const BuatKataSandiScreen({
@@ -21,6 +22,7 @@ class BuatKataSandiScreen extends StatefulWidget {
     required this.namaDepan,
     required this.namaBelakang,
     required this.email,
+    this.noHp = '',
     this.agreeToTerms = true,
   });
 
@@ -96,6 +98,7 @@ class _BuatKataSandiScreenState extends State<BuatKataSandiScreen> {
         lastName: widget.namaBelakang,
         email: widget.email,
         password: password,
+        noHp: widget.noHp,
       );
 
       if (!mounted) return;

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/user_model.dart';
 import '../services/preference_service.dart';
+import '../utils/phone_helper.dart';
 
 /// Halaman Edit Profil Akun B-Care
 class EditProfilScreen extends StatefulWidget {
@@ -129,7 +130,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
     final updated = widget.user.copyWith(
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
-      phoneNumber: _phoneController.text.trim(),
+      phoneNumber: PhoneHelper.normalize(_phoneController.text),
       email: widget.user.email,
       nik: _nikController.text.trim(),
       tanggalLahir: _selectedTanggalLahir,
@@ -465,29 +466,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
                         hint: '08xxxxxxxxxx atau +62xxxxxxxxxx',
                         prefixIcon: Icons.phone_outlined,
                       ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Nomor handphone tidak boleh kosong';
-                        }
-                        final clean = val.trim();
-                        if (!clean.startsWith('08') &&
-                            !clean.startsWith('+62')) {
-                          return 'Nomor handphone harus diawali 08 atau +62';
-                        }
-                        final digits = clean.startsWith('+')
-                            ? clean.substring(1)
-                            : clean;
-                        if (!RegExp(r'^\d+$').hasMatch(digits)) {
-                          return 'Nomor handphone hanya boleh berisi angka';
-                        }
-                        final totalDigits =
-                            clean.replaceAll(RegExp(r'\D'), '');
-                        if (totalDigits.length < 10 ||
-                            totalDigits.length > 14) {
-                          return 'Nomor handphone harus 10-14 digit';
-                        }
-                        return null;
-                      },
+                      validator: PhoneHelper.validateIndonesianPhone,
                     ),
 
                     const SizedBox(height: 16),

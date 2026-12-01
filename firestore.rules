@@ -120,12 +120,15 @@ service cloud.firestore {
           )
         );
 
-      allow update: if isAuthenticated() && request.auth.uid == userId &&
+      allow update: if isAuthenticated() &&
         (
-          isAdmin() ||
-          (
-            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'peran'])
-          )
+          (request.auth.uid == userId && (
+            isAdmin() ||
+            (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'peran'])
+            )
+          )) ||
+          (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aktif', 'isActive', 'updatedAt']))
         );
 
       allow delete: if false;

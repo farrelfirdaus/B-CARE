@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
+import '../utils/phone_helper.dart';
 import 'auth_session.dart';
 
 /// Service lokal untuk menyimpan preferensi aplikasi dan cache pengguna
@@ -205,8 +206,10 @@ class PreferenceService {
           'email': user.email.trim(),
           'updatedAt': FieldValue.serverTimestamp(),
         };
-        // PENTING: Hanya simpan phoneNumber jika tidak kosong. Jangan pernah mengosongkan phoneNumber di Firestore!
+        // PENTING: Hanya simpan noHp & phoneNumber jika tidak kosong agar tetap konsisten
+        // dan tidak mengosongkan nomor HP lama di Firestore.
         if (cleanPhone.isNotEmpty) {
+          firestoreMap['noHp'] = cleanPhone;
           firestoreMap['phoneNumber'] = cleanPhone;
         }
         if (effectivePhoto != null && effectivePhoto.isNotEmpty) {
@@ -350,12 +353,7 @@ class PreferenceService {
         ? lName
         : _currentUser.lastName;
 
-    final rawPhone = (data['phoneNumber'] ??
-            data['phone'] ??
-            data['nomorHandphone'])
-        ?.toString()
-        ?.trim() ??
-        '';
+    final rawPhone = PhoneHelper.extractFromMap(data);
     // Gunakan nomor telepon dari Firestore jika ada, atau pertahankan yang sudah tersimpan
     final phone =
         rawPhone.isNotEmpty ? rawPhone : _currentUser.phoneNumber.trim();

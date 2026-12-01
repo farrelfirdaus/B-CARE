@@ -951,29 +951,76 @@ class _BerandaScreenState extends State<BerandaScreen> {
                           // Foto di atas: tinggi ~85 dp, radius 10
                           ClipRRect(
                             borderRadius: BorderRadius.circular(10),
-                            child: artikel.gambar.startsWith('assets/')
-                                ? Image.asset(
-                                    artikel.gambar,
+                            child: Builder(
+                              builder: (context) {
+                                final gambar = artikel.gambar.trim();
+                                Widget buildFallback(IconData icon) =>
+                                    Container(
+                                      height: 85,
+                                      width: double.infinity,
+                                      color: const Color(0xFFFFF0F3),
+                                      child: Icon(
+                                        icon,
+                                        color: _primary,
+                                      ),
+                                    );
+
+                                if (gambar.startsWith('http://') ||
+                                    gambar.startsWith('https://')) {
+                                  return Image.network(
+                                    gambar,
                                     height: 85,
                                     width: double.infinity,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (ctx, err, stack) => Container(
-                                      height: 85,
-                                      color: const Color(0xFFFFF0F3),
-                                      child: const Icon(
-                                        Icons.image,
-                                        color: _primary,
-                                      ),
-                                    ),
-                                  )
-                                : Container(
+                                    loadingBuilder:
+                                        (ctx, child, loadingProgress) {
+                                      if (loadingProgress == null) return child;
+                                      return Container(
+                                        height: 85,
+                                        width: double.infinity,
+                                        color: const Color(0xFFFFF0F3),
+                                        child: const Center(
+                                          child: SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: _primary,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    errorBuilder: (ctx, err, stack) =>
+                                        buildFallback(Icons.image),
+                                  );
+                                } else if (gambar.startsWith('assets/')) {
+                                  return Image.asset(
+                                    gambar,
                                     height: 85,
-                                    color: const Color(0xFFFFF0F3),
-                                    child: const Icon(
-                                      Icons.article_rounded,
-                                      color: _primary,
-                                    ),
-                                  ),
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (ctx, err, stack) {
+                                      final altPath =
+                                          gambar.replaceAll('.png', '.jpeg');
+                                      if (altPath != gambar) {
+                                        return Image.asset(
+                                          altPath,
+                                          height: 85,
+                                          width: double.infinity,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (c, e, s) =>
+                                              buildFallback(Icons.image),
+                                        );
+                                      }
+                                      return buildFallback(Icons.image);
+                                    },
+                                  );
+                                } else {
+                                  return buildFallback(Icons.article_rounded);
+                                }
+                              },
+                            ),
                           ),
                           const SizedBox(height: 5),
                           Text(

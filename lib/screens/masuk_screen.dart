@@ -7,6 +7,7 @@ import 'dart:convert';
 import '../services/skrining_api_service.dart';
 import '../admin/admin_beranda_screen.dart';
 import '../admin/role_service.dart';
+import '../services/auth_service.dart';
 import '../services/auth_session.dart';
 import '../services/jadwal_kemo_service.dart';
 import '../services/preference_service.dart';
@@ -171,6 +172,8 @@ Future<void> _syncSatusehat() async {
       // Periksa apakah akun dinonaktifkan sebelum memulai sesi login
       final account = UserService.instance.cariByEmail(email);
       if (account != null && !account.aktif) {
+        await AuthService.logout();
+        if (!mounted) return;
         setState(() {
           _isLoading = false;
         });
@@ -355,6 +358,8 @@ Future<void> _handleGoogleLogin() async {
     final googleEmail = authResult.email ?? authResult.user?.email ?? '';
     final account = UserService.instance.cariByEmail(googleEmail);
     if (account != null && !account.aktif) {
+      await AuthService.logout();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Akun Anda dinonaktifkan. Silakan hubungi petugas.'),

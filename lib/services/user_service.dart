@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import '../utils/phone_helper.dart';
 
 /// Model Akun Pengguna B-CARE
 class UserAccount {
@@ -123,11 +125,7 @@ class UserAccount {
       id: id,
       nama: nama,
       email: (data['email'] as String?) ?? '',
-      noHp: (data['noHp'] ??
-              data['phoneNumber'] ??
-              data['phone'] ??
-              data['nomorHandphone'] as String?) ??
-          '0812-3456-7890',
+      noHp: PhoneHelper.extractFromMap(data),
       photoUrl: (data['photoUrl'] ?? data['avatarUrl'] as String?),
       tanggalDaftar: parsedDate,
       aktif: isAktif,
@@ -146,6 +144,7 @@ class UserAccount {
       'nama': nama,
       'email': email,
       'noHp': noHp,
+      'phoneNumber': noHp,
       'tanggalDaftar': tanggalDaftar.toIso8601String(),
       'aktif': aktif,
       'isActive': aktif,
@@ -170,6 +169,23 @@ class UserService extends ChangeNotifier {
 
   final List<UserAccount> _users = [];
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _firestoreSubscription;
+  StreamSubscription<User?>? _authSubscription;
+  FirebaseFirestore? _overrideFirestore;
+
+  /// Mengganti instance Firestore atau seed data lokal khusus untuk unit testing
+  @visibleForTesting
+  void configureForTesting({
+    FirebaseFirestore? firestore,
+    List<UserAccount>? seedUsers,
+  }) {
+    _overrideFirestore = firestore;
+    if (seedUsers != null) {
+      _users
+        ..clear()
+        ..addAll(seedUsers);
+      notifyListeners();
+    }
+  }
 
   /// Semua akun pengguna
   List<UserAccount> get users => List.unmodifiable(_users);
@@ -183,43 +199,83 @@ class UserService extends ChangeNotifier {
   /// Jumlah pengguna nonaktif
   int get jumlahNonaktif => _users.where((u) => !u.aktif).length;
 
-  /// Realtime snapshot listener dari Firestore collection 'users'
+  /// Realtime snapshot listener dari Firestore collection 'users'.
+  /// Hanya aktif saat pengguna sudah terautentikasi agar tidak terkena PERMISSION_DENIED.
   void _initFirestoreListener() {
     try {
-      if (Firebase.apps.isNotEmpty) {
-        _firestoreSubscription = FirebaseFirestore.instance
-            .collection('users')
-            .snapshots()
-            .listen((snapshot) {
-          final List<UserAccount> remoteUsers = snapshot.docs
-              .map((doc) => UserAccount.fromMap(doc.id, doc.data()))
-              .toList();
+      if (Firebase.apps.isEmpty) return;
 
-          _users
-            ..clear()
-            ..addAll(remoteUsers);
-
-          notifyListeners();
-        }, onError: (err) {
-          debugPrint('[UserService] Firestore snapshots error: $err');
-        });
+      if (FirebaseAuth.instance.currentUser != null) {
+        _startUsersSnapshotListener();
       }
+
+      _authSubscription?.cancel();
+      _authSubscription =
+          FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user != null) {
+          if (_firestoreSubscription == null) {
+            _startUsersSnapshotListener();
+          }
+        } else {
+          _firestoreSubscription?.cancel();
+          _firestoreSubscription = null;
+        }
+      });
     } catch (e) {
       debugPrint('[UserService] Firebase not initialized: $e');
     }
   }
 
+  void _startUsersSnapshotListener() {
+    try {
+      final firestore = _overrideFirestore ?? FirebaseFirestore.instance;
+      _firestoreSubscription?.cancel();
+      _firestoreSubscription =
+          firestore.collection('users').snapshots().listen((snapshot) {
+        final List<UserAccount> remoteUsers = snapshot.docs
+            .map((doc) => UserAccount.fromMap(doc.id, doc.data()))
+            .toList();
+
+        _users
+          ..clear()
+          ..addAll(remoteUsers);
+
+        notifyListeners();
+      }, onError: (err) {
+        debugPrint('[UserService] Firestore snapshots error: $err');
+        _firestoreSubscription = null;
+      });
+    } catch (e) {
+      debugPrint('[UserService] Gagal memulai listener users: $e');
+    }
+  }
+
+  /// Memastikan listener realtime aktif jika user sudah login
+  void ensureListening() {
+    try {
+      if (Firebase.apps.isNotEmpty &&
+          FirebaseAuth.instance.currentUser != null &&
+          _firestoreSubscription == null) {
+        _startUsersSnapshotListener();
+      }
+    } catch (_) {}
+  }
+
   /// Mengubah status aktif/nonaktif akun secara realtime
   Future<void> setAktif(String id, bool aktif) async {
     final index = _users.indexWhere((u) => u.id == id);
+    final previousStatus = index != -1 ? _users[index].aktif : null;
+
     if (index != -1) {
       _users[index] = _users[index].copyWith(aktif: aktif);
       notifyListeners();
     }
 
     try {
-      if (Firebase.apps.isNotEmpty) {
-        await FirebaseFirestore.instance.collection('users').doc(id).set({
+      final firestore = _overrideFirestore ??
+          (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null);
+      if (firestore != null) {
+        await firestore.collection('users').doc(id).set({
           'aktif': aktif,
           'isActive': aktif,
           'updatedAt': FieldValue.serverTimestamp(),
@@ -227,6 +283,12 @@ class UserService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('[UserService] Gagal sync status ke Firestore: $e');
+      // Rollback status lokal jika gagal ke Firestore
+      if (index != -1 && previousStatus != null) {
+        _users[index] = _users[index].copyWith(aktif: previousStatus);
+        notifyListeners();
+      }
+      rethrow;
     }
   }
 
@@ -276,6 +338,7 @@ class UserService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _firestoreSubscription?.cancel();
     super.dispose();
   }

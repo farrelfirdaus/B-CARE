@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/preference_service.dart';
+import '../utils/phone_helper.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// Hasil proses autentikasi
@@ -123,8 +124,16 @@ class RoleService {
         );
       }
 
-      // Ambil dokumen user dari Cloud Firestore untuk membaca role
-      final role = await _fetchAndSyncUserRole(user.uid, cleanEmail);
+      // Ambil dokumen user dari Cloud Firestore untuk membaca role & status aktif
+      final status = await _fetchAndSyncUserStatus(user.uid, cleanEmail);
+      if (!status.isActive) {
+        await AuthService.logout();
+        return AuthResult.failed(
+          'Akun Anda dinonaktifkan. Silakan hubungi petugas.',
+          email: cleanEmail,
+        );
+      }
+      final role = status.role;
 
       debugPrint('[RoleService] Login berhasil sebagai $role ($cleanEmail)');
       return AuthResult.success(
@@ -161,11 +170,13 @@ class RoleService {
     required String lastName,
     required String email,
     required String password,
+    String noHp = '',
   }) async {
     final cleanEmail = email.trim();
     final cleanPassword = password.trim();
     final cleanFirst = firstName.trim();
     final cleanLast = lastName.trim();
+    final cleanPhone = PhoneHelper.normalize(noHp);
 
     try {
       final userCredential = await _auth.createUserWithEmailAndPassword(
@@ -186,7 +197,11 @@ class RoleService {
         'firstName': cleanFirst,
         'lastName': cleanLast,
         'email': cleanEmail,
+        'noHp': cleanPhone,
+        'phoneNumber': cleanPhone,
         'role': 'user',
+        'aktif': true,
+        'isActive': true,
         'screeningHistoryCount': 0,
         'latestBmi': 0,
         'createdAt': FieldValue.serverTimestamp(),
@@ -214,6 +229,7 @@ class RoleService {
           firstName: cleanFirst,
           lastName: cleanLast,
           email: cleanEmail,
+          phoneNumber: cleanPhone,
           screeningHistoryCount: 0,
           latestBmi: 0.0,
           role: 'user',
@@ -249,21 +265,34 @@ class RoleService {
     }
   }
 
-  /// Mengambil role dari dokumen Firestore users/{uid} dan menyelaraskan PreferenceService
-  Future<String> _fetchAndSyncUserRole(String uid, String fallbackEmail) async {
+  /// Mengambil role & status aktif dari dokumen Firestore users/{uid}
+  /// serta menyelaraskan PreferenceService.
+  Future<({String role, bool isActive})> _fetchAndSyncUserStatus(
+      String uid, String fallbackEmail) async {
     try {
       final doc = await _firestore.collection('users').doc(uid).get();
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
         final role = (data['role'] as String?) ?? 'user';
+        final bool isActive =
+            (data['aktif'] as bool?) ?? (data['isActive'] as bool?) ?? true;
+        if (!isActive) {
+          return (role: role, isActive: false);
+        }
         // Sinkronkan seluruh data profil (termasuk nomor HP & foto) langsung dari Firestore
         await PreferenceService.instance.syncUserDataFromFirestore();
-        return role;
+        return (role: role, isActive: true);
       }
     } catch (e) {
       debugPrint('[RoleService] Gagal membaca dokumen user di Firestore: $e');
     }
-    return 'user';
+    return (role: 'user', isActive: true);
+  }
+
+  /// Mengambil role dari dokumen Firestore users/{uid} dan menyelaraskan PreferenceService
+  Future<String> _fetchAndSyncUserRole(String uid, String fallbackEmail) async {
+    final status = await _fetchAndSyncUserStatus(uid, fallbackEmail);
+    return status.role;
   }
 
   /// Memeriksa role aktif pengguna saat ini dari Cloud Firestore
@@ -381,7 +410,15 @@ class RoleService {
         return AuthResult.notRegistered(email: email);
       }
 
-      final role = await _fetchAndSyncUserRole(user.uid, email);
+      final status = await _fetchAndSyncUserStatus(user.uid, email);
+      if (!status.isActive) {
+        await AuthService.logout();
+        return AuthResult.failed(
+          'Akun Anda dinonaktifkan. Silakan hubungi petugas.',
+          email: email,
+        );
+      }
+      final role = status.role;
 
       debugPrint(
         '[RoleService] Google login berhasil sebagai $role '

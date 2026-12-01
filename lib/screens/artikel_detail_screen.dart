@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../data/dummy_articles.dart';
 import '../models/article.dart';
 import '../models/artikel_model.dart';
+import '../services/artikel_service.dart';
 import '../widgets/artikel_common.dart';
 import '../widgets/dialog_lengkapi_identitas.dart';
 import 'skrining_screen.dart';
@@ -74,9 +74,15 @@ class ArtikelDetailScreen extends StatelessWidget {
       );
     }
 
-    DateTime published = DateTime(2026, 8, 14, 8, 2);
+    final DateTime published =
+        ArtikelService.resolvePublishDate(m) ?? DateTime.now();
+
+    int readMins = 4;
     try {
-      published = DateFormat('dd MMMM yyyy', 'id_ID').parse(m.tanggal);
+      final match = RegExp(r'\d+').firstMatch(m.waktuBaca);
+      if (match != null) {
+        readMins = int.tryParse(match.group(0) ?? '') ?? 4;
+      }
     } catch (_) {}
 
     return Article(
@@ -85,7 +91,7 @@ class ArtikelDetailScreen extends StatelessWidget {
       category: m.kategori.replaceAll('Artikel ', '').trim(),
       imageUrl: m.gambar,
       publishedAt: published,
-      readMinutes: 4,
+      readMinutes: readMins,
       summary: m.isiKonten.length > 120
           ? '${m.isiKonten.substring(0, 120)}...'
           : m.isiKonten,

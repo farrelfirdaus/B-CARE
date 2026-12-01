@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/phone_helper.dart';
 
 /// Model Data Pengguna untuk Menu Profil B-Care
 class UserModel {
@@ -106,10 +107,7 @@ class UserModel {
       firstName: (data['firstName'] as String?) ?? '',
       lastName: (data['lastName'] as String?) ?? '',
       email: (data['email'] as String?) ?? '',
-      phoneNumber: (data['phoneNumber'] ??
-              data['phone'] ??
-              data['nomorHandphone'] as String?) ??
-          '',
+      phoneNumber: PhoneHelper.extractFromMap(data),
       photoUrl: photoVal,
       screeningHistoryCount:
           (data['screeningHistoryCount'] as num?)?.toInt() ?? 0,
@@ -128,6 +126,7 @@ class UserModel {
       'firstName': firstName,
       'lastName': lastName,
       'email': email,
+      'noHp': phoneNumber,
       'phoneNumber': phoneNumber,
       'photoUrl': photoUrl,
       'screeningHistoryCount': screeningHistoryCount,

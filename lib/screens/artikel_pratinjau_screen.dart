@@ -27,7 +27,7 @@ class _ArtikelPratinjauScreenState extends State<ArtikelPratinjauScreen> {
 
   bool _isPublishing = false;
 
-  void _publikasikan() {
+  Future<void> _publikasikan() async {
     if (_isPublishing) return;
     setState(() {
       _isPublishing = true;
@@ -47,33 +47,56 @@ class _ArtikelPratinjauScreenState extends State<ArtikelPratinjauScreen> {
       tanggal: nowFormatted,
     );
 
-    if (existing != null) {
-      service.updateArtikel(artikelToPublish);
-    } else {
-      service.tambahArtikel(artikelToPublish);
-    }
+    try {
+      if (existing != null) {
+        await service.updateArtikel(artikelToPublish);
+      } else {
+        await service.tambahArtikel(artikelToPublish);
+      }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Artikel berhasil dipublikasikan',
-          style: GoogleFonts.poppins(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Artikel berhasil dipublikasikan',
+            style: GoogleFonts.poppins(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          backgroundColor: _btnPublishColor,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
         ),
-        backgroundColor: _btnPublishColor,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
 
-    // Kembali ke kelola_artikel_screen.dart
-    if (widget.isFromForm) {
-      // Pop pratinjau dan form
-      Navigator.of(context).pop(true);
-    } else {
-      Navigator.of(context).pop();
+      // Kembali ke kelola_artikel_screen.dart
+      if (widget.isFromForm) {
+        // Pop pratinjau dan form
+        Navigator.of(context).pop(true);
+      } else {
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isPublishing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal memublikasikan artikel: $e',
+            style: GoogleFonts.poppins(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          backgroundColor: const Color(0xFFD32F2F),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
     }
   }
 

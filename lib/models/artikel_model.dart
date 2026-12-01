@@ -15,6 +15,7 @@ class ArtikelModel {
   final bool gambarDariFile; // default false; true jika gambar dari galeri
   final dynamic createdAt;
   final dynamic updatedAt;
+  final dynamic publishedAt;
 
   const ArtikelModel({
     required this.id,
@@ -30,6 +31,7 @@ class ArtikelModel {
     this.gambarDariFile = false,
     this.createdAt,
     this.updatedAt,
+    this.publishedAt,
   });
 
   /// Factory untuk membuat instance dari Map / Firestore data
@@ -51,6 +53,7 @@ class ArtikelModel {
       gambarDariFile: isFromDeviceFile,
       createdAt: map['createdAt'],
       updatedAt: map['updatedAt'],
+      publishedAt: map['publishedAt'],
     );
   }
 
@@ -88,6 +91,7 @@ class ArtikelModel {
       'gambarDariFile': false,
       'createdAt': createdAt ?? FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      if (publishedAt != null) 'publishedAt': publishedAt,
     };
   }
 
@@ -105,6 +109,7 @@ class ArtikelModel {
     bool? gambarDariFile,
     dynamic createdAt,
     dynamic updatedAt,
+    dynamic publishedAt,
   }) {
     return ArtikelModel(
       id: id ?? this.id,
@@ -120,6 +125,7 @@ class ArtikelModel {
       gambarDariFile: gambarDariFile ?? this.gambarDariFile,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      publishedAt: publishedAt ?? this.publishedAt,
     );
   }
 }

@@ -182,10 +182,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (AuthSession.instance.sedangKeluarAplikasi) return;
     if (!AuthService.isLoggedIn || _isHandlingDeactivation) return;
 
+    final uid = AuthService.currentUserId;
     final email = AuthService.activeUserEmail;
-    if (email.isEmpty) return;
+    if (uid.isEmpty && email.isEmpty) return;
 
-    final account = UserService.instance.cariByEmail(email);
+    final account = (uid.isNotEmpty ? UserService.instance.findById(uid) : null) ??
+        (email.isNotEmpty ? UserService.instance.cariByEmail(email) : null);
     if (account != null && !account.aktif) {
       _isHandlingDeactivation = true;
       try {

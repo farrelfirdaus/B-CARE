@@ -275,11 +275,11 @@ class UserService extends ChangeNotifier {
       final firestore = _overrideFirestore ??
           (Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null);
       if (firestore != null) {
-        await firestore.collection('users').doc(id).set({
+        await firestore.collection('users').doc(id).update({
           'aktif': aktif,
           'isActive': aktif,
           'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        });
       }
     } catch (e) {
       debugPrint('[UserService] Gagal sync status ke Firestore: $e');

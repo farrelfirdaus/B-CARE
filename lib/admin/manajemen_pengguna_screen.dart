@@ -26,6 +26,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
   @override
   void initState() {
     super.initState();
+    UserService.instance.ensureListening();
     UserService.instance.addListener(_onUserDataChanged);
     AdminUserService.instance.addListener(_onUserDataChanged);
     _searchController.addListener(() {
@@ -547,7 +548,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            user.noHp,
+                            user.noHp.trim().isNotEmpty ? user.noHp.trim() : '-',
                             style: GoogleFonts.poppins(
                               fontSize: 11,
                               color: AdminColors.textSubtle,
@@ -657,6 +658,7 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (bottomSheetContext) {
+        bool isUpdatingStatus = false;
         return StatefulBuilder(
           builder: (modalContext, setModalState) {
             final currentUser =
@@ -706,7 +708,11 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                         Icons.email_outlined, 'Email', currentUser.email),
                     const SizedBox(height: 8),
                     _buildDetailItem(
-                        Icons.phone_outlined, 'No. Handphone', currentUser.noHp),
+                        Icons.phone_outlined,
+                        'No. Handphone',
+                        currentUser.noHp.trim().isNotEmpty
+                            ? currentUser.noHp.trim()
+                            : '-'),
                     const SizedBox(height: 8),
                     _buildDetailItem(Icons.calendar_today_outlined,
                         'Tanggal Daftar', currentUser.tanggalDaftarFormatted),
@@ -752,125 +758,162 @@ class _ManajemenPenggunaScreenState extends State<ManajemenPenggunaScreen> {
                         Switch(
                           value: currentUser.aktif,
                           activeThumbColor: const Color(0xFFBD4560),
-                          onChanged: (newValue) async {
-                            if (!newValue) {
-                              // Konfirmasi saat menonaktifkan
-                              final confirm = await showDialog<bool>(
-                                context: context,
-                                builder: (dialogCtx) => AlertDialog(
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  title: Text(
-                                    'Nonaktifkan Akun',
-                                    style: GoogleFonts.poppins(
-                                      fontWeight: FontWeight.bold,
-                                      color: AdminColors.textDark,
-                                    ),
-                                  ),
-                                  content: Text(
-                                    'Nonaktifkan akun ${currentUser.nama}? Pengguna tidak akan bisa masuk sampai diaktifkan kembali.',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      color: AdminColors.textBody,
-                                    ),
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(dialogCtx).pop(false),
-                                      child: Text(
-                                        'Batal',
-                                        style: GoogleFonts.poppins(
-                                          fontWeight: FontWeight.w600,
-                                          color: AdminColors.textMuted,
-                                        ),
-                                      ),
-                                    ),
-                                    ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFFBD4560),
-                                        foregroundColor: Colors.white,
+                          onChanged: isUpdatingStatus
+                              ? null
+                              : (newValue) async {
+                                  if (!newValue) {
+                                    // Konfirmasi saat menonaktifkan
+                                    final confirm = await showDialog<bool>(
+                                      context: context,
+                                      builder: (dialogCtx) => AlertDialog(
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
-                                              BorderRadius.circular(12),
+                                              BorderRadius.circular(16),
                                         ),
-                                      ),
-                                      onPressed: () =>
-                                          Navigator.of(dialogCtx).pop(true),
-                                      child: Text(
-                                        'Nonaktifkan',
-                                        style: GoogleFonts.poppins(
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
+                                        title: Text(
+                                          'Nonaktifkan Akun',
+                                          style: GoogleFonts.poppins(
+                                            fontWeight: FontWeight.bold,
+                                            color: AdminColors.textDark,
+                                          ),
                                         ),
+                                        content: Text(
+                                          'Nonaktifkan akun ${currentUser.nama}? Pengguna tidak akan bisa masuk sampai diaktifkan kembali.',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            color: AdminColors.textBody,
+                                          ),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.of(dialogCtx)
+                                                    .pop(false),
+                                            child: Text(
+                                              'Batal',
+                                              style: GoogleFonts.poppins(
+                                                fontWeight: FontWeight.w600,
+                                                color: AdminColors.textMuted,
+                                              ),
+                                            ),
+                                          ),
+                                          ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  const Color(0xFFBD4560),
+                                              foregroundColor: Colors.white,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                            ),
+                                            onPressed: () =>
+                                                Navigator.of(dialogCtx)
+                                                    .pop(true),
+                                            child: Text(
+                                              'Nonaktifkan',
+                                              style: GoogleFonts.poppins(
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              );
+                                    );
 
-                              if (confirm == true) {
-                                try {
-                                  await UserService.instance
-                                      .setAktif(currentUser.id, false);
-                                  setModalState(() {});
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                            'Akun ${currentUser.nama} dinonaktifkan'),
-                                        duration: const Duration(seconds: 2),
-                                        backgroundColor: const Color(0xFFBD4560),
-                                      ),
-                                    );
+                                    if (confirm == true) {
+                                      if (modalContext.mounted) {
+                                        setModalState(
+                                            () => isUpdatingStatus = true);
+                                      }
+                                      try {
+                                        await UserService.instance
+                                            .setAktif(currentUser.id, false);
+                                        if (modalContext.mounted) {
+                                          setModalState(
+                                              () => isUpdatingStatus = false);
+                                        }
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                  'Akun ${currentUser.nama} dinonaktifkan'),
+                                              duration:
+                                                  const Duration(seconds: 2),
+                                              backgroundColor:
+                                                  const Color(0xFFBD4560),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (modalContext.mounted) {
+                                          setModalState(
+                                              () => isUpdatingStatus = false);
+                                        }
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                  'Gagal menonaktifkan akun: $e'),
+                                              duration:
+                                                  const Duration(seconds: 3),
+                                              backgroundColor:
+                                                  AdminColors.statusRed,
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    }
+                                  } else {
+                                    // Mengaktifkan kembali tanpa konfirmasi
+                                    if (modalContext.mounted) {
+                                      setModalState(
+                                          () => isUpdatingStatus = true);
+                                    }
+                                    try {
+                                      await UserService.instance
+                                          .setAktif(currentUser.id, true);
+                                      if (modalContext.mounted) {
+                                        setModalState(
+                                            () => isUpdatingStatus = false);
+                                      }
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                                'Akun ${currentUser.nama} berhasil diaktifkan'),
+                                            duration:
+                                                const Duration(seconds: 2),
+                                            backgroundColor:
+                                                AdminColors.statusGreen,
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (modalContext.mounted) {
+                                        setModalState(
+                                            () => isUpdatingStatus = false);
+                                      }
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                                'Gagal mengaktifkan akun: $e'),
+                                            duration:
+                                                const Duration(seconds: 3),
+                                            backgroundColor:
+                                                AdminColors.statusRed,
+                                          ),
+                                        );
+                                      }
+                                    }
                                   }
-                                } catch (e) {
-                                  setModalState(() {});
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                            'Gagal menonaktifkan akun: $e'),
-                                        duration: const Duration(seconds: 3),
-                                        backgroundColor: AdminColors.statusRed,
-                                      ),
-                                    );
-                                  }
-                                }
-                              }
-                            } else {
-                              // Mengaktifkan kembali tanpa konfirmasi
-                              try {
-                                await UserService.instance
-                                    .setAktif(currentUser.id, true);
-                                setModalState(() {});
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                          'Akun ${currentUser.nama} berhasil diaktifkan'),
-                                      duration: const Duration(seconds: 2),
-                                      backgroundColor: AdminColors.statusGreen,
-                                    ),
-                                  );
-                                }
-                              } catch (e) {
-                                setModalState(() {});
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                          'Gagal mengaktifkan akun: $e'),
-                                      duration: const Duration(seconds: 3),
-                                      backgroundColor: AdminColors.statusRed,
-                                    ),
-                                  );
-                                }
-                              }
-                            }
-                          },
+                                },
                         ),
                       ],
                     ),

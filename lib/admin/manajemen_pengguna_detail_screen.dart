@@ -522,7 +522,9 @@ class _ManajemenPenggunaDetailScreenState
           _buildInfoRow(
             icon: Icons.phone_android_rounded,
             label: 'Nomor Telepon',
-            value: _currentUser.phoneNumber,
+            value: _currentUser.phoneNumber.trim().isNotEmpty
+                ? _currentUser.phoneNumber.trim()
+                : '-',
           ),
           const Divider(color: AdminColors.borderLight, height: 18),
           _buildInfoRow(

@@ -40,6 +40,13 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
   static const Color _cardBg = Colors.white;
   static const Color _inputBg = Color(0xFFFFF8FA);
 
+  // Tone kartu ringkasan senada tema B-CARE (terang -> sedang -> gelap)
+  static const Color _summaryLightBg = Color(0xFFFFF3F6);
+  static const Color _summaryMidBorder = Color(0xFFF2C2CE);
+  static const Color _summaryDarkBg = Color(0xFFF4C6D2);
+  static const Color _summaryDarkBorder = Color(0xFFE39FB1);
+  static const Color _summaryDarkIcon = Color(0xFF8E2B46);
+
   // Warna semantik
   static const Color _semanticRed = Color(0xFFD32F2F);
   static const Color _semanticGreen = Color(0xFF2E7D32);
@@ -933,23 +940,20 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
                                       value: formStatus,
                                       isExpanded: true,
                                       style: GoogleFonts.poppins(fontSize: 12.5, color: _textTitle),
-                                      items: const [
-                                        DropdownMenuItem(
+                                      items: [
+                                        const DropdownMenuItem(
                                           value: 'Akan datang',
-                                          child: Text('Akan Datang'),
+                                          child: Text('Mendatang'),
                                         ),
-                                        DropdownMenuItem(
-                                          value: 'Hari ini',
-                                          child: Text('Hari Ini'),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'Selesai',
-                                          child: Text('Selesai'),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'Dibatalkan',
-                                          child: Text('Dibatalkan'),
-                                        ),
+                                        if (isEdit && editJadwal.status != 'Akan datang')
+                                          DropdownMenuItem(
+                                            value: editJadwal.status,
+                                            child: Text(
+                                              editJadwal.status == 'Hari ini'
+                                                  ? 'Hari Ini'
+                                                  : editJadwal.status,
+                                            ),
+                                          ),
                                       ],
                                       onChanged: (val) {
                                         if (val != null) {
@@ -1758,41 +1762,44 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
 
     return Row(
       children: [
-        // 1. Mendatang (Pink)
+        // 1. Mendatang (Tone paling terang)
         Expanded(
           child: _buildSummaryCardItem(
             title: 'Mendatang',
             count: upcomingCount,
             icon: Icons.event_note_rounded,
-            bgColor: const Color(0xFFFFEEF2),
-            borderColor: const Color(0xFFFFD4DC),
-            iconColor: _primary,
+            bgColor: _summaryLightBg,
+            borderColor: _border,
+            iconColor: _primarySoft,
+            labelColor: _textBody,
           ),
         ),
         const SizedBox(width: 12),
 
-        // 2. Hari Ini (Amber)
+        // 2. Hari Ini (Tone sedang)
         Expanded(
           child: _buildSummaryCardItem(
             title: 'Hari Ini',
             count: todayCount,
             icon: Icons.today_rounded,
-            bgColor: const Color(0xFFFFF3E0),
-            borderColor: const Color(0xFFFFE0B2),
-            iconColor: _semanticAmber,
+            bgColor: _tint,
+            borderColor: _summaryMidBorder,
+            iconColor: _primary,
+            labelColor: _textBody,
           ),
         ),
         const SizedBox(width: 12),
 
-        // 3. Selesai (Hijau)
+        // 3. Selesai (Tone paling gelap)
         Expanded(
           child: _buildSummaryCardItem(
             title: 'Selesai',
             count: finishedCount,
             icon: Icons.check_circle_outline_rounded,
-            bgColor: const Color(0xFFE8F5E9),
-            borderColor: const Color(0xFFC8E6C9),
-            iconColor: _semanticGreen,
+            bgColor: _summaryDarkBg,
+            borderColor: _summaryDarkBorder,
+            iconColor: _summaryDarkIcon,
+            labelColor: _textBody,
           ),
         ),
       ],
@@ -1806,6 +1813,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
     required Color bgColor,
     required Color borderColor,
     required Color iconColor,
+    Color labelColor = _textMuted,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -1845,7 +1853,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
               style: GoogleFonts.poppins(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: _textMuted,
+                color: labelColor,
               ),
             ),
           ),

@@ -88,7 +88,7 @@ class SkriningScreen extends StatelessWidget {
 
                               // Paragraf deskripsi (Poppins semibold ~14 sp, abu #4A4A4A, 2 spasi di tengah)
                               Text(
-                                'Yuk lakukan skrining sesuai kondisi yang sebenar-benarnya.  Lakukan skrining setiap bulan, setelah melakukan sadari.',
+                                'Sudah SADARI bulan ini? Yuk lanjutkan dengan skrining, supaya kondisimu terpantau lebih dini.',
                                 textAlign: TextAlign.left,
                                 style: GoogleFonts.poppins(
                                   fontSize: 14,

@@ -263,45 +263,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               ),
             ),
 
-            const SizedBox(width: 8),
-
-            // Tombol Laporan dengan Badge (khusus admin) atau Hiasan dekoratif (user biasa)
-            if (widget.isAdmin)
-              _buildReportedButton(context, provider)
-            else
-              IgnorePointer(
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: ArtikelColors.tint.withValues(alpha: 0.85),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: ArtikelColors.border,
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: ArtikelColors.primary.withValues(alpha: 0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Image.asset(
-                      'assets/images/pita_pink.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.favorite_rounded,
-                        color: ArtikelColors.primarySoft,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            // Tombol Laporan dengan Badge (khusus admin)
+            if (widget.isAdmin) ...[
+              const SizedBox(width: 8),
+              _buildReportedButton(context, provider),
+            ],
           ],
         ),
 

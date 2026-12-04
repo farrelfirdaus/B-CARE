@@ -109,7 +109,7 @@ class SkriningScreen extends StatelessWidget {
                           right: 0,
                           height: (effectiveHeight * 0.36) + 6.0,
                           child: Image.asset(
-                            'assets/images/ilus_wanita_pita.png',
+                            'assets/images/bcare_skrining.png',
                             width: screenWidth,
                             fit: BoxFit.contain,
                             alignment: Alignment.bottomCenter,

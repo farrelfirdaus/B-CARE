@@ -26,32 +26,12 @@ class SadariScreen extends StatelessWidget {
           bottom: false,
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Header Baris Atas: Tombol Back di kiri, Ilustrasi Pita di kanan
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Tombol back bulat solid #F0708F (40px, chevron putih 26px)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4.0),
-                      child: _buildBackButton(context),
-                    ),
-
-                    // Ilustrasi pita B-CARE di kanan atas sejajar tombol back
-                    Image.asset(
-                      'assets/images/sadari.png',
-                      height: 125,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const SizedBox(height: 125, width: 125),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                // Jarak atas disamakan dengan posisi judul Faskes (12 + 14 = 26 dp)
+                const SizedBox(height: 14),
 
                 // 2. Judul Besar Rata Kiri
                 Text(
@@ -117,36 +97,6 @@ class SadariScreen extends StatelessWidget {
                 _buildInfoCard(),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Tombol back bulat solid #F0708F (chevron putih, 40px)
-  Widget _buildBackButton(BuildContext context) {
-    return InkWell(
-      onTap: () => Navigator.maybePop(context),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: _primarySoft,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: _primary.withValues(alpha: 0.20),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: const Center(
-          child: Icon(
-            Icons.chevron_left_rounded,
-            size: 26,
-            color: Colors.white,
           ),
         ),
       ),

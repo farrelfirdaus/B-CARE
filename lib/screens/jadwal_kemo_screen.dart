@@ -1545,24 +1545,32 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
               // 1. Konten Scrollable Satu Halaman (Padding horizontal 24, padding bawah 110 agar tidak tertutup tombol)
               SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 110),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header Baris Atas: Tombol Back Bulat Solid `#F0708F` & 2 Tombol Bulat Putih Kanan (Daftar & Info)
-                    _buildHeaderBar(),
-
-                    const SizedBox(height: 18),
-
-                    // Judul Besar Rata Kiri & Subjudul
-                    Text(
-                      'Jadwal Kemoterapi',
-                      style: GoogleFonts.poppins(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: _primary,
-                        height: 1.2,
-                      ),
+                    // Baris atas: Judul sejajar Faskes (12 + 14 = 26 dp) & 2 Tombol Bulat Putih Kanan (Daftar & Info)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 14),
+                            child: Text(
+                              'Jadwal Kemoterapi',
+                              style: GoogleFonts.poppins(
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                                color: _primary,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildHeaderBar(),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -1655,42 +1663,11 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
     );
   }
 
-  /// Header Bar: Tombol Back Bulat Solid `#F0708F` di Kiri, Tombol Daftar & Info di Kanan
+  /// Dua Tombol Bulat 40px di Kanan: Daftar (ikon list) & Info (ikon i)
   Widget _buildHeaderBar() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // Tombol Back Bulat Solid `#F0708F` 40px (chevron putih)
-        InkWell(
-          onTap: () => Navigator.maybePop(context),
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: _primarySoft,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: _primary.withValues(alpha: 0.20),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.chevron_left_rounded,
-                size: 26,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-
-        // Dua Tombol Bulat 40px di Kanan: Daftar (ikon list) & Info (ikon i)
-        Row(
-          children: [
             // Tombol Daftar / Kalender Toggle
             InkWell(
               onTap: () {
@@ -1754,9 +1731,7 @@ class _JadwalKemoScreenState extends State<JadwalKemoScreen> {
               ),
             ),
           ],
-        ),
-      ],
-    );
+        );
   }
 
   /// Tiga Kartu Ringkasan Sejajar dengan Expanded & Jarak 12 (FittedBox)

@@ -47,8 +47,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      bottomNavigationBar: widget.bottomNavigationBar ??
-          const ArtikelBottomNavigationBar(activeIndex: 0),
+      bottomNavigationBar: widget.bottomNavigationBar,
       body: Stack(
         children: [
           // Latar dekoratif lingkaran gradien pink lembut di pojok kiri atas
@@ -245,14 +244,26 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Tombol back bulat 40px #F0708F
-            if (canPop)
-              ArtikelBackButton(
-                onPressed: () => Navigator.pop(context),
-              )
-            else
-              const SizedBox(width: 40, height: 40),
+            // Judul besar rata kiri "Komunitas B-Care" sejajar dengan posisi judul Faskes (14 + 12 = 26 dp)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'Komunitas B-Care',
+                  textAlign: TextAlign.left,
+                  style: GoogleFonts.poppins(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: ArtikelColors.primary,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(width: 8),
 
             // Tombol Laporan dengan Badge (khusus admin) atau Hiasan dekoratif (user biasa)
             if (widget.isAdmin)
@@ -292,20 +303,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
               ),
           ],
-        ),
-
-        const SizedBox(height: 16),
-
-        // Judul besar rata kiri "Komunitas B-Care" (Poppins Bold ~32, #B5405E)
-        Text(
-          'Komunitas B-Care',
-          textAlign: TextAlign.left,
-          style: GoogleFonts.poppins(
-            fontSize: 32,
-            fontWeight: FontWeight.bold,
-            color: ArtikelColors.primary,
-            height: 1.15,
-          ),
         ),
 
         const SizedBox(height: 8),

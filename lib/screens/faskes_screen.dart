@@ -532,29 +532,6 @@ class _FaskesScreenState extends State<FaskesScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    InkWell(
-                      onTap: () => Navigator.maybePop(context),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: _primarySoft,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: _primary.withValues(alpha: 0.20),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(Icons.chevron_left_rounded,
-                              size: 26, color: Colors.white),
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 14),
                     Text(
                       'Info Lokasi Faskes',

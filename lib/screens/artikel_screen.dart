@@ -164,8 +164,7 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      bottomNavigationBar: widget.bottomNavigationBar ??
-          const ArtikelBottomNavigationBar(activeIndex: 0),
+      bottomNavigationBar: widget.bottomNavigationBar,
       body: Stack(
         children: [
           // Latar dekoratif: lingkaran gradien pink lembut di pojok kiri atas
@@ -183,7 +182,7 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 26),
 
                   // Judul besar rata kiri "Artikel Kesehatan" (Poppins Bold ~32, #B5405E)
                   Text(

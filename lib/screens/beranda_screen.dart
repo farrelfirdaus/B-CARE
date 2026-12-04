@@ -77,7 +77,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
     ),
     MainMenuItem(
       title: 'SADARI',
-      iconAsset: 'assets/images/ic_menu_sadari.png',
+      iconAsset: 'assets/images/menu_sadari.png',
     ),
     MainMenuItem(
       title: 'Edukasi',
@@ -508,11 +508,11 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: Image.asset(
-                        'assets/images/ilus_wanita_pita.png',
+                        'assets/images/bcare_skrining.png',
                         fit: BoxFit.contain,
                         alignment: Alignment.centerRight,
                         errorBuilder: (context, error, stackTrace) => Image.asset(
-                          'assets/images/ilus_wanita_pita.png.png',
+                          'assets/images/bcare_skrining.png',
                           fit: BoxFit.contain,
                           alignment: Alignment.centerRight,
                           errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),

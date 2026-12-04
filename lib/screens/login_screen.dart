@@ -103,12 +103,12 @@ class LoginScreen extends StatelessWidget {
                       right: 0,
                       height: 290 * hScale,
                       child: Image.asset(
-                        'assets/images/ilus_wanita_pita.png',
+                        'assets/images/bcare_skrining.png',
                         width: screenWidth,
                         fit: BoxFit.fitWidth,
                         alignment: Alignment.center,
                         errorBuilder: (ctx, err, stack) => Image.asset(
-                          'assets/images/ilus_wanita_pita.png.png',
+                          'assets/images/bcare_skrining.png',
                           width: screenWidth,
                           fit: BoxFit.fitWidth,
                           alignment: Alignment.center,

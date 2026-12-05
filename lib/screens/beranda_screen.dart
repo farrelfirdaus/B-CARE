@@ -21,6 +21,7 @@ import '../widgets/konfirmasi_keluar_dialog.dart';
 import '../widgets/pink_blob_background.dart';
 import '../services/auth_service.dart';
 import '../services/preference_service.dart';
+import '../services/reminder_notification_service.dart';
 import '../services/skrining_repository.dart';
 import 'artikel_detail_screen.dart';
 import 'artikel_screen.dart';
@@ -97,6 +98,62 @@ class _BerandaScreenState extends State<BerandaScreen> {
   void initState() {
     super.initState();
     _loadUserName();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _kirimPengingatOtomatis();
+    });
+  }
+
+  Future<void> _kirimPengingatOtomatis() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null || user.uid.isEmpty) return;
+      final uid = user.uid;
+
+      // 1. Pengingat SADARI bulanan
+      await ReminderNotificationService.sadariBulanan(uid);
+
+      // 2. Ajakan skrining ulang (acuan: skrining terakhir atau waktu daftar)
+      DateTime? acuan = user.metadata.creationTime;
+      try {
+        final riwayatTerbaru = await SkriningRepository()
+            .streamTerbaru(1)
+            .first
+            .timeout(const Duration(seconds: 5));
+        if (riwayatTerbaru.isNotEmpty) {
+          acuan = riwayatTerbaru.first.tanggal;
+        }
+      } catch (_) {}
+      if (acuan != null) {
+        await ReminderNotificationService.ajakSkrining(uid, acuan);
+      }
+
+      // 3. Notifikasi artikel terbaru berstatus Dipublikasikan
+      if (!mounted) return;
+      List<ArtikelModel> published =
+          context.read<ArtikelService>().artikelDipublikasikan;
+      if (published.isEmpty) {
+        try {
+          final snap = await FirebaseFirestore.instance
+              .collection('artikel')
+              .where('status', isEqualTo: 'Dipublikasikan')
+              .get();
+          published = snap.docs
+              .map((doc) => ArtikelModel.fromFirestore(doc))
+              .toList();
+          ArtikelService.sortArticles(published);
+        } catch (_) {}
+      }
+      if (published.isNotEmpty) {
+        final terbaru = published.first;
+        await ReminderNotificationService.artikelBaru(
+          uid,
+          terbaru.id,
+          terbaru.judul,
+        );
+      }
+    } catch (_) {
+      // Abaikan agar tidak memblokir UI atau memunculkan error ke pengguna
+    }
   }
 
   void _loadUserName() {

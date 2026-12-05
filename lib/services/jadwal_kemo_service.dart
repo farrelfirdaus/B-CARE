@@ -11,6 +11,7 @@ import 'calendar_kemo_service.dart';
 import 'device_id_service.dart';
 import 'jadwal_kemo_repository.dart';
 import 'notifikasi_kemo_service.dart';
+import 'reminder_notification_service.dart';
 
 /// Hasil operasi penambahan / pengubahan jadwal
 class OperasiJadwalResult {
@@ -264,6 +265,47 @@ class JadwalKemoService extends ChangeNotifier {
 
     debugPrint(
         '[JadwalKemoService] Sinkronisasi alarm selesai (Total: ${items.length}, Dijadwalkan di HP ini: $scheduledCount)');
+
+    unawaited(_sinkronisasiNotifikasiInApp(items));
+  }
+
+  /// Membuat entri notifikasi in-app (`users/{uid}/notifications`) untuk jadwal
+  /// kemoterapi H-1 dan Hari-H tanpa menduplikasi notifikasi lokal.
+  Future<void> _sinkronisasiNotifikasiInApp(List<JadwalKemo> items) async {
+    try {
+      final user = _auth?.currentUser;
+      if (user == null || user.uid.isEmpty) return;
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+
+      for (final jadwal in items) {
+        if (jadwal.id <= 0 ||
+            jadwal.status == 'Selesai' ||
+            jadwal.status == 'Dibatalkan') {
+          continue;
+        }
+        final jadwalDate = DateTime(
+          jadwal.waktu.year,
+          jadwal.waktu.month,
+          jadwal.waktu.day,
+        );
+        final diffDays = jadwalDate.difference(today).inDays;
+        if (diffDays == 1) {
+          await ReminderNotificationService.jadwalKemo(
+            user.uid,
+            jadwal,
+            isHariH: false,
+          );
+        } else if (diffDays == 0) {
+          await ReminderNotificationService.jadwalKemo(
+            user.uid,
+            jadwal,
+            isHariH: true,
+          );
+        }
+      }
+    } catch (_) {}
   }
 
   /// Memuat ulang data secara manual jika diperlukan

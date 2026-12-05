@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import '../admin/role_service.dart';
 import '../models/app_user.dart';
@@ -104,6 +105,60 @@ class CommunityFirestoreService {
 
   // ─── POSTS ────────────────────────────────────────────────────────────────
 
+  static const int maxPostImageBytes = 5 * 1024 * 1024;
+
+  /// Menghasilkan ID dokumen baru untuk koleksi `community_posts`
+  static String newPostId() => _db.collection(_posts).doc().id;
+
+  /// Mengunggah foto lampiran postingan ke `community_posts/{uid}/{postId}.jpg`
+  static Future<String> uploadPostImage({
+    required String uid,
+    required String postId,
+    required Uint8List bytes,
+  }) async {
+    if (uid.isEmpty || uid == 'guest') {
+      throw Exception('Silakan login terlebih dahulu untuk mengunggah foto.');
+    }
+    if (bytes.length > maxPostImageBytes) {
+      throw Exception('Ukuran foto melebihi batas 5 MB.');
+    }
+    final ref = FirebaseStorage.instance
+        .ref()
+        .child('community_posts/$uid/$postId.jpg');
+    final snapshot = await ref.putData(
+      bytes,
+      SettableMetadata(contentType: 'image/jpeg'),
+    );
+    return snapshot.ref.getDownloadURL();
+  }
+
+  /// Menghapus file foto postingan di Firebase Storage secara best-effort.
+  /// Tidak melempar error jika file sudah tidak ada atau akses ditolak.
+  static Future<void> deletePostImageBestEffort({
+    String? imageUrl,
+    String? authorId,
+    String? postId,
+  }) async {
+    try {
+      if (Firebase.apps.isEmpty) return;
+      if (imageUrl != null && imageUrl.trim().isNotEmpty) {
+        await FirebaseStorage.instance.refFromURL(imageUrl.trim()).delete();
+        return;
+      }
+      if (authorId != null &&
+          authorId.isNotEmpty &&
+          postId != null &&
+          postId.isNotEmpty) {
+        await FirebaseStorage.instance
+            .ref()
+            .child('community_posts/$authorId/$postId.jpg')
+            .delete();
+      }
+    } catch (e) {
+      debugPrint('[CommunityFirestoreService] deletePostImageBestEffort ignored: $e');
+    }
+  }
+
   /// Stream daftar post aktif, urut terbaru dulu (tanpa deleted)
   /// Mengambil semua dokumen dan memfilter deletedAt di sisi klien agar dokumen tanpa field
   /// deletedAt tetap terambil serta dokumen dengan pending serverTimestamp langsung tampil di atas.
@@ -167,13 +222,18 @@ class CommunityFirestoreService {
     required AppUser author,
     required String text,
     String moderationStatus = 'visible',
+    String? postId,
+    String? imageUrl,
   }) async {
-    final docRef = _db.collection(_posts).doc();
+    final docRef = (postId != null && postId.isNotEmpty)
+        ? _db.collection(_posts).doc(postId)
+        : _db.collection(_posts).doc();
     await docRef.set({
       'authorId': author.id,
       'authorName': author.name,
       'authorAvatarUrl': author.avatarUrl,
       'text': text.trim(),
+      if (imageUrl != null && imageUrl.isNotEmpty) 'imageUrl': imageUrl,
       'likeCount': 0,
       'commentCount': 0,
       'createdAt': FieldValue.serverTimestamp(),
@@ -207,6 +267,16 @@ class CommunityFirestoreService {
     await _db.collection(_posts).doc(postId).update({
       'deletedAt': Timestamp.fromDate(DateTime.now()),
     });
+
+    // Hapus file foto di Storage secara best-effort jika postingan memiliki imageUrl
+    final imageUrl = data['imageUrl'] as String?;
+    if (imageUrl != null && imageUrl.trim().isNotEmpty) {
+      await deletePostImageBestEffort(
+        imageUrl: imageUrl,
+        authorId: authorId is String ? authorId : null,
+        postId: postId,
+      );
+    }
 
     // Cascade soft-delete seluruh komentar aktif pada postingan ini
     try {
@@ -313,9 +383,11 @@ class CommunityFirestoreService {
         ? '${postId}_$reportedBy'
         : '${postId}_auto';
     final ref = _db.collection(_reports).doc(docId);
-    final existing = await ref.get();
-    if (existing.exists && source == 'user') {
-      throw Exception('Anda sudah pernah melaporkan postingan ini.');
+    if (source == 'user') {
+      final existing = await ref.get();
+      if (existing.exists) {
+        throw Exception('Anda sudah pernah melaporkan postingan ini.');
+      }
     }
 
     await ref.set({

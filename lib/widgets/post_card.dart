@@ -12,6 +12,7 @@ import '../widgets/artikel_common.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import 'app_avatar.dart';
 import 'bounce_like_button.dart';
+import 'post_image_view.dart';
 
 /// Widget Card Postingan Komunitas B-CARE — Redesign Selaras dengan Skrining & Artikel
 class PostCard extends StatelessWidget {
@@ -613,6 +614,14 @@ class PostCard extends StatelessWidget {
                     color: ArtikelColors.textBody,
                   ),
                 ),
+
+                if (post.imageUrl != null && post.imageUrl!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  PostImageView(
+                    imageUrl: post.imageUrl!,
+                    maxHeight: isDetail ? 340 : 220,
+                  ),
+                ],
 
                 const SizedBox(height: 14),
 

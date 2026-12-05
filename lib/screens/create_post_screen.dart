@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/post_provider.dart';
+import '../services/community_firestore_service.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/artikel_common.dart';
 
@@ -19,6 +23,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   final FocusNode _focusNode = FocusNode();
   bool _isPostButtonEnabled = false;
   bool _isSubmitting = false;
+  bool _isPickingImage = false;
+  XFile? _selectedImage;
+  Uint8List? _selectedImageBytes;
 
   @override
   void initState() {
@@ -44,7 +51,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Future<bool> _confirmExit() async {
-    if (_textController.text.trim().isEmpty || _isSubmitting) {
+    if ((_textController.text.trim().isEmpty && _selectedImage == null) ||
+        _isSubmitting) {
       return true;
     }
 
@@ -116,6 +124,73 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
   }
 
+  Future<void> _pickImage() async {
+    if (_isSubmitting || _isPickingImage) return;
+    setState(() => _isPickingImage = true);
+
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+      if (picked == null || !mounted) return;
+
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+
+      if (bytes.length > CommunityFirestoreService.maxPostImageBytes) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Ukuran foto melebihi batas 5 MB. Silakan pilih foto lain.',
+              style: GoogleFonts.poppins(fontSize: 13),
+            ),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        _selectedImage = picked;
+        _selectedImageBytes = bytes;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal memilih foto dari galeri. Pastikan izin galeri aktif.',
+            style: GoogleFonts.poppins(fontSize: 13),
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingImage = false);
+      }
+    }
+  }
+
+  void _removeSelectedImage() {
+    if (_isSubmitting) return;
+    setState(() {
+      _selectedImage = null;
+      _selectedImageBytes = null;
+    });
+  }
+
   Future<void> _submitPost() async {
     final text = _textController.text.trim();
     if (text.isEmpty || _isSubmitting) return;
@@ -124,7 +199,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
     try {
       final postProvider = context.read<PostProvider>();
-      final modResult = await postProvider.addPost(text);
+      final modResult = await postProvider.addPost(
+        text,
+        imageFile: _selectedImage,
+      );
 
       if (!mounted) return;
 
@@ -257,10 +335,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
+      final cleanError = e.toString().replaceFirst('Exception: ', '');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Gagal memposting: $e',
+            'Gagal memposting: $cleanError',
             style: GoogleFonts.poppins(fontSize: 13),
           ),
           backgroundColor: Colors.redAccent,
@@ -462,6 +541,75 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                             },
                           ),
 
+                          const SizedBox(height: 10),
+
+                          // Baris ikon lampiran foto gaya Threads
+                          Row(
+                            children: [
+                              InkWell(
+                                onTap: (_isSubmitting || _isPickingImage)
+                                    ? null
+                                    : _pickImage,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    size: 22,
+                                    color: (_isSubmitting || _isPickingImage)
+                                        ? ArtikelColors.textMuted
+                                        : ArtikelColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          if (_selectedImageBytes != null) ...[
+                            const SizedBox(height: 10),
+                            Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxHeight: 180,
+                                      minWidth: double.infinity,
+                                    ),
+                                    child: Image.memory(
+                                      _selectedImageBytes!,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: GestureDetector(
+                                    onTap: _isSubmitting ? null : _removeSelectedImage,
+                                    child: Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.6),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+
                           const SizedBox(height: 16),
 
                           // Panduan Komunitas Card
@@ -519,6 +667,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                           ),
 
                           const SizedBox(height: 16),
+
                         ],
                       ),
                     ),

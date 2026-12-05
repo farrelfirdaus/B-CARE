@@ -50,6 +50,7 @@ class Post {
   final String id;
   final AppUser author;
   final String text;
+  final String? imageUrl;
   int likeCount;
   bool isLiked;
   final List<Comment> comments;
@@ -65,6 +66,7 @@ class Post {
     String? namaPengguna,
     String? text,
     String? isiCerita,
+    this.imageUrl,
     this.likeCount = 0,
     this.isLiked = false,
     List<Comment>? comments,
@@ -137,6 +139,7 @@ class Post {
   /// Membuat Post dari dokumen Firestore
   factory Post.fromFirestore(DocumentSnapshot doc) {
     final data = (doc.data() as Map<String, dynamic>?) ?? {};
+    final rawImageUrl = (data['imageUrl'] as String?)?.trim();
     return Post(
       id: doc.id,
       author: AppUser(
@@ -145,6 +148,9 @@ class Post {
         avatarUrl: (data['authorAvatarUrl'] as String?) ?? '',
       ),
       text: (data['text'] as String?) ?? '',
+      imageUrl: (rawImageUrl != null && rawImageUrl.isNotEmpty)
+          ? rawImageUrl
+          : null,
       likeCount: (data['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (data['commentCount'] as num?)?.toInt() ?? 0,
       isLiked: false, // ditentukan setelah query post_likes
@@ -169,6 +175,7 @@ class Post {
       'authorName': author.name,
       'authorAvatarUrl': author.avatarUrl,
       'text': text,
+      'imageUrl': imageUrl,
       'likeCount': likeCount,
       'commentCount': commentCount,
       'createdAt': Timestamp.fromDate(createdAt),
@@ -182,6 +189,8 @@ class Post {
     String? id,
     AppUser? author,
     String? text,
+    String? imageUrl,
+    bool clearImageUrl = false,
     int? likeCount,
     bool? isLiked,
     List<Comment>? comments,
@@ -197,6 +206,7 @@ class Post {
       id: id ?? this.id,
       author: author ?? this.author,
       text: text ?? this.text,
+      imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
       likeCount: likeCount ?? this.likeCount,
       isLiked: isLiked ?? this.isLiked,
       comments: comments ?? List.from(this.comments),

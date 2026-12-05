@@ -660,13 +660,37 @@ class PostProvider extends ChangeNotifier {
 
   /// Melaporkan postingan oleh pengguna (Tahap 2 alur moderasi)
   /// Mencegah pelaporan berulang per user per post
-  Future<void> reportPostAsUser({
+    Future<void> reportPostAsUser({
     required String postId,
     required String category,
     required String reason,
   }) async {
-    final uid = _currentUser.id;
+    // Pakai UID akun yang sedang login sekarang, bukan data lama di provider
+    final liveUid = CommunityFirestoreService.currentUserId;
+    final uid = liveUid.isNotEmpty ? liveUid : _currentUser.id;
+    debugPrint('[REPORT-DEBUG] authUid=$liveUid '
+        'providerUid=${_currentUser.id} usedUid=$uid postId=$postId');
+
     final post = getPostById(postId);
+
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
+    // 1. Simpan ke Firebase dulu; kalau gagal/duplikat, error sampai ke layar
+    if (hasFirebase) {
+      await CommunityFirestoreService.createReport(
+        postId: postId,
+        source: 'user',
+        reportedBy: uid,
+        category: category,
+        reason: reason,
+        severity: 'review',
+      );
+    }
+
+    // 2. Baru perbarui tampilan lokal
     if (post != null) {
       post.addReport(reason);
       _pendingReports.add(CommunityReport(
@@ -681,27 +705,14 @@ class PostProvider extends ChangeNotifier {
       notifyListeners();
     }
 
-    await notifyCommunityEvent(
-      post?.author.id ?? '',
-      'post_reported_by_user',
-      postId,
-      'Postingan dilaporkan oleh pengguna',
-    );
-
-    bool hasFirebase = false;
+    // 3. Notifikasi: kegagalannya tidak boleh membatalkan laporan
     try {
-      hasFirebase = Firebase.apps.isNotEmpty;
-    } catch (_) {}
-
-    if (hasFirebase) {
-      await CommunityFirestoreService.createReport(
-        postId: postId,
-        source: 'user',
-        reportedBy: uid,
-        category: category,
-        reason: reason,
-        severity: 'review',
+      await notifyCommunityEvent(
+        post?.author.id ?? '',
+        'post_reported_by_user',
+        postId,
+        'Postingan dilaporkan oleh pengguna',
       );
-    }
+    } catch (_) {}
   }
 }

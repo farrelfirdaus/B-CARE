@@ -100,7 +100,11 @@ class CommunityNotificationFirestoreService {
     );
 
     try {
-      await _db.collection(_collection).add(notif.toFirestoreMap());
+      await _db
+          .collection('users')
+          .doc(userId)
+          .collection('notifications')
+          .add(notif.toFirestoreMap());
       debugPrint(
         '[CommunityNotif] Notifikasi dibuat: type=$type userId=$userId postId=$postId',
       );

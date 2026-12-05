@@ -12,7 +12,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuthenticated() && 
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
@@ -50,36 +50,35 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['likeCount', 'commentCount', 'reports'])
         );
-
+        
       // Hard delete dilarang (hanya soft delete lewat deletedAt)
       allow delete: if false;
     }
 
     // Koleksi laporan moderasi komunitas (community_reports)
     match /community_reports/{reportId} {
-      // Hanya admin yang boleh list seluruh daftar laporan atau membaca laporan user lain.
-      // User terautentikasi hanya boleh get tepat dokumen laporan miliknya sendiri
-      // (docId: {postId}_{uid}) untuk pengecekan duplikasi sebelum create.
-      allow get: if isAdmin() ||
-        (isAuthenticated() && reportId.matches('.*_' + request.auth.uid));
-      allow list: if isAdmin();
+  // get satu dokumen: admin, atau pelapor mengecek laporan miliknya sendiri
+  // (docId = {postId}_{uid}), dipakai untuk cek duplikat
+  allow get: if isAdmin() ||
+    (isAuthenticated() && reportId.matches('.*_' + request.auth.uid));
 
-      // User terautentikasi dapat membuat laporan:
-      // - Source "user": reportedBy harus sama dengan uid pelapor
-      // - Source "auto": reportedBy bernilai "system" saat terdeteksi oleh sistem moderasi
-      allow create: if isAuthenticated() &&
-        (
-          (request.resource.data.source == 'user' && request.resource.data.reportedBy == request.auth.uid) ||
-          (request.resource.data.source == 'auto' && request.resource.data.reportedBy == 'system')
-        );
+  // daftar semua laporan: hanya admin
+  allow list: if isAdmin();
 
-      // Hanya admin yang boleh mengubah status laporan (misal: "ignored" atau "removed")
-      allow update: if isAdmin();
+  allow create: if isAuthenticated() &&
+    (
+      (request.resource.data.source == 'user' && request.resource.data.reportedBy == request.auth.uid) ||
+      (request.resource.data.source == 'auto' && request.resource.data.reportedBy == 'system')
+    );
 
-      // Hard delete dilarang
-      allow delete: if false;
+  allow update: if isAdmin();
+  allow delete: if false;
+}
+    // Artikel edukasi: dibaca user login, dikelola admin
+    match /artikel/{artikelId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
     }
-
     // Koleksi komentar komunitas
     match /community_comments/{commentId} {
       // Komentar TIDAK dibuka ke publik; hanya user terautentikasi yang dapat membaca
@@ -156,7 +155,32 @@ service cloud.firestore {
     match /users/{uid}/jadwal_kemo/{docId} {
       allow read, write: if isOwner(uid);
     }
+    // Notifikasi di dalam aplikasi (komunitas, SADARI, skrining, artikel, kemo)
+    match /users/{uid}/notifications/{nid} {
+      allow read: if isOwner(uid);
 
+      // Pemilik membuat notifikasi untuk dirinya sendiri
+      allow create: if isOwner(uid) &&
+        request.resource.data.type in [
+          'post_held', 'post_under_review', 'post_approved',
+          'report_ignored', 'post_removed',
+          'sadari', 'skrining', 'artikel', 'jadwal_kemo'
+        ];
+
+      // Admin mengirim notifikasi komunitas ke penulis postingan
+      allow create: if isAdmin() &&
+        request.resource.data.type in [
+          'post_held', 'post_under_review', 'post_approved',
+          'report_ignored', 'post_removed'
+        ];
+
+      // Pemilik hanya boleh menandai terbaca
+      allow update: if isOwner(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['read', 'isRead']);
+
+      allow delete: if false;
+    }
     // Catatan: Aturan berikut harus ditempel manual di Firebase Console
     function signedIn() { return request.auth != null; }
     function isStaff() {

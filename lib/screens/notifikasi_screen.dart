@@ -10,6 +10,7 @@ import 'home_feed_screen.dart';
 import 'jadwal_kemo_screen.dart';
 import 'post_detail_screen.dart';
 import 'riwayat_skrining_screen.dart';
+import 'sadari_screen.dart';
 
 /// Halaman Notifikasi B-Care — membaca notifikasi secara realtime dari
 /// koleksi `users/{uid}/notifications` menggunakan StreamBuilder.
@@ -141,6 +142,12 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const RiwayatSkriningScreen()),
+          );
+          break;
+        case 'sadari':
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SadariScreen()),
           );
           break;
         case 'jadwalKemo':
@@ -458,6 +465,8 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         return Icons.delete_outline_rounded;
       case 'skrining':
         return Icons.assignment_turned_in_rounded;
+      case 'sadari':
+        return Icons.favorite_rounded;
       case 'jadwalKemo':
       case 'jadwal_kemo':
       case 'kemo':

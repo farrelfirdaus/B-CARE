@@ -25,23 +25,30 @@ service cloud.firestore {
       allow list: if isAuthenticated();
 
       // Hanya user yang login yang dapat membuat postingan dengan authorId mereka sendiri
-      allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+        request.resource.data.authorId == request.auth.uid &&
+        (!('imageUrl' in request.resource.data) ||
+          request.resource.data.imageUrl == null ||
+          request.resource.data.imageUrl is string);
 
-      // Update diizinkan untuk:
-      // 1. Pemilik atau Admin jika mengubah status deletedAt (soft delete / restore)
-      // 2. Operasi likeCount, commentCount, atau reports jika deletedAt tidak berubah
-      // User biasa TIDAK boleh mengubah moderationStatus dari "held" ke "visible" (hanya admin yang boleh menyetujui)
-      allow update: if isAuthenticated() && 
+      // Update diperketat per peran:
+      // 1. Admin: boleh moderasi (moderationStatus, deletedAt, reports) & interaksi umum.
+      // 2. Pemilik: boleh mengubah isi post (text, imageUrl, authorAvatarUrl, dll.) dan
+      //    soft delete / restore (deletedAt), kecuali authorId dan tanpa mengubah moderationStatus.
+      // 3. User lain: hanya boleh mengubah likeCount, commentCount, dan reports.
+      allow update: if isAuthenticated() &&
         (
-          (request.resource.data.deletedAt != resource.data.deletedAt && (isOwner(resource.data.authorId) || isAdmin())) ||
+          isAdmin() ||
           (
-            request.resource.data.deletedAt == resource.data.deletedAt &&
+            isOwner(resource.data.authorId) &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['authorId']) &&
             (
               request.resource.data.moderationStatus == resource.data.moderationStatus ||
-              (!('moderationStatus' in resource.data) && request.resource.data.moderationStatus == 'visible') ||
-              isAdmin()
+              (!('moderationStatus' in resource.data) && request.resource.data.moderationStatus == 'visible')
             )
-          )
+          ) ||
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['likeCount', 'commentCount', 'reports'])
         );
 
       // Hard delete dilarang (hanya soft delete lewat deletedAt)
@@ -50,8 +57,12 @@ service cloud.firestore {
 
     // Koleksi laporan moderasi komunitas (community_reports)
     match /community_reports/{reportId} {
-      // Hanya admin yang boleh membaca seluruh daftar laporan
-      allow read: if isAdmin();
+      // Hanya admin yang boleh list seluruh daftar laporan atau membaca laporan user lain.
+      // User terautentikasi hanya boleh get tepat dokumen laporan miliknya sendiri
+      // (docId: {postId}_{uid}) untuk pengecekan duplikasi sebelum create.
+      allow get: if isAdmin() ||
+        (isAuthenticated() && reportId.matches('.*_' + request.auth.uid));
+      allow list: if isAdmin();
 
       // User terautentikasi dapat membuat laporan:
       // - Source "user": reportedBy harus sama dengan uid pelapor

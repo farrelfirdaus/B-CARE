@@ -8,7 +8,6 @@ import '../providers/post_provider.dart';
 import '../widgets/app_avatar.dart';
 import '../widgets/artikel_common.dart';
 import '../widgets/confirm_delete_dialog.dart';
-import '../widgets/post_image_view.dart';
 import 'post_detail_screen.dart';
 
 /// Halaman Daftar Konten yang Dilaporkan (Sisi Admin)
@@ -544,14 +543,6 @@ class _LaporanKomunitasScreenState extends State<LaporanKomunitasScreen> {
                       height: 1.35,
                     ),
                   ),
-                  if (post.imageUrl != null && post.imageUrl!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    PostImageView(
-                      imageUrl: post.imageUrl!,
-                      maxHeight: 160,
-                      borderRadius: 10,
-                    ),
-                  ],
                 ],
               ),
             ),

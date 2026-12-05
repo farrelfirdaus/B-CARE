@@ -5,7 +5,6 @@ import '../models/post_model.dart';
 import '../screens/post_detail_screen.dart';
 import '../services/community_service.dart';
 import 'app_avatar.dart';
-import 'post_image_view.dart';
 
 /// Card untuk menampilkan postingan yang dilaporkan pada tab "Dilaporkan"
 class ReportedPostCard extends StatefulWidget {
@@ -219,15 +218,6 @@ class _ReportedPostCardState extends State<ReportedPostCard> {
                       height: 1.4,
                     ),
                   ),
-
-                  if (post.imageUrl != null && post.imageUrl!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    PostImageView(
-                      imageUrl: post.imageUrl!,
-                      maxHeight: 180,
-                      borderRadius: 12,
-                    ),
-                  ],
 
                   const SizedBox(height: 10),
 

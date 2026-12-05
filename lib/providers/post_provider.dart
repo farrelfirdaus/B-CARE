@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:image_picker/image_picker.dart';
 import '../data/mock_data.dart';
 import '../models/app_user.dart';
 import '../models/comment.dart';
@@ -271,17 +270,9 @@ class PostProvider extends ChangeNotifier {
   // ─── CREATE ───────────────────────────────────────────────────────────────
 
   /// Membuat postingan baru dan memeriksa moderasi konten otomatis
-  Future<ModerationResult> addPost(String text, {XFile? imageFile}) async {
+  Future<ModerationResult> addPost(String text) async {
     final cleanText = text.trim();
     if (cleanText.isEmpty) return ModerationResult.safe;
-
-    Uint8List? imageBytes;
-    if (imageFile != null) {
-      imageBytes = await imageFile.readAsBytes();
-      if (imageBytes.length > CommunityFirestoreService.maxPostImageBytes) {
-        throw Exception('Ukuran foto maksimal 5 MB.');
-      }
-    }
 
     final modResult = ModerationRules.checkContent(cleanText);
     final isBlocked = modResult.isBlocked;
@@ -297,7 +288,6 @@ class PostProvider extends ChangeNotifier {
         id: 'post_${DateTime.now().millisecondsSinceEpoch}',
         author: _currentUser,
         text: cleanText,
-        imageUrl: imageFile?.path,
         likeCount: 0,
         isLiked: false,
         createdAt: DateTime.now(),
@@ -331,30 +321,13 @@ class PostProvider extends ChangeNotifier {
       return modResult;
     }
 
-    String? uploadedImageUrl;
-    String? docId;
-    String? uploadUid;
     try {
       _currentUser = await CommunityFirestoreService.getCurrentAppUser();
-      docId = CommunityFirestoreService.newPostId();
-      uploadUid = CommunityFirestoreService.currentUserId.isNotEmpty
-          ? CommunityFirestoreService.currentUserId
-          : _currentUser.id;
 
-      if (imageBytes != null) {
-        uploadedImageUrl = await CommunityFirestoreService.uploadPostImage(
-          uid: uploadUid,
-          postId: docId,
-          bytes: imageBytes,
-        );
-      }
-
-      await CommunityFirestoreService.createPost(
+      final docId = await CommunityFirestoreService.createPost(
         author: _currentUser,
         text: cleanText,
         moderationStatus: modStatus,
-        postId: docId,
-        imageUrl: uploadedImageUrl,
       );
 
       // Buat laporan otomatis jika terdeteksi oleh aturan moderasi
@@ -389,7 +362,6 @@ class PostProvider extends ChangeNotifier {
           id: docId,
           author: _currentUser,
           text: cleanText,
-          imageUrl: uploadedImageUrl,
           likeCount: 0,
           isLiked: false,
           createdAt: DateTime.now(),
@@ -405,13 +377,6 @@ class PostProvider extends ChangeNotifier {
 
       return modResult;
     } catch (e, stack) {
-      if (uploadedImageUrl != null && docId != null) {
-        await CommunityFirestoreService.deletePostImageBestEffort(
-          imageUrl: uploadedImageUrl,
-          authorId: uploadUid,
-          postId: docId,
-        );
-      }
       debugPrint('[PostProvider] addPost failed: $e\n$stack');
       rethrow;
     }
@@ -700,31 +665,11 @@ class PostProvider extends ChangeNotifier {
     required String category,
     required String reason,
   }) async {
-    bool hasFirebase = false;
-    try {
-      hasFirebase = Firebase.apps.isNotEmpty;
-    } catch (_) {}
-
-    String uid = _currentUser.id;
-    if (hasFirebase) {
-      var authUid = CommunityFirestoreService.currentUserId;
-      if (authUid.isEmpty) {
-        _currentUser = await CommunityFirestoreService.getCurrentAppUser();
-        authUid = CommunityFirestoreService.currentUserId;
-      }
-      if (authUid.isEmpty) {
-        throw Exception('Silakan login terlebih dahulu untuk melaporkan postingan.');
-      }
-      uid = authUid;
-    }
-
+    final uid = _currentUser.id;
     final post = getPostById(postId);
-    PostReport? addedPostReport;
-    CommunityReport? addedPendingReport;
     if (post != null) {
-      addedPostReport = PostReport(reason: reason);
-      post.reports.add(addedPostReport);
-      addedPendingReport = CommunityReport(
+      post.addReport(reason);
+      _pendingReports.add(CommunityReport(
         id: '${postId}_$uid',
         postId: postId,
         source: 'user',
@@ -732,8 +677,7 @@ class PostProvider extends ChangeNotifier {
         category: category,
         reason: reason,
         severity: 'review',
-      );
-      _pendingReports.add(addedPendingReport);
+      ));
       notifyListeners();
     }
 
@@ -744,26 +688,20 @@ class PostProvider extends ChangeNotifier {
       'Postingan dilaporkan oleh pengguna',
     );
 
+    bool hasFirebase = false;
+    try {
+      hasFirebase = Firebase.apps.isNotEmpty;
+    } catch (_) {}
+
     if (hasFirebase) {
-      try {
-        await CommunityFirestoreService.createReport(
-          postId: postId,
-          source: 'user',
-          reportedBy: uid,
-          category: category,
-          reason: reason,
-          severity: 'review',
-        );
-      } catch (e) {
-        if (post != null && addedPostReport != null) {
-          post.reports.remove(addedPostReport);
-        }
-        if (addedPendingReport != null) {
-          _pendingReports.remove(addedPendingReport);
-        }
-        notifyListeners();
-        rethrow;
-      }
+      await CommunityFirestoreService.createReport(
+        postId: postId,
+        source: 'user',
+        reportedBy: uid,
+        category: category,
+        reason: reason,
+        severity: 'review',
+      );
     }
   }
 }

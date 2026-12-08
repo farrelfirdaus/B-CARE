@@ -8,10 +8,14 @@ import 'package:flutter/material.dart';
 /// - Area sentuh: InkWell dengan borderRadius 20
 class SkriningBackButton extends StatelessWidget {
   final VoidCallback? onPressed;
+  final Color backgroundColor;
+  final Color iconColor;
 
   const SkriningBackButton({
     super.key,
     this.onPressed,
+    this.backgroundColor = Colors.white,
+    this.iconColor = const Color(0xFFBD4560),
   });
 
   @override
@@ -23,7 +27,7 @@ class SkriningBackButton extends StatelessWidget {
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: backgroundColor,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
@@ -33,9 +37,9 @@ class SkriningBackButton extends StatelessWidget {
             ),
           ],
         ),
-        child: const Icon(
+        child: Icon(
           Icons.chevron_left_rounded,
-          color: Color(0xFFBD4560),
+          color: iconColor,
           size: 26,
         ),
       ),

@@ -12,6 +12,7 @@ import '../services/skrining_service.dart';
 import '../utils/imt_helper.dart';
 import '../utils/skrining_helper.dart';
 import '../services/auth_service.dart';
+import '../theme/skrining_palette.dart';
 import '../widgets/skrining_scaffold.dart';
 import 'skrining_hasil_screen.dart';
 
@@ -45,12 +46,9 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
       widget.apiService ?? SkriningApiService();
   bool _isLoading = false;
 
-  // Warna-warna tema Figma
-  static const Color _optionBorderRose = Color(0xFFF3CBD4);
+  // Warna-warna tema (menggunakan palet terpusat di lib/theme/skrining_palette.dart)
+  static const SkriningPalette _palette = SkriningPalette.pertanyaan;
   static const Color _optionSelectedRose = Color(0xFFD98B8F);
-  static const Color _optionTextGrey = Color(0xFF757575);
-  static const Color _inputBorderGrey = Color(0xFFDCDCE0);
-  static const Color _focusRose = Color(0xFFE48F94);
 
   @override
   void initState() {
@@ -436,6 +434,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
       questionText: _getQuestionText(_currentQuestionIndex),
       questionBody: _buildAnswerOptions(),
       imtCard: _currentQuestionIndex == 1 ? _buildImtSummaryCard() : null,
+      palette: _palette,
     );
   }
 
@@ -456,7 +455,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: _optionBorderRose,
+          color: _palette.cardBorder,
           width: 1,
         ),
         boxShadow: const [
@@ -566,11 +565,11 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
               const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _inputBorderGrey, width: 1.2),
+            borderSide: BorderSide(color: _palette.inputBorder, width: 1.2),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _focusRose, width: 1.5),
+            borderSide: BorderSide(color: _palette.inputFocusBorder, width: 1.5),
           ),
         ),
       );
@@ -681,16 +680,18 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? _optionSelectedRose : Colors.white,
+          color: isSelected ? _palette.optionSelectedBg : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? _optionSelectedRose : _optionBorderRose,
+            color: isSelected
+                ? _palette.optionSelectedBorder
+                : _palette.optionBorder,
             width: 1.2,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: _optionSelectedRose.withValues(alpha: 0.25),
+                    color: _palette.optionSelectedBg.withValues(alpha: 0.25),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
@@ -703,7 +704,7 @@ class _SkriningPertanyaanScreenState extends State<SkriningPertanyaanScreen> {
           style: GoogleFonts.poppins(
             fontSize: 14,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected ? Colors.white : _optionTextGrey,
+            color: isSelected ? _palette.optionSelectedText : _palette.optionText,
           ),
         ),
       ),

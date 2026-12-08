@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/skrining_model.dart';
 import '../theme/app_colors.dart';
+import '../theme/skrining_palette.dart';
 import '../utils/skrining_helper.dart';
 import '../widgets/skrining_button_constants.dart';
 import '../widgets/skrining_header_layout.dart';
@@ -101,6 +102,7 @@ class SkriningHasilScreen extends StatelessWidget {
     return SkriningHeaderLayout(
       title: 'Skrining',
       onBack: () => Navigator.maybePop(context),
+      palette: SkriningPalette.hasil,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),

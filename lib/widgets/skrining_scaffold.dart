@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../theme/skrining_palette.dart';
 import 'skrining_button_constants.dart';
 import 'skrining_header_layout.dart';
 
@@ -14,6 +15,7 @@ class SkriningScaffold extends StatelessWidget {
   final String questionText;
   final Widget questionBody;
   final Widget? imtCard;
+  final SkriningPalette palette;
 
   const SkriningScaffold({
     super.key,
@@ -25,6 +27,7 @@ class SkriningScaffold extends StatelessWidget {
     required this.questionText,
     required this.questionBody,
     this.imtCard,
+    this.palette = SkriningPalette.legacy,
   });
 
   // Warna-warna sesuai spesifikasi Figma (#E4A0A0)
@@ -48,6 +51,7 @@ class SkriningScaffold extends StatelessWidget {
     return SkriningHeaderLayout(
       title: 'Skrining',
       onBack: onBack,
+      palette: palette,
       bottomBar: _buildBottomButton(isLastQuestion),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -75,14 +79,14 @@ class SkriningScaffold extends StatelessWidget {
               const SizedBox(height: 18),
             ],
 
-            // c. Judul "Skrining Kanker Payudara" (di tengah, bold, warna gelap)
+            // c. Judul "Skrining Kanker Payudara" (di tengah, bold)
             Text(
               'Skrining Kanker Payudara',
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: darkText,
+                color: palette.sectionTitle,
               ),
             ),
             const SizedBox(height: 14),
@@ -109,15 +113,15 @@ class SkriningScaffold extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 14),
-        // Progress bar memanjang: terisi maroon tua (#5C1F14), sisa abu-abu muda
+        // Progress bar memanjang
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 8,
-              backgroundColor: const Color(0xFFE5E5EA),
-              valueColor: const AlwaysStoppedAnimation<Color>(maroonProgress),
+              backgroundColor: palette.progressTrack,
+              valueColor: AlwaysStoppedAnimation<Color>(palette.progressFill),
             ),
           ),
         ),
@@ -133,7 +137,7 @@ class SkriningScaffold extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: cardBorderRose,
+          color: palette.cardBorder,
           width: 1,
         ),
         boxShadow: const [

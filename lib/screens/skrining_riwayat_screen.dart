@@ -5,14 +5,13 @@ import '../models/skrining_model.dart';
 import '../services/skrining_repository.dart';
 import '../services/skrining_service.dart';
 import '../services/auth_service.dart';
-import '../widgets/skrining_header_layout.dart';
 import 'petugas_pasien_detail_screen.dart';
 
 /// Opsi pilihan chip filter status hasil skrining pasien
 enum _FilterStatus { semua, stadiumAwal, stadiumLanjut }
 
 /// Halaman Riwayat Skrining untuk Pasien
-/// Menggunakan SkriningHeaderLayout (header pink + lembar putih membulat + SkriningBackButton)
+/// Menggunakan header berbentuk pill/rounded pink yang seragam dengan halaman Admin
 class SkriningRiwayatScreen extends StatefulWidget {
   const SkriningRiwayatScreen({super.key});
 
@@ -21,6 +20,7 @@ class SkriningRiwayatScreen extends StatefulWidget {
 }
 
 class _SkriningRiwayatScreenState extends State<SkriningRiwayatScreen> {
+  static const Color _pillHeaderPink = Color(0xFFD9536B);
   static const Color _raspberry = Color(0xFFBE4562);
   static const Color _roseBorder = Color(0xFFF3CBD4);
   static const Color _orangeAwal = Color(0xFFF29F05);
@@ -43,18 +43,20 @@ class _SkriningRiwayatScreenState extends State<SkriningRiwayatScreen> {
     super.dispose();
   }
 
-  /// Memfilter data riwayat skrining berdasarkan teks pencarian dan chip filter status
+  /// Memfilter data riwayat skrining berdasarkan tanggal pemeriksaan dan chip filter status
   List<SkriningRiwayat> _applyFilter(List<SkriningRiwayat> rawList) {
     final query = _searchController.text.trim().toLowerCase();
 
     return rawList.where((item) {
-      // 1. Filter teks pencarian (nama, tanggal formatted dd-MM-yyyy / d/M/yyyy, atau status hasil)
+      // 1. Filter teks pencarian khusus berdasarkan tanggal pemeriksaan
+      final d = item.tanggal;
+      final dd = d.day.toString().padLeft(2, '0');
+      final mm = d.month.toString().padLeft(2, '0');
       final matchesQuery = query.isEmpty ||
-          item.nama.toLowerCase().contains(query) ||
           item.tanggalFormatted.toLowerCase().contains(query) ||
-          '${item.tanggal.day}/${item.tanggal.month}/${item.tanggal.year}'
-              .contains(query) ||
-          item.statusText.toLowerCase().contains(query);
+          '${d.day}-${d.month}-${d.year}'.contains(query) ||
+          '$dd/$mm/${d.year}'.contains(query) ||
+          '${d.day}/${d.month}/${d.year}'.contains(query);
 
       // 2. Filter chip status hasil
       final matchesStatus = switch (_selectedFilter) {
@@ -72,85 +74,152 @@ class _SkriningRiwayatScreenState extends State<SkriningRiwayatScreen> {
     // Fallback data lokal jika koneksi offline / Firestore belum termuat
     final localRiwayat = Provider.of<SkriningService>(context).daftarRiwayat;
 
-    return SkriningHeaderLayout(
-      title: 'Riwayat Skrining',
-      child: Container(
-        color: Colors.white,
-        child: StreamBuilder<List<SkriningRiwayat>>(
-          stream: SkriningRepository().streamSemua(),
-          builder: (context, snapshot) {
-            List<SkriningRiwayat> dataList;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header pill pink penuh seragam dengan halaman Riwayat Skrining Admin
+            _buildPillAppBar(context),
 
-            if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-              dataList = snapshot.data!;
-            } else if (snapshot.connectionState == ConnectionState.waiting &&
-                localRiwayat.isEmpty) {
-              return const Center(
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation<Color>(_raspberry),
-                  ),
-                ),
-              );
-            } else if (snapshot.hasError && localRiwayat.isEmpty) {
-              return Center(
-                child: Text(
-                  'Gagal memuat riwayat skrining',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: const Color(0xFF757575),
-                  ),
-                ),
-              );
-            } else {
-              dataList = localRiwayat;
-            }
+            Expanded(
+              child: StreamBuilder<List<SkriningRiwayat>>(
+                stream: SkriningRepository().streamSemua(),
+                builder: (context, snapshot) {
+                  List<SkriningRiwayat> dataList;
 
-            final filteredList = _applyFilter(dataList);
-
-            return Column(
-              children: [
-                const SizedBox(height: 14),
-
-                // 1. Kolom Pencarian
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _buildSearchBar(),
-                ),
-
-                const SizedBox(height: 12),
-
-                // 2. Tiga Chip Filter (Semua, Stadium Awal, Stadium Lanjut)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: _buildFilterChips(),
-                ),
-
-                const SizedBox(height: 12),
-
-                // 3. ListView Daftar Riwayat Skrining
-                Expanded(
-                  child: filteredList.isEmpty
-                      ? _buildEmptyState()
-                      : ListView.separated(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                          itemCount: filteredList.length,
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final item = filteredList[index];
-                            return _buildRiwayatCard(item);
-                          },
+                  if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+                    dataList = snapshot.data!;
+                  } else if (snapshot.connectionState ==
+                          ConnectionState.waiting &&
+                      localRiwayat.isEmpty) {
+                    return const Center(
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: AlwaysStoppedAnimation<Color>(_raspberry),
                         ),
-                ),
-              ],
-            );
-          },
+                      ),
+                    );
+                  } else if (snapshot.hasError && localRiwayat.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'Gagal memuat riwayat skrining',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: const Color(0xFF757575),
+                        ),
+                      ),
+                    );
+                  } else {
+                    dataList = localRiwayat;
+                  }
+
+                  final filteredList = _applyFilter(dataList);
+
+                  return Column(
+                    children: [
+                      const SizedBox(height: 14),
+
+                      // 1. Kolom Pencarian Tanggal
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: _buildSearchBar(),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // 2. Tiga Chip Filter (Semua, Stadium Awal, Stadium Lanjut)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: _buildFilterChips(),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // 3. ListView Daftar Riwayat Skrining
+                      Expanded(
+                        child: filteredList.isEmpty
+                            ? _buildEmptyState()
+                            : ListView.separated(
+                                physics: const BouncingScrollPhysics(),
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                                itemCount: filteredList.length,
+                                separatorBuilder: (context, index) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  final item = filteredList[index];
+                                  return _buildRiwayatCard(item);
+                                },
+                              ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  /// Header berbentuk pill/rounded pink penuh (seragam dengan halaman Admin)
+  Widget _buildPillAppBar(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: _pillHeaderPink,
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: [
+          BoxShadow(
+            color: _pillHeaderPink.withAlpha(90),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // Tombol back bulat putih di kiri
+          Material(
+            color: Colors.white,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const Padding(
+                padding: EdgeInsets.all(8.0),
+                child: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 16,
+                  color: _pillHeaderPink,
+                ),
+              ),
+            ),
+          ),
+
+          // Judul "Riwayat Skrining" (putih, bold) di tengah
+          Expanded(
+            child: Text(
+              'Riwayat Skrining',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+
+          // Widget penyeimbang di kanan berukuran sama dengan tombol back
+          const SizedBox(width: 32),
+        ],
       ),
     );
   }
@@ -173,7 +242,7 @@ class _SkriningRiwayatScreenState extends State<SkriningRiwayatScreen> {
           color: const Color(0xFF222222),
         ),
         decoration: InputDecoration(
-          hintText: 'Cari nama atau tanggal...',
+          hintText: 'Cari tanggal skrining...',
           hintStyle: GoogleFonts.poppins(
             fontSize: 12.5,
             color: const Color(0xFF9E9E9E),

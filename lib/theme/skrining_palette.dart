@@ -62,26 +62,26 @@ class SkriningPalette {
     optionSelectedText: Colors.white,
   );
 
-  static const Color _pinkHeader = Color(0xFFF4829F);
-  static const Color _pinkHeaderEnd = Color(0xFFF6A0B8);
-  static const Color _magentaAccent = Color(0xFFD4175F);
+  static const Color _pinkHeader = Color(0xFFD9536B);
+  static const Color _pinkHeaderEnd = Color(0xFFC73E58);
+  static const Color _magentaAccent = Color(0xFFBE4561);
 
-  /// Palet baru (pink & aksen magenta) — hanya dipakai oleh 12 halaman pertanyaan.
+  /// Palet baru (crimson-rose B-Care) — hanya dipakai oleh 12 halaman pertanyaan.
   static const SkriningPalette pertanyaan = SkriningPalette(
     headerColor: _pinkHeader,
     headerGradientEnd: _pinkHeaderEnd,
-    backButtonBg: Color(0xFFFDEBF1),
+    backButtonBg: Color(0xFFFFF0F3),
     backButtonIcon: _magentaAccent,
     sheetBg: Color(0xFFFEF6F7),
-    progressFill: Color(0xFFE01F6B),
-    progressTrack: Color(0xFFF9CCDD),
+    progressFill: _magentaAccent,
+    progressTrack: Color(0xFFF4C6D0),
     sectionTitle: _magentaAccent,
-    cardBorder: Color(0xFFF3A6C0),
-    inputBorder: Color(0xFFD6336C),
+    cardBorder: Color(0xFFF3CBD4),
+    inputBorder: _pinkHeader,
     inputFocusBorder: _magentaAccent,
-    optionBorder: Color(0xFFF3A6C0),
-    optionSelectedBg: Color(0xFFE01F6B),
-    optionSelectedBorder: Color(0xFFE01F6B),
+    optionBorder: Color(0xFFF3CBD4),
+    optionSelectedBg: _magentaAccent,
+    optionSelectedBorder: _magentaAccent,
     optionText: Color(0xFF757575),
     optionSelectedText: Colors.white,
   );
